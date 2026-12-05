@@ -1,0 +1,97 @@
+{:paths ["src" "resources"]
+
+ ;; Keep product + test pins aligned with bb.edn. Foundation tracks its main;
+ ;; agent and http match the isaac repo's modules.edn registry.
+ :deps {io.github.slagyr/isaac-foundation {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                           :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"}
+        io.github.slagyr/isaac-agent      {:git/url "https://github.com/slagyr/isaac-agent.git"
+                                           :git/sha "0e568358efdb8b2cc2b684cade70e77f91aa5af2"}}
+ ;; isaac-http is test-only: Lido's routes are manifest data and its handlers
+ ;; are plain Ring functions, inert when no HTTP host is loaded.
+
+ :aliases
+ {:dev-local {:override-deps {io.github.slagyr/isaac-agent                   {:local/root "../isaac-agent"}
+                              io.github.slagyr/isaac-agent-spec              {:local/root "../isaac-agent/spec"}
+                              io.github.slagyr/isaac-foundation              {:local/root "../isaac-foundation"}
+                              io.github.slagyr/isaac-foundation-spec         {:local/root "../isaac-foundation/spec"}
+                              io.github.slagyr/isaac-foundation-test-support {:local/root "../isaac-foundation/spec-support"}
+                              io.github.slagyr/isaac-http                  {:local/root "../isaac-http"}
+                              io.github.slagyr/isaac-http-spec             {:local/root "../isaac-http/spec"}
+                              io.github.slagyr/isaac-http-test-support     {:local/root "../isaac-http/spec-support"}
+                              marigold.bridge/marigold.bridge                {:local/root "../isaac-foundation/modules/marigold.bridge"}
+                              marigold.longwave/marigold.longwave            {:local/root "../isaac-foundation/modules/marigold.longwave"}}}
+
+  :test {:extra-paths ["spec"]
+         :extra-deps  {io.github.slagyr/isaac-foundation-spec         {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                       :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                       :deps/root "spec"}
+                       io.github.slagyr/isaac-foundation-test-support {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                       :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                       :deps/root "spec-support"}
+                       io.github.slagyr/isaac-http                  {:git/url "https://github.com/slagyr/isaac-http.git"
+                                                                       :git/sha "4fdd535bb7231fa18d7812c6f0d5b2d35fab740c"}
+                       speclj/speclj                                  {:mvn/version "3.13.0"}
+                       babashka/process                               {:mvn/version "0.5.22"}
+                       io.github.slagyr/gherclj                       {:git/tag "v1.3.0" :git/sha "9c3bb1d"}
+                       io.github.cleancoders/c3kit-wire               {:git/tag "2.5.1" :git/sha "1fae444"}
+                       org.babashka/http-client                       {:mvn/version "0.4.22"}}}
+
+  :spec {:extra-paths ["spec"]
+         :extra-deps  {io.github.slagyr/isaac-foundation-spec         {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                       :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                       :deps/root "spec"}
+                       io.github.slagyr/isaac-foundation-test-support {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                       :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                       :deps/root "spec-support"}
+                       io.github.slagyr/isaac-http                  {:git/url "https://github.com/slagyr/isaac-http.git"
+                                                                       :git/sha "4fdd535bb7231fa18d7812c6f0d5b2d35fab740c"}
+                       speclj/speclj                                  {:mvn/version "3.13.0"}
+                       babashka/process                               {:mvn/version "0.5.22"}
+                       io.github.slagyr/gherclj                       {:git/tag "v1.3.0" :git/sha "9c3bb1d"}
+                       io.github.cleancoders/c3kit-wire               {:git/tag "2.5.1" :git/sha "1fae444"}
+                       org.babashka/http-client                       {:mvn/version "0.4.22"}
+                       marigold.bridge/marigold.bridge                {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                       :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                       :deps/root "modules/marigold.bridge"}
+                       marigold.longwave/marigold.longwave            {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                       :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                       :deps/root "modules/marigold.longwave"}}
+         :main-opts   ["-m" "speclj.main" "-c" "-D" "spec"]}
+
+  :features {:extra-paths ["spec" "feature-steps"]
+             :extra-deps  {io.github.slagyr/isaac-foundation-spec         {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                           :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                           :deps/root "spec"}
+                           io.github.slagyr/isaac-foundation-test-support {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                           :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                           :deps/root "spec-support"}
+                           io.github.slagyr/isaac-agent-spec              {:git/url "https://github.com/slagyr/isaac-agent.git"
+                                                                           :git/sha "0e568358efdb8b2cc2b684cade70e77f91aa5af2"
+                                                                           :deps/root "spec"}
+                           io.github.slagyr/isaac-http                  {:git/url "https://github.com/slagyr/isaac-http.git"
+                                                                           :git/sha "4fdd535bb7231fa18d7812c6f0d5b2d35fab740c"}
+                           io.github.slagyr/isaac-http-spec             {:git/url "https://github.com/slagyr/isaac-http.git"
+                                                                           :git/sha "4fdd535bb7231fa18d7812c6f0d5b2d35fab740c"
+                                                                           :deps/root "spec"}
+                           io.github.slagyr/isaac-http-test-support     {:git/url "https://github.com/slagyr/isaac-http.git"
+                                                                           :git/sha "4fdd535bb7231fa18d7812c6f0d5b2d35fab740c"
+                                                                           :deps/root "spec-support"}
+                           speclj/speclj                                  {:mvn/version "3.13.0"}
+                           babashka/process                               {:mvn/version "0.5.22"}
+                           io.github.slagyr/gherclj                       {:git/tag "v1.3.0" :git/sha "9c3bb1d"}
+                           io.github.cleancoders/c3kit-wire               {:git/tag "2.5.1" :git/sha "1fae444"}
+                           org.babashka/http-client                       {:mvn/version "0.4.22"}
+                           marigold.bridge/marigold.bridge                {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                           :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                           :deps/root "modules/marigold.bridge"}
+                           marigold.longwave/marigold.longwave            {:git/url "https://github.com/slagyr/isaac-foundation.git"
+                                                                           :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
+                                                                           :deps/root "modules/marigold.longwave"}}
+             :main-opts   ["-m" "gherclj.main"
+                           "-f" "features"
+                           ;; Glob loads foundation, session and HTTP server steps.
+                           "-s" "isaac.**-steps"
+                           ;; After steps: drop colliding templates (default Grover / config:).
+                           "-s" "isaac.lido.feature-bootstrap"
+                           "-t" "~slow"
+                           "-t" "~wip"]}}}

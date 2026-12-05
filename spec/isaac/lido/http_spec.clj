@@ -1,0 +1,80 @@
+(ns isaac.lido.http-spec
+  (:require [cheshire.core :as json]
+            [clojure.string :as str]
+            [isaac.lido.http :as sut]
+            [isaac.lido.widgets :as widgets]
+            [speclj.core :refer :all]))
+
+(defn- body-text [response]
+  (let [body (:body response)]
+    (if (string? body) body (slurp body))))
+
+(defn- content-type [response] (get-in response [:headers "Content-Type"]))
+
+(describe "Lido HTTP handlers"
+
+  (context "page"
+
+    (it "serves the page shell as HTML"
+      (let [response (sut/page-handler {:uri "/lido"})]
+        (should= 200 (:status response))
+        (should-contain "text/html" (content-type response))
+        (should-contain "<div id=\"app\"" (body-text response))))
+
+    (it "loads Scittle, Replicant and Lido's namespaces in order"
+      (let [html  (body-text (sut/page-handler {:uri "/lido"}))
+            order (map #(str/index-of html %) ["vendor/scittle.js" "vendor/scittle.replicant.js"
+                                               "/lido/ui/views.cljc" "/lido/ui/app.cljs"])]
+        (should (every? some? order))
+        (should= order (sort order)))))
+
+  (context "public files"
+
+    (it "serves a vendored script with a JavaScript content type"
+      (let [response (sut/public-handler {:route-params {:* "vendor/scittle.js"}})]
+        (should= 200 (:status response))
+        (should-contain "javascript" (content-type response))))
+
+    (it "serves the stylesheet"
+      (should-contain "text/css" (content-type (sut/public-handler {:route-params {:* "lido.css"}}))))
+
+    (it "answers 404 for a file that isn't there"
+      (should= 404 (:status (sut/public-handler {:route-params {:* "nope.js"}}))))
+
+    (it "refuses paths that climb out of the public folder"
+      (should= 404 (:status (sut/public-handler {:route-params {:* "../widgets/about.cljs"}})))
+      (should= 404 (:status (sut/public-handler {:route-params {:* "/etc/passwd"}})))))
+
+  (context "page namespaces"
+
+    (it "serves a UI namespace as source for Scittle"
+      (let [response (sut/ui-handler {:route-params {:* "views.cljc"}})]
+        (should= 200 (:status response))
+        (should-contain "(ns isaac.lido.ui.views" (body-text response))))
+
+    (it "serves only .cljs and .cljc files"
+      (should= 404 (:status (sut/ui-handler {:route-params {:* "views.clj"}}))))
+
+    (it "refuses paths that climb out of the UI folder"
+      (should= 404 (:status (sut/ui-handler {:route-params {:* "../http.clj"}})))))
+
+  (context "widgets"
+
+    (before (widgets/clear!))
+
+    (it "lists installed widgets as JSON"
+      (widgets/register-widget-entry! [:marigold/beacon {:title "Beacon" :script "isaac/lido/widgets/about.cljs"}])
+      (let [response (sut/widgets-handler {})]
+        (should= 200 (:status response))
+        (should-contain "application/json" (content-type response))
+        (should= {"widgets" [{"id" "marigold/beacon" "title" "Beacon" "src" "/lido/widget/marigold/beacon"}]}
+                 (json/parse-string (body-text response)))))
+
+    (it "serves a registered widget's script"
+      (widgets/register-widget-entry! [:marigold/beacon {:title "Beacon" :script "isaac/lido/widgets/about.cljs"}])
+      (let [response (sut/widget-script-handler {:route-params {:* "marigold/beacon"}})]
+        (should= 200 (:status response))
+        (should-contain "register!" (body-text response))))
+
+    (it "answers 404 for a widget nobody registered"
+      (should= 404 (:status (sut/widget-script-handler {:route-params {:* "marigold/ghost"}}))))))

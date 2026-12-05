@@ -1,0 +1,58 @@
+(ns isaac.lido.ui.views-spec
+  (:require [isaac.lido.ui.actions :as actions]
+            [isaac.lido.ui.views :as sut]
+            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe context it should should= should-contain should-not]]))
+
+(defn- find-first
+  "First hiccup node whose tag keyword starts with `tag-prefix` (e.g. :button)."
+  [tag-prefix tree]
+  (->> (tree-seq vector? seq tree)
+       (filter #(and (vector? %) (keyword? (first %))
+                     (.startsWith (name (first %)) (name tag-prefix))))
+       first))
+
+(defn- texts [tree]
+  (->> (tree-seq #(or (vector? %) (seq? %)) seq tree) (filter string?)))
+
+(describe "page views"
+
+  (context "chat list"
+
+    (it "says there are no chats yet"
+      (should-contain "No chats yet." (texts (sut/chat-list actions/initial-state))))
+
+    (it "lists chats by title, marking the current one"
+      (let [tree (sut/chat-list {:chats [{:id "zc-1" :title "Star charts"} {:id "zc-2" :title nil}] :current "zc-2"})]
+        (should-contain "Star charts" (texts tree))
+        (should-contain "Untitled" (texts tree))
+        (should= "current" (-> (filter #(and (vector? %) (= "zc-2" (:replicant/key (second %))))
+                                       (tree-seq #(or (vector? %) (seq? %)) seq tree))
+                               first second :class)))))
+
+  (context "composer"
+
+    (it "wires typing to :draft/set, as data"
+      (let [textarea (find-first :textarea (sut/composer actions/initial-state))]
+        (should= [[:draft/set]] (get-in textarea [1 :on :input]))))
+
+    (it "keeps Send disabled until Lido is connected to Isaac"
+      (let [button (find-first :button (sut/composer (assoc actions/initial-state :draft "Ahoy")))]
+        (should (get-in button [1 :disabled])))))
+
+  (context "widgets"
+
+    (it "renders each widget with its title"
+      (let [tree (sut/widget-panel [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])]
+        (should-contain "Beacon" (texts tree))
+        (should-contain "Lit" (texts tree))))
+
+    (it "renders nothing when no widgets are installed"
+      (should-not (sut/widget-panel []))))
+
+  (context "page"
+
+    (it "lays out chats, the conversation and the widgets"
+      (let [tree (sut/page actions/initial-state [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])]
+        (should= :div.lido (first tree))
+        (should-contain "No chats yet." (texts tree))
+        (should-contain "Beacon" (texts tree))))))

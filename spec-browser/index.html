@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Lido browser specs</title></head>
+<body>
+<pre id="out"></pre>
+<!-- Mirror console output into #out so the runner can read it from the DOM. -->
+<script>(function(){var o=document.getElementById("out");function w(p,a){o.textContent+=p+Array.prototype.join.call(a," ")+String.fromCharCode(10)}var l=console.log,e=console.error;console.log=function(){w("",arguments);l.apply(console,arguments)};console.error=function(){w("ERROR: ",arguments);e.apply(console,arguments)};window.addEventListener("error",function(ev){w("UNCAUGHT: ",[ev.message])})})();</script>
+<script src="/lido/public/vendor/scittle.js"></script>
+<script src="/lido/public/vendor/scittle.replicant.js"></script>
+<!-- speclj 3.13.1, patched to run in Scittle (see vendor/README.md). -->
+<script type="application/x-scittle" src="/vendor/clojure/data.cljs"></script>
+<script type="application/x-scittle" src="/vendor/speclj/platform.cljs"></script>
+<script type="application/x-scittle" src="/vendor/speclj/components.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/results.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/error.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/stub.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/config.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/tags.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/reporting.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/line_filter.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/running.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/report/progress.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/report/documentation.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/report/silent.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/run/standard.cljc"></script>
+<script type="application/x-scittle" src="/vendor/speclj/core.cljc"></script>
+<!-- Lido's page namespaces, exactly as the module serves them. -->
+<script type="application/x-scittle" src="/lido/ui/actions.cljc"></script>
+<script type="application/x-scittle" src="/lido/ui/views.cljc"></script>
+<script type="application/x-scittle" src="/lido/ui/widgets.cljc"></script>
+<script type="application/x-scittle" src="/lido/ui/app.cljs"></script>
+<!-- The .cljc specs also run under bb spec; app_spec is browser-only. -->
+<script type="application/x-scittle" src="/spec/isaac/lido/ui/actions_spec.cljc"></script>
+<script type="application/x-scittle" src="/spec/isaac/lido/ui/views_spec.cljc"></script>
+<script type="application/x-scittle" src="/spec/isaac/lido/ui/widgets_spec.cljc"></script>
+<script type="application/x-scittle" src="/spec-browser/isaac/lido/browser_harness.cljs"></script>
+<script type="application/x-scittle" src="/spec-browser/isaac/lido/ui/app_spec.cljs"></script>
+<script type="application/x-scittle">(isaac.lido.browser-harness/start!)</script>
+</body>
+</html>

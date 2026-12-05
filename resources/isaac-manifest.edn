@@ -1,0 +1,30 @@
+{:id       :isaac.lido
+ :version  "0.1.0"
+ :builtin? true
+ :factory  isaac.foundation.module.protocol/module
+ :handbook "isaac/lido/handbook.md"
+
+ :berths
+ {:isaac.lido/widget
+  {:description "Widgets shown beside Lido's chats. Each entry is keyed by widget id and names a title and a classpath .cljs script; the page loads the script, which calls isaac.lido.ui.widgets/register! with a render function."
+   :schema      {:type       :map
+                 :key-spec   {:type :keyword}
+                 :value-spec {:type    :map
+                              :factory isaac.lido.widgets/register-widget-entry!
+                              :schema  {:title  {:type        :string
+                                                 :description "Heading shown above the widget"
+                                                 :validations [:present?]}
+                                        :script {:type        :string
+                                                 :description "Classpath path of the widget's .cljs script"
+                                                 :validations [:present?]}}}}}}
+
+ :isaac.lido/widget
+ {:lido/about {:title "About Lido" :script "isaac/lido/widgets/about.cljs"}}
+
+ ;; Doors on the HTTP host (data only; inert when no HTTP host is loaded).
+ :isaac.http/route
+ [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido}
+  {:method :get :path "/lido/public/*" :handler isaac.lido.http/public-handler :scope :lido}
+  {:method :get :path "/lido/ui/*" :handler isaac.lido.http/ui-handler :scope :lido}
+  {:method :get :path "/lido/api/widgets" :handler isaac.lido.http/widgets-handler :scope :lido}
+  {:method :get :path "/lido/widget/*" :handler isaac.lido.http/widget-script-handler :scope :lido}]}

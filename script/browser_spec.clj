@@ -1,0 +1,80 @@
+#!/usr/bin/env bb
+;; Runs Lido's page specs inside Scittle in headless Chrome.
+;;
+;; Serves the module's real page files (resources/, src/isaac/lido/ui/), the
+;; specs and the Scittle-patched speclj on a free localhost port, opens
+;; spec-browser/index.html in headless Chrome, and reads the results the page
+;; mirrors into <pre id="out">. Exits 1 on any failure, Scittle error, or if
+;; the run never finishes.
+;;
+;;   bb browser-spec              # CHROME=/path/to/chrome to pick a browser
+(require '[babashka.fs :as fs]
+         '[babashka.process :as p]
+         '[clojure.string :as str]
+         '[org.httpkit.server :as http])
+
+(def mounts
+  [["/lido/public/" "resources/isaac/lido/public/"]
+   ["/lido/ui/"     "src/isaac/lido/ui/"]
+   ["/vendor/"      "spec-browser/vendor/"]
+   ["/spec-browser/" "spec-browser/"]
+   ["/spec/"        "spec/"]
+   ["/fixtures/"    "spec-browser/fixtures/"]])
+
+(def widget-list
+  ;; One widget that loads, and one whose script is missing.
+  "{\"widgets\":[{\"id\":\"marigold/beacon\",\"title\":\"Beacon\",\"src\":\"/fixtures/beacon_widget.cljs\"},
+                 {\"id\":\"marigold/ghost\",\"title\":\"Ghost\",\"src\":\"/fixtures/ghost_widget.cljs\"}]}")
+
+(def content-types {"html" "text/html" "js" "text/javascript" "css" "text/css" "json" "application/json"})
+
+(defn- file-response [path]
+  (let [f (fs/file path)]
+    (if (and (fs/regular-file? f) (not (str/includes? path "..")))
+      {:status 200 :headers {"Content-Type" (get content-types (fs/extension f) "text/plain")} :body f}
+      {:status 404 :body "Not found"})))
+
+(defn handler [{:keys [uri]}]
+  (cond
+    (= uri "/")                 (file-response "spec-browser/index.html")
+    (= uri "/lido/api/widgets") {:status 200 :headers {"Content-Type" "application/json"} :body widget-list}
+    :else (if-let [[prefix dir] (first (filter #(str/starts-with? uri (first %)) mounts))]
+            (file-response (str dir (subs uri (count prefix))))
+            {:status 404 :body "Not found"})))
+
+(defn- free-port []
+  (with-open [s (java.net.ServerSocket. 0)] (.getLocalPort s)))
+
+(defn- chrome []
+  (or (System/getenv "CHROME")
+      (first (filter fs/executable?
+                     ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+                      "/Applications/Chromium.app/Contents/MacOS/Chromium"]))
+      (some #(some-> (fs/which %) str) ["google-chrome" "google-chrome-stable" "chromium" "chromium-browser"])
+      (do (println "browser-spec: no Chrome found; set CHROME=/path/to/chrome") (System/exit 1))))
+
+(defn- page-output [dom]
+  (when-let [[_ body] (re-find #"(?s)<pre id=\"out\">(.*?)</pre>" dom)]
+    (-> body (str/replace "&lt;" "<") (str/replace "&gt;" ">") (str/replace "&quot;" "\"")
+        (str/replace "&#39;" "'") (str/replace "&amp;" "&"))))
+
+(let [port   (free-port)
+      stop   (http/run-server handler {:ip "127.0.0.1" :port port})
+      result (try
+               (p/shell {:out :string :err :string :continue true}
+                        (chrome) "--headless=new" "--disable-gpu" "--no-sandbox" "--no-first-run"
+                        "--virtual-time-budget=30000" "--dump-dom" (str "http://127.0.0.1:" port "/"))
+               (finally (stop)))
+      out    (or (page-output (:out result)) "")
+      [_ failures] (re-find #"LIDO-BROWSER-SPECS failures=(\d+)" out)]
+  (println (str/trim (str/replace out #"LIDO-BROWSER-SPECS failures=\d+" "")))
+  (cond
+    (nil? failures)
+    (do (println "\nbrowser-spec: the run did not finish. Chrome said:")
+        (println (str/trim (:err result)))
+        (System/exit 1))
+
+    (or (pos? (parse-long failures)) (re-find #"(?m)^(UNCAUGHT|ERROR: -----)" out))
+    (System/exit 1)
+
+    :else (System/exit 0)))
