@@ -38,8 +38,23 @@
         [:h3 title]
         view])]))
 
+(defn sign-in [{:keys [token-draft auth-message]}]
+  [:main.sign-in
+   [:h1 "Sign in to Lido"]
+   [:form {:on {:submit [[:sign-in/submit]]}}
+    [:label {:for "lido-token"} "Token"]
+    [:input {:id "lido-token" :type "password" :value (or token-draft "")
+             :on {:input [[:token/draft]]}}]
+    [:button {:type "submit"} "Sign in"]]
+   [:p "Mint a token: " [:code "isaac http auth mint <name> --scopes lido"]]
+   (when auth-message [:p.auth-error {:role "alert"} auth-message])])
+
 (defn page [state widgets]
-  [:div.lido
-   (chat-list state)
-   [:main.conversation (transcript state) (composer state)]
-   (widget-panel widgets)])
+  (if-not (seq (:token state))
+    [:div.lido (sign-in state)]
+    [:div.lido
+     (chat-list state)
+     [:main.conversation
+      [:header.session-controls [:button.sign-out {:on {:click [[:sign-out]]}} "Sign out"]]
+      (transcript state) (composer state)]
+     (widget-panel widgets)]))

@@ -26,6 +26,8 @@
   "{\"widgets\":[{\"id\":\"marigold/beacon\",\"title\":\"Beacon\",\"src\":\"/fixtures/beacon_widget.cljs\"},
                  {\"id\":\"marigold/ghost\",\"title\":\"Ghost\",\"src\":\"/fixtures/ghost_widget.cljs\"}]}")
 
+(def observed-authorization (atom nil))
+
 (def content-types {"html" "text/html" "js" "text/javascript" "css" "text/css" "json" "application/json"})
 
 (defn- file-response [path]
@@ -34,10 +36,17 @@
       {:status 200 :headers {"Content-Type" (get content-types (fs/extension f) "text/plain")} :body f}
       {:status 404 :body "Not found"})))
 
-(defn handler [{:keys [uri]}]
+(defn handler [{:keys [uri headers]}]
   (cond
     (= uri "/")                 (file-response "spec-browser/index.html")
-    (= uri "/lido/api/widgets") {:status 200 :headers {"Content-Type" "application/json"} :body widget-list}
+    (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
+    (= uri "/lido/api/widgets")
+    (do (reset! observed-authorization (get headers "authorization"))
+        (cond
+          (= "Bearer refused" @observed-authorization) {:status 401 :body "Refused"}
+          (= "Bearer phone-secret" @observed-authorization)
+          {:status 200 :headers {"Content-Type" "application/json"} :body widget-list}
+          :else {:status 401 :body "Missing token"}))
     :else (if-let [[prefix dir] (first (filter #(str/starts-with? uri (first %)) mounts))]
             (file-response (str dir (subs uri (count prefix))))
             {:status 404 :body "Not found"})))

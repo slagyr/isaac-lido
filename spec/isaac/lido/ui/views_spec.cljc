@@ -49,10 +49,25 @@
     (it "renders nothing when no widgets are installed"
       (should-not (sut/widget-panel []))))
 
+  (context "sign-in"
+    (it "asks for a token without exposing the chats or widgets"
+      (let [tree (sut/page actions/initial-state [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])
+            field (find-first :input tree)]
+        (should= "password" (get-in field [1 :type]))
+        (should-contain "Token" (texts tree))
+        (should-contain "Sign in" (texts tree))
+        (should-contain "isaac http auth mint <name> --scopes lido" (texts tree))
+        (should-not (some #{"Beacon"} (texts tree)))))
+
+    (it "shows the refusal message after a rejected token"
+      (should-contain "That token was refused."
+                      (texts (sut/page (assoc actions/initial-state :auth-message "That token was refused.") [])))))
+
   (context "page"
 
     (it "lays out chats, the conversation and the widgets"
-      (let [tree (sut/page actions/initial-state [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])]
+      (let [tree (sut/page (assoc actions/initial-state :token "phone-secret") [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])]
         (should= :div.lido (first tree))
         (should-contain "No chats yet." (texts tree))
-        (should-contain "Beacon" (texts tree))))))
+        (should-contain "Beacon" (texts tree))
+        (should-contain "Sign out" (texts tree))))))

@@ -34,10 +34,11 @@
      "Fetch the installed widgets from the server and evaluate each script,
       in order, so each can register! itself. Calls `done` when all are loaded;
       a script that fails to load is reported in the console and skipped."
-     [done]
-     (letfn [(load-each [descriptions]
+     [token rejected done]
+     (let [headers #js {"Authorization" (str "Bearer " token)}]
+       (letfn [(load-each [descriptions]
                (if-let [{:keys [id src]} (first descriptions)]
-                 (-> (js/fetch src)
+                 (-> (js/fetch src #js {:headers headers})
                      (.then (fn [response]
                               (if (.-ok response)
                                 (.text response)
@@ -50,9 +51,14 @@
                                (js/console.error (str "Lido widget " id " failed to load: " (error-message e)))
                                (load-each (rest descriptions)))))
                  (done)))]
-       (-> (js/fetch "/lido/api/widgets")
-           (.then #(.json %))
-           (.then #(load-each (get (js->clj % :keywordize-keys true) :widgets)))
+       (-> (js/fetch "/lido/api/widgets" #js {:headers headers})
+           (.then (fn [response]
+                    (if (#{401 403} (.-status response))
+                      (do (rejected) (done) nil)
+                      (if (.-ok response)
+                        (.json response)
+                        (throw (js/Error. (str "HTTP " (.-status response) " for /lido/api/widgets")))))))
+           (.then #(when % (load-each (get (js->clj % :keywordize-keys true) :widgets))))
            (.catch (fn [e]
                      (js/console.error (str "Lido could not list widgets: " (error-message e)))
-                     (done)))))))
+                     (done))))))))

@@ -8,6 +8,27 @@
 
 (defonce store (atom actions/initial-state))
 
+(def TOKEN-KEY "isaac.lido/token")
+
+(defn- stored-token []
+  (try (.getItem js/localStorage TOKEN-KEY)
+       (catch :default _ nil)))
+
+(defn- persist-token! [token]
+  (try (if (seq token)
+         (.setItem js/localStorage TOKEN-KEY token)
+         (.removeItem js/localStorage TOKEN-KEY))
+       (catch :default _ nil)))
+
+(defonce mounted-el (atom nil))
+(declare render!)
+
+(defn- load-widgets! [token]
+  (widgets/load! token
+                 #(do (swap! store actions/apply-action [:auth/rejected] {})
+                      (persist-token! nil))
+                 #(when-let [el @mounted-el] (render! el @store))))
+
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state))))
 
@@ -19,13 +40,21 @@
     (.preventDefault dom-event))
   (let [event {:value (some-> dom-event .-target .-value)}]
     (doseq [action handler-data]
-      (swap! store actions/apply-action action event))))
+      (let [before @store
+            after (swap! store actions/apply-action action event)]
+        (when (not= (:token before) (:token after))
+          (persist-token! (:token after)))
+        (when (and (nil? (:token before)) (:token after))
+          (load-widgets! (:token after)))))))
 
 (defn mount! [el]
+  (reset! mounted-el el)
+  (reset! store (assoc actions/initial-state :token (stored-token)))
   (r/set-dispatch! dispatch!)
   (add-watch store ::render (fn [_ _ _ state] (render! el state)))
   (render! el @store)
-  (widgets/load! #(render! el @store)))
+  (when (:token @store)
+    (load-widgets! (:token @store))))
 
 (when-let [el (js/document.getElementById "app")]
   (mount! el))

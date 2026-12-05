@@ -19,8 +19,33 @@
 
 (describe "Lido page in the browser"
 
-  (before (reset! sut/store actions/initial-state)
+  (before (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
           (widgets/clear!))
+
+  (it "shows sign-in when no token is stored"
+    (reset! sut/store actions/initial-state)
+    (should= "Sign in" (text-of (mounted) ".sign-in button")))
+
+  (it "signs in and persists the token"
+    (.removeItem js/localStorage "isaac.lido/token")
+    (let [el (js/document.createElement "div")]
+      (sut/mount! el)
+      (let [input (.querySelector el ".sign-in input")]
+        (set! (.-value input) "phone-secret")
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (.dispatchEvent (.querySelector el ".sign-in form") (js/Event. "submit" #js {:bubbles true :cancelable true})))
+      (should= "phone-secret" (.getItem js/localStorage "isaac.lido/token"))
+      (should (.querySelector el ".chats"))))
+
+  (it "sends a bearer token for the widget list"
+    (should= "Bearer phone-secret" @harness/widget-authorization))
+
+  (it "rejects a refused token and returns to sign-in"
+    (should= "That token was refused." (:auth-message @harness/rejected-state))
+    (sut/dispatch! {} [[:auth/rejected]])
+    (should= nil (:token @sut/store))
+    (should= "That token was refused." (:auth-message @sut/store))
+    (should= nil (.getItem js/localStorage "isaac.lido/token")))
 
   (it "renders the chat list, conversation and composer into the DOM"
     (let [el (mounted)]
