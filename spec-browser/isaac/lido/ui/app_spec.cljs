@@ -72,4 +72,16 @@
       (should= [:marigold/beacon] @harness/loaded-widget-ids))
 
     (it "skips a widget whose script fails to load and keeps going"
-      (should-contain "Lido widget marigold/ghost failed to load: HTTP 404" (harness/console-output)))))
+      (should-contain "Lido widget marigold/ghost failed to load: HTTP 404" (harness/console-output))))  (it "renders the chat list loaded from the API"
+    (should= "Beacon" (get-in @harness/loaded-state [:chats 0 :title]))
+    (should-contain "Beacon" @harness/loaded-dom))
+
+  (it "choosing a chat shows its conversation"
+    (should= "Is the beacon lit?" (get-in @harness/opened-state [:messages 0 :text]))
+    (should-contain "Is the beacon lit?" @harness/opened-dom))
+
+  (it "New chat posts and opens the new chat"
+    (should= "lido-new" (:current @harness/created-state))
+    (should-contain "New beacon" @harness/created-request))
+
+)

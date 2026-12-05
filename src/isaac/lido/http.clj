@@ -4,6 +4,11 @@
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [isaac.agent.session.store.spi :as store]
+            [isaac.foundation.config.loader :as config]
+            [isaac.foundation.fs :as fs]
+            [isaac.foundation.nexus :as nexus]
+            [isaac.lido.chats :as chats]
             [isaac.lido.widgets :as widgets]))
 
 (def ^:private public-root "isaac/lido/public/")
@@ -67,3 +72,32 @@
   (if-let [{:keys [script]} (some-> (rest-path request) keyword widgets/widget)]
     (resource-response script)
     not-found))
+
+(defn- runtime []
+  [(store/registered-store) (fs/instance) (nexus/get :root)])
+
+(defn- json-response [status value]
+  {:status status :headers {"Content-Type" "application/json"} :body (json/generate-string value)})
+
+(defn list-chats-handler [_]
+  (let [[session-store filesystem root] (runtime)]
+    (json-response 200 {:chats (chats/list-chats session-store filesystem root)})))
+
+(defn create-chat-handler [request]
+  (let [{:strs [title crew]} (json/parse-string (if (string? (:body request)) (:body request) (slurp (:body request))))
+        cfg (or (:config request) (config/snapshot "Lido HTTP request entry"))
+        result (if (contains? (:crew cfg) crew)
+                 (let [[session-store filesystem root] (runtime)]
+                   (chats/create-chat! session-store filesystem root cfg title crew))
+                 {:error (str "unknown crew: " crew)})]
+    (json-response (if (:error result) 400 201) result)))
+
+(defn open-chat-handler [request]
+  (let [[session-store filesystem root] (runtime)
+        id (get-in request [:route-params :id])]
+    (if-let [chat (chats/open-chat session-store filesystem root id)]
+      (json-response 200 chat)
+      (json-response 404 {:error "chat not found"}))))
+
+(defn crews-handler [request]
+  (json-response 200 (chats/crews (or (:config request) (config/snapshot "Lido HTTP request entry")))))

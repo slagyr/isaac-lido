@@ -27,6 +27,9 @@
                  {\"id\":\"marigold/ghost\",\"title\":\"Ghost\",\"src\":\"/fixtures/ghost_widget.cljs\"}]}")
 
 (def observed-authorization (atom nil))
+(def observed-chat-request (atom nil))
+(def chat-list "{\"chats\":[{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"crew\":\"cordelia\"}]}")
+(def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"}]}")
 
 (def content-types {"html" "text/html" "js" "text/javascript" "css" "text/css" "json" "application/json"})
 
@@ -36,10 +39,21 @@
       {:status 200 :headers {"Content-Type" (get content-types (fs/extension f) "text/plain")} :body f}
       {:status 404 :body "Not found"})))
 
-(defn handler [{:keys [uri headers]}]
+(defn handler [{:keys [uri headers request-method body]}]
   (cond
     (= uri "/")                 (file-response "spec-browser/index.html")
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
+    (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}
+                                 :body "{\"crews\":[\"cordelia\"],\"default\":\"cordelia\"}"}
+    (= uri "/lido/api/chats/lido-beacon") {:status 200 :headers {"Content-Type" "application/json"} :body conversation}
+    (= uri "/lido/api/chats/lido-new") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"}
+    (= uri "/lido/api/chats")
+    (if (= :post request-method)
+      (do (reset! observed-chat-request {:authorization (get headers "authorization") :body (slurp body)})
+          {:status 201 :headers {"Content-Type" "application/json"}
+           :body "{\"id\":\"lido-new\",\"title\":\"New beacon\",\"crew\":\"cordelia\"}"})
+      {:status 200 :headers {"Content-Type" "application/json"} :body chat-list})
+    (= uri "/lido/api/observed-chat") {:status 200 :body (or (:body @observed-chat-request) "none")}
     (= uri "/lido/api/widgets")
     (do (reset! observed-authorization (get headers "authorization"))
         (cond

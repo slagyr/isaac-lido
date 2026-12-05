@@ -29,6 +29,36 @@
                       (persist-token! nil))
                  #(when-let [el @mounted-el] (render! el @store))))
 
+(defn- api! [token path options done]
+  (let [headers (merge {"Authorization" (str "Bearer " token)} (:headers options))]
+    (-> (js/fetch path (clj->js (assoc options :headers headers)))
+        (.then (fn [response]
+                 (if (#{401 403} (.-status response))
+                   (do (swap! store actions/apply-action [:auth/rejected] {})
+                       (persist-token! nil)
+                       nil)
+                   (if (.-ok response) (.json response)
+                       (throw (js/Error. (str "HTTP " (.-status response) " for " path)))))))
+        (.then #(when % (done (js->clj % :keywordize-keys true))))
+        (.catch #(js/console.error (str "Lido request failed: " %))))))
+
+(defn load-chats! [token]
+  (api! token "/lido/api/chats" {} #(swap! store actions/apply-action [:chats/loaded] {:value (:chats %)}))
+  (api! token "/lido/api/crews" {} #(swap! store actions/apply-action [:crews/loaded] {:value %})))
+
+(defn- open-chat! [token id]
+  (api! token (str "/lido/api/chats/" (js/encodeURIComponent id)) {}
+        #(when (= id (:current @store))
+           (swap! store actions/apply-action [:chat/loaded] {:value %}))))
+
+(defn- create-chat! [token title crew]
+  (api! token "/lido/api/chats"
+        {:method "POST" :headers {"Content-Type" "application/json"}
+         :body (js/JSON.stringify (clj->js {:title title :crew crew}))}
+        (fn [chat]
+          (swap! store actions/apply-action [:chat/created] {:value chat})
+          (open-chat! token (:id chat)))))
+
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state))))
 
@@ -44,8 +74,14 @@
             after (swap! store actions/apply-action action event)]
         (when (not= (:token before) (:token after))
           (persist-token! (:token after)))
+        (when (and (= :chat/open (first action)) (:token after))
+          (open-chat! (:token after) (second action)))
+        (when (and (= :new-chat/submit (first action)) (:token after)
+                   (seq (:new-title before)) (seq (:new-crew before)))
+          (create-chat! (:token after) (:new-title before) (:new-crew before)))
         (when (and (nil? (:token before)) (:token after))
-          (load-widgets! (:token after)))))))
+          (load-widgets! (:token after))
+          (load-chats! (:token after)))))))
 
 (defn mount! [el]
   (reset! mounted-el el)
@@ -54,7 +90,8 @@
   (add-watch store ::render (fn [_ _ _ state] (render! el state)))
   (render! el @store)
   (when (:token @store)
-    (load-widgets! (:token @store))))
+    (load-widgets! (:token @store))
+    (load-chats! (:token @store))))
 
 (when-let [el (js/document.getElementById "app")]
   (mount! el))

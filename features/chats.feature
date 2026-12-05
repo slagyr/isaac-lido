@@ -17,7 +17,6 @@ Feature: Lido's chats
       | model | echo            |
       | soul  | You are Atticus |
 
-  @wip
   Scenario: a new chat keeps its title and shows in the chat list
     Given the Isaac server is started
     When the client sends POST "/lido/api/chats" with body:
@@ -32,7 +31,6 @@ Feature: Lido's chats
       | chats.0.title | "Beacon maintenance" |
       | chats.0.crew  | "atticus"            |
 
-  @wip
   Scenario: a new chat must name a crew this host has
     Given the Isaac server is started
     When the client sends POST "/lido/api/chats" with body:
@@ -44,7 +42,6 @@ Feature: Lido's chats
       | path  | expected                |
       | error | "unknown crew: nobody" |
 
-  @wip
   Scenario: the chat list holds only Lido chats, newest first
     Given the following sessions exist:
       | name        | crew     | tags     | updated-at           |
@@ -61,7 +58,6 @@ Feature: Lido's chats
       | chats.0.crew  | "atticus"    |
       | chats.1.id    | "lido-older" |
 
-  @wip
   Scenario: opening a chat returns its conversation
     Given the following sessions exist:
       | name        | crew     | tags     |
@@ -81,7 +77,6 @@ Feature: Lido's chats
       | messages.1.role | "assistant"          |
       | messages.1.text | "Lit and steady."    |
 
-  @wip
   Scenario: Lido will not open a session that is not a Lido chat
     Given the following sessions exist:
       | name        | crew     |
@@ -90,7 +85,6 @@ Feature: Lido's chats
     When the client sends GET "/lido/api/chats/discord-417"
     Then the response status is 404
 
-  @wip
   Scenario: the crew picker lists this host's crews and marks the default
     Given the Isaac server is started
     When the client sends GET "/lido/api/crews"

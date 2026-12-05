@@ -2,31 +2,41 @@
   "The page as data: pure functions from state to Replicant hiccup. Events are
    data too ({:on {:input [[:draft/set]]}}); isaac.lido.ui.app dispatches them.")
 
-(defn chat-list [{:keys [chats current]}]
+(defn chat-list [{:keys [chats current new-chat? new-title new-crew crews]}]
   [:nav.chats
    [:header.chats-head
     [:h2 "Chats"]
-    [:button.new-chat {:disabled true :title "Coming soon"} "New chat"]]
+    [:button.new-chat {:on {:click [[:new-chat/show]]}} "New chat"]]
+   (when new-chat?
+     [:form.new-chat-form {:on {:submit [[:new-chat/submit]]}}
+      [:label {:for "chat-title"} "Title"]
+      [:input {:id "chat-title" :value (or new-title "") :on {:input [[:new-chat/title]]}}]
+      [:label {:for "chat-crew"} "Crew"]
+      [:select {:id "chat-crew" :value (or new-crew "") :on {:change [[:new-chat/crew]]}}
+       (for [crew crews] [:option {:replicant/key crew :value crew} crew])]
+      [:button {:type "submit"} "Create"]
+      [:button {:type "button" :on {:click [[:new-chat/hide]]}} "Cancel"]])
    (if (seq chats)
      [:ul
       (for [{:keys [id title]} chats]
-        [:li {:replicant/key id :class (when (= id current) "current")}
+        [:li {:replicant/key id :class (when (= id current) "current") :on {:click [[:chat/open id]]}}
          (or title "Untitled")])]
      [:p.empty "No chats yet."])])
 
 (defn transcript [{:keys [messages]}]
   [:section.transcript
    (if (seq messages)
-     (for [{:keys [id role text]} messages]
-       [:div.message {:replicant/key id :class (name role)} text])
-     [:p.empty "Lido isn't connected to Isaac yet."])])
+     (for [[index {:keys [role text]}] (map-indexed vector messages)]
+       [:div.message {:replicant/key index :class (name role)} text])
+     [:p.empty "Choose a chat to read its conversation."])])
 
 (defn composer [{:keys [draft]}]
   [:form.composer
    [:textarea {:placeholder "Talk to Isaac…"
                :value       (or draft "")
                :on          {:input [[:draft/set]]}}]
-   [:button {:type "submit" :disabled true :title "Not connected to Isaac yet"} "Send"]])
+   [:button {:type "submit" :disabled true :title "Sending comes next"} "Send"]
+   [:small "Sending comes next."]])
 
 (defn widget-panel
   "Each entry is {:id :title :view}, the view already rendered by its widget."

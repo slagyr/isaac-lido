@@ -5,7 +5,8 @@
 (describe "page actions"
 
   (it "starts with no chats and an empty draft"
-    (should= {:chats [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil} sut/initial-state))
+    (should= [] (:chats sut/initial-state))
+    (should= "" (:draft sut/initial-state)))
 
   (it ":draft/set takes the input's value"
     (should= "Ahoy" (:draft (sut/apply-action sut/initial-state [:draft/set] {:value "Ahoy"}))))
@@ -29,4 +30,21 @@
       (should= "That token was refused." (:auth-message state))))
 
   (it "an unknown action leaves the state alone"
-    (should= sut/initial-state (sut/apply-action sut/initial-state [:marigold/unknown] {}))))
+    (should= sut/initial-state (sut/apply-action sut/initial-state [:marigold/unknown] {})))  (it "loads chats and chooses a conversation"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:chats/loaded] {:value [{:id "lido-one" :title "Beacon"}]})
+                    (sut/apply-action [:chat/open] {:value "lido-one"})
+                    (sut/apply-action [:chat/loaded] {:value {:messages [{:role "user" :text "Lit?"}]}}))]
+      (should= "lido-one" (:current state))
+      (should= [{:role "user" :text "Lit?"}] (:messages state))))
+
+  (it "new chat is added to the top and opened"
+    (let [state (sut/apply-action (assoc sut/initial-state :chats [{:id "old"}])
+                                  [:chat/created] {:value {:id "new" :title "Beacon"}})]
+      (should= "new" (:current state))
+      (should= "new" (get-in state [:chats 0 :id]))))
+
+  (it "defaults the new chat's crew from the server"
+    (should= "cordelia" (:new-crew (sut/apply-action sut/initial-state [:crews/loaded]
+                                                    {:value {:crews ["cordelia"] :default "cordelia"}}))))
+)

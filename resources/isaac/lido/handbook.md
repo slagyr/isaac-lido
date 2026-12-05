@@ -5,9 +5,8 @@ comes from a ship's lido deck: the open deck where people gather and talk. The
 page lists chats on one side, the conversation in the middle, and widgets on
 the other side. On a phone the three stack vertically.
 
-This version is the first slice. The page loads and shows its layout and
-widgets, but it does not send messages to a crew yet; the composer stays
-disabled and says so.
+The page lists and opens chats, but does not send messages yet; the composer
+stays disabled and says so.
 
 ## The page
 
@@ -37,8 +36,8 @@ page's Token field to sign in. The browser keeps the token in local storage
 isaac http auth mint phone --scopes lido
 ```
 
-**How to verify.** Open `/lido` on the HTTP host in a browser. The chat list
-reads "No chats yet." and the widget panel shows "About Lido".
+**How to verify.** Open `/lido` on the HTTP host in a browser. The chat list reads "No chats yet." if there are no Lido sessions, and the
+widget panel shows "About Lido".
 
 ### Troubleshooting
 
@@ -49,6 +48,34 @@ reads "No chats yet." and the widget panel shows "About Lido".
   Check the other three page/script paths too.
 - **"That token was refused."**: the token lacks `:lido` or was revoked.
   Mint another token with the `lido` scope and sign in again.
+
+## Chats
+
+**What it is.** A chat is an Isaac session tagged `:lido`. Its title is held
+in Lido's own record under the Isaac state directory (`lido/chats.edn`), not
+in the session. The crew is selected per chat. Chats with no recorded title
+show their session id. The conversation reads the full chronicle, including
+messages from before compaction. Sending is not available yet.
+
+All chat API routes require a `:lido` token (never public):
+
+| Method | Path | Behavior |
+|---|---|---|
+| `GET` | `/lido/api/chats` | List Lido chats, most recently updated first |
+| `POST` | `/lido/api/chats` | Start a chat with JSON `{"title":"Beacon","crew":"cordelia"}` |
+| `GET` | `/lido/api/chats/<id>` | Open a Lido chat and read user/assistant messages |
+| `GET` | `/lido/api/crews` | List sorted crew ids and the configured default |
+
+**How to verify.** With a Lido-scoped token, request `/lido/api/chats` and
+check that the newly created title appears. Opening a non-Lido session returns
+404.
+
+### Troubleshooting
+
+- **A chat is missing from the list**: its Isaac session must carry the `:lido`
+  tag. Other comm sessions are deliberately hidden.
+- **`unknown crew: <name>`**: the chosen crew does not exist under config
+  `:crew`; select one from `/lido/api/crews`.
 
 ## Widgets
 

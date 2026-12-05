@@ -70,4 +70,17 @@
         (should= :div.lido (first tree))
         (should-contain "No chats yet." (texts tree))
         (should-contain "Beacon" (texts tree))
-        (should-contain "Sign out" (texts tree))))))
+        (should-contain "Sign out" (texts tree)))))  (it "choosing a chat is an event and New chat opens a form"
+    (let [tree (sut/chat-list {:chats [{:id "lido-one" :title "Beacon"}]})
+          item (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
+                    (filter #(and (vector? %) (= "lido-one" (:replicant/key (second %))))) first)
+          button (find-first :button tree)]
+      (should= [[:chat/open "lido-one"]] (get-in item [1 :on :click]))
+      (should= [[:new-chat/show]] (get-in button [1 :on :click]))))
+
+  (it "shows a crew picker and a title field for a new chat"
+    (let [tree (sut/chat-list {:chats [] :new-chat? true :crews ["atticus" "cordelia"] :new-crew "cordelia"})]
+      (should (find-first :select tree))
+      (should (find-first :input tree))
+      (should-contain "cordelia" (texts tree))))
+)

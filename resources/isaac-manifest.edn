@@ -26,5 +26,9 @@
  [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido :public true}
   {:method :get :path "/lido/public/*" :handler isaac.lido.http/public-handler :scope :lido :public true}
   {:method :get :path "/lido/ui/*" :handler isaac.lido.http/ui-handler :scope :lido :public true}
+  {:method :get :path "/lido/api/chats" :handler isaac.lido.http/list-chats-handler :scope :lido}
+  {:method :post :path "/lido/api/chats" :handler isaac.lido.http/create-chat-handler :scope :lido}
+  {:method :get :path "/lido/api/chats/:id" :handler isaac.lido.http/open-chat-handler :scope :lido}
+  {:method :get :path "/lido/api/crews" :handler isaac.lido.http/crews-handler :scope :lido}
   {:method :get :path "/lido/api/widgets" :handler isaac.lido.http/widgets-handler :scope :lido}
   {:method :get :path "/lido/widget/*" :handler isaac.lido.http/widget-script-handler :scope :lido :public true}]}
