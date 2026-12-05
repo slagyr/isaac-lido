@@ -1,8 +1,9 @@
-Feature: Lido's chats
-  A Lido chat is an Isaac session tagged `:lido`. Lido keeps each chat's
-  title in its own record, lists only its own chats, and opens only its own
-  chats' transcripts, so the page can never be used to read another comm's
-  sessions. Sending messages comes in a later slice (isaac-9m36).
+Feature: Lido's sessions
+  Lido shows Isaac sessions: every session on the host, whichever comm
+  opened it. A session's title is the session's own `:title`, so a title set
+  in Lido shows in `isaac sessions list` and the other way round. A session
+  Lido opens records origin `{:kind :lido}`. Sending messages comes in a
+  later slice (isaac-hl3e).
 
   Background:
     Given an Isaac root at "target/test-state"
@@ -17,74 +18,78 @@ Feature: Lido's chats
       | model | echo            |
       | soul  | You are Atticus |
 
-  Scenario: a new chat keeps its title and shows in the chat list
+  @wip
+  Scenario: a new session keeps its title and shows in the session list
     Given the Isaac server is started
-    When the client sends POST "/lido/api/chats" with body:
+    When the client sends POST "/lido/api/sessions" with body:
       """
       {"title": "Beacon maintenance", "crew": "atticus"}
       """
     Then the response status is 201
-    When the client sends GET "/lido/api/chats"
+    When the client sends GET "/lido/api/sessions"
     Then the response status is 200
     And the response JSON contains:
-      | path          | expected             |
-      | chats.0.title | "Beacon maintenance" |
-      | chats.0.crew  | "atticus"            |
+      | path             | expected             |
+      | sessions.0.title | "Beacon maintenance" |
+      | sessions.0.crew  | "atticus"            |
 
-  Scenario: a new chat must name a crew this host has
+  @wip
+  Scenario: a new session must name a crew this host has
     Given the Isaac server is started
-    When the client sends POST "/lido/api/chats" with body:
+    When the client sends POST "/lido/api/sessions" with body:
       """
       {"title": "Lost at sea", "crew": "nobody"}
       """
     Then the response status is 400
     And the response JSON contains:
-      | path  | expected                |
+      | path  | expected               |
       | error | "unknown crew: nobody" |
 
-  Scenario: the chat list holds only Lido chats, newest first
+  @wip
+  Scenario: the session list holds every session on the host, newest first
     Given the following sessions exist:
-      | name        | crew     | tags     | updated-at           |
-      | lido-older  | cordelia | #{:lido} | 2026-12-01T10:00:00Z |
-      | lido-newer  | atticus  | #{:lido} | 2026-12-03T10:00:00Z |
-      | discord-417 | cordelia | #{}      | 2026-12-04T10:00:00Z |
+      | name        | crew     | updated-at           |
+      | lido-older  | cordelia | 2026-12-01T10:00:00Z |
+      | harbor      | atticus  | 2026-12-02T10:00:00Z |
+      | discord-417 | cordelia | 2026-12-04T10:00:00Z |
     And the Isaac server is started
-    When the client sends GET "/lido/api/chats"
+    When the client sends GET "/lido/api/sessions"
     Then the response status is 200
     And the response JSON contains:
-      | path          | expected     |
-      | chats.0.id    | "lido-newer" |
-      | chats.0.title | "lido-newer" |
-      | chats.0.crew  | "atticus"    |
-      | chats.1.id    | "lido-older" |
+      | path            | expected      |
+      | sessions.0.id   | "discord-417" |
+      | sessions.1.id   | "harbor"      |
+      | sessions.1.crew | "atticus"     |
+      | sessions.2.id   | "lido-older"  |
 
-  Scenario: opening a chat returns its conversation
+  @wip
+  Scenario: opening a session another comm started returns its conversation
     Given the following sessions exist:
-      | name        | crew     | tags     |
-      | lido-beacon | cordelia | #{:lido} |
-    And session "lido-beacon" has transcript:
+      | name        | crew     |
+      | discord-417 | cordelia |
+    And session "discord-417" has transcript:
       | type    | message.role | message.content    |
       | message | user         | Is the beacon lit? |
       | message | assistant    | Lit and steady.    |
     And the Isaac server is started
-    When the client sends GET "/lido/api/chats/lido-beacon"
+    When the client sends GET "/lido/api/sessions/discord-417"
     Then the response status is 200
     And the response JSON contains:
       | path            | expected             |
+      | id              | "discord-417"        |
       | crew            | "cordelia"           |
       | messages.0.role | "user"               |
       | messages.0.text | "Is the beacon lit?" |
       | messages.1.role | "assistant"          |
       | messages.1.text | "Lit and steady."    |
 
-  Scenario: Lido will not open a session that is not a Lido chat
-    Given the following sessions exist:
-      | name        | crew     |
-      | discord-417 | cordelia |
-    And the Isaac server is started
-    When the client sends GET "/lido/api/chats/discord-417"
+  @wip
+  Scenario: opening a session that does not exist answers 404
+    Given the Isaac server is started
+    When the client sends GET "/lido/api/sessions/nowhere-9"
     Then the response status is 404
 
+  @wip
   Scenario: the crew picker lists this host's crews and marks the default
     Given the Isaac server is started
     When the client sends GET "/lido/api/crews"
