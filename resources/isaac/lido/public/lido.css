@@ -206,4 +206,4 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .composer textarea { height: auto; max-height: min(40dvh, 24rem); resize: none; overflow-y: auto; }
 .new-messages { position: absolute; bottom: 8rem; left: 50%; transform: translateX(-50%);
   z-index: 2; min-height: 2rem; padding: .25rem .8rem; border-radius: 2rem;
-  box-shadow: 0 3px 12px #0003; white-space: nowrap; }
+  box-shadow: 0 3px 12px var(--shadow-menu); white-space: nowrap; }
