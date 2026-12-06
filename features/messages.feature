@@ -2,6 +2,8 @@ Feature: Talking in a session from Lido
   Lido is an Isaac comm. Sending a message in a session starts a turn with
   Lido as its comm, and the turn's events (the reply, tool calls, the turn's
   start and end) go out on Lido's event stream, which every open page reads.
+  A tool call carries a one-line summary of what it does, and its result
+  says how it ended; reopening a session shows its tool calls too.
   Lido may send into any session, including one another comm started; that
   turn's reply goes to Lido (isaac-k2nf).
 
@@ -38,11 +40,13 @@ Feature: Talking in a session from Lido
       | message | user         | Is the beacon lit? |
       | message | assistant    | Lit and steady.    |
 
-  Scenario: tool calls show on the stream as the turn runs
+  @wip
+  Scenario: tool calls show on the stream with a summary and how they ended
     Given the crew "cordelia" allows tools: "fs/grep"
     And the following sessions exist:
       | name        | crew     |
       | lido-beacon | cordelia |
+    And a file "src/garden.txt" exists in the session working directory with content "lettuce and carrots"
     And the following model responses are queued:
       | type     | tool_call | arguments                          | content  | model |
       | toolCall | fs__grep  | {"pattern":"lettuce","path":"src"} |          | echo  |
@@ -55,19 +59,30 @@ Feature: Talking in a session from Lido
       """
     Then the response status is 202
     And the Lido event stream delivers:
-      | type        | session     | tool     | text     |
-      | tool-call   | lido-beacon | fs__grep |          |
-      | tool-result | lido-beacon | fs__grep |          |
-      | reply       | lido-beacon |          | found it |
-      | turn-end    | lido-beacon |          |          |
+      | type        | session     | tool     | summary               | status | text     |
+      | tool-call   | lido-beacon | fs__grep | grep "lettuce" in src |        |          |
+      | tool-result | lido-beacon | fs__grep |                       | ok     |          |
+      | reply       | lido-beacon |          |                       |        | found it |
+      | turn-end    | lido-beacon |          |                       |        |          |
+    When the client sends GET "/lido/api/sessions/lido-beacon"
+    Then the response status is 200
+    And the response JSON contains:
+      | path              | expected           |
+      | messages.0.role   | "user"             |
+      | messages.0.text   | "Find the lettuce" |
+      | messages.1.role   | "tool"             |
+      | messages.1.tool   | "fs__grep"         |
+      | messages.1.status | "ok"               |
+      | messages.2.role   | "assistant"        |
+      | messages.2.text   | "found it"         |
 
   Scenario: Lido can talk in a session another comm started
     Given the following sessions exist:
       | name        | crew     |
       | discord-417 | cordelia |
     And the following model responses are queued:
-      | type | content          | model |
-      | text | Aye, from Lido.  | echo  |
+      | type | content         | model |
+      | text | Aye, from Lido. | echo  |
     And the Isaac server is started
     And the client opens the Lido event stream
     When the client sends POST "/lido/api/sessions/discord-417/messages" with body:
@@ -96,5 +111,5 @@ Feature: Talking in a session from Lido
       """
     Then the response status is 400
     And the response JSON contains:
-      | path  | expected                |
+      | path  | expected               |
       | error | "a message needs text" |
