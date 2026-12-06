@@ -112,3 +112,36 @@ Feature: Talking in a session from Lido
     And the response JSON contains:
       | path  | expected               |
       | error | "a message needs text" |
+
+  @wip
+  Scenario: the dispatcher's ack reaches the page before the reply
+    Given the isaac EDN file "config/models/quick.edn" exists with:
+      | path           | value      |
+      | model          | quick-wire |
+      | provider       | grover     |
+      | context-window | 16384      |
+    And the isaac EDN file "config/crew/cordelia.edn" exists with:
+      | path                  | value |
+      | dispatch.dispatcher   | quick |
+      | dispatch.ack          | true  |
+      | dispatch.ack-delay-ms | 0     |
+    And the following sessions exist:
+      | name        | crew     |
+      | lido-beacon | cordelia |
+    And the following model responses are queued:
+      | type | content                                     | model      |
+      | text | {"ack": "On it, checking the beacon logs."} | quick-wire |
+      | text | Lit since dusk.                             | echo       |
+    And the Isaac server is started
+    And the client opens the Lido event stream
+    When the client sends POST "/lido/api/sessions/lido-beacon/messages" with body:
+      """
+      {"text": "Check the beacon logs"}
+      """
+    Then the response status is 202
+    And the Lido event stream delivers:
+      | type       | session     | kind         | text                             |
+      | turn-start | lido-beacon |              |                                  |
+      | bulletin   | lido-beacon | dispatch/ack | On it, checking the beacon logs. |
+      | reply      | lido-beacon |              | Lit since dusk.                  |
+      | turn-end   | lido-beacon |              |                                  |
