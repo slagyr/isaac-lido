@@ -144,3 +144,53 @@ Feature: Talking in a session from Lido
       | bulletin   | lido-beacon | dispatch/ack | On it, checking the beacon logs. |
       | reply      | lido-beacon |              | Lit since dusk.                  |
       | turn-end   | lido-beacon |              |                                  |
+
+  @wip
+  Scenario: the turn's end names the model that answered
+    Given the following sessions exist:
+      | name        | crew     |
+      | lido-beacon | cordelia |
+    And the following model responses are queued:
+      | type | content         | model |
+      | text | Lit and steady. | echo  |
+    And the Isaac server is started
+    And the client opens the Lido event stream
+    When the client sends POST "/lido/api/sessions/lido-beacon/messages" with body:
+      """
+      {"text": "Is the beacon lit?"}
+      """
+    Then the response status is 202
+    And the Lido event stream delivers:
+      | type     | session     | model |
+      | reply    | lido-beacon |       |
+      | turn-end | lido-beacon | echo  |
+
+  @wip
+  Scenario: a dispatched turn's end says the dispatcher picked the model and why
+    Given the isaac EDN file "config/models/quick.edn" exists with:
+      | path           | value      |
+      | model          | quick-wire |
+      | provider       | grover     |
+      | context-window | 16384      |
+    And the isaac EDN file "config/crew/cordelia.edn" exists with:
+      | path                | value   |
+      | dispatch.dispatcher | quick   |
+      | dispatch.candidates | [:echo] |
+    And the following sessions exist:
+      | name        | crew     |
+      | lido-beacon | cordelia |
+    And the following model responses are queued:
+      | type | content                                                     | model      |
+      | text | {"target": {"model": "echo"}, "reason": "a plain question"} | quick-wire |
+      | text | Lit and steady.                                             | echo       |
+    And the Isaac server is started
+    And the client opens the Lido event stream
+    When the client sends POST "/lido/api/sessions/lido-beacon/messages" with body:
+      """
+      {"text": "Is the beacon lit?"}
+      """
+    Then the response status is 202
+    And the Lido event stream delivers:
+      | type     | session     | model | dispatch | reason           |
+      | reply    | lido-beacon |       |          |                  |
+      | turn-end | lido-beacon | echo  | routed   | a plain question |
