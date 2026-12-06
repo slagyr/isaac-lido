@@ -13,6 +13,8 @@
 (defonce opened-state (atom nil))
 (defonce loaded-dom (atom nil))
 (defonce opened-dom (atom nil))
+(defonce reconnected-count (atom nil))
+(defonce reconnected-conversation (atom nil))
 
 (defn console-output []
   (.-textContent (js/document.getElementById "out")))
@@ -50,7 +52,16 @@
           (.then #(.text %))
           (.then (fn [body]
                    (reset! created-request body)
-                   (capture-rejection!))))) )
+                   (reset! app/store (assoc @app/store :current "lido-beacon"))
+                   (app/connect-stream! "phone-secret" 5)
+                   (js/setTimeout
+                     (fn []
+                       (-> (js/fetch "/lido/api/observed-stream")
+                           (.then #(.text %))
+                           (.then (fn [count]
+                                    (reset! reconnected-count (js/parseInt count))
+                                    (reset! reconnected-conversation (:messages @app/store))
+                                    (capture-rejection!))))) 180))))) )
   (.dispatchEvent (.querySelector el ".new-session-form")
                   (js/Event. "submit" #js {:bubbles true :cancelable true})))
 

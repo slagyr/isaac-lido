@@ -3,6 +3,22 @@
    function as data ([:draft/set], …); this namespace turns each action into
    the next state, as a pure function.")
 
+(defn- stream-event [state {:keys [type session text tool]}]
+  (if (not= session (:current state))
+    state
+    (case type
+      "turn-start" (assoc state :busy? true)
+      "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
+                    (update-in state [:messages (dec (count (:messages state))) :text] str text)
+                    (update state :messages conj {:role :assistant :text text :pending? true}))
+      "tool-call" (update state :messages conj {:role :tool :text tool})
+      "reply" (if (:pending? (last (:messages state)))
+                  (update state :messages (fn [messages] (conj (pop messages) {:role :assistant :text text})))
+                  (update state :messages conj {:role :assistant :text text}))
+      "error" (update state :messages conj {:role :error :text text})
+      "turn-end" (assoc state :busy? false)
+      state)))
+
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
                     :crews [] :new-crew nil :new-title "" :new-session? false})
 
@@ -12,6 +28,10 @@
   [state [action & _args] {:keys [value]}]
   (case action
     :draft/set (assoc state :draft (or value ""))
+    :message/send (if (and (:current state) (seq (:draft state)))
+                    (-> state (update :messages conj {:role :user :text (:draft state)})
+                        (assoc :draft "" :busy? true :started? true)) state)
+    :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
     :crews/loaded (assoc state :crews (:crews value) :new-crew (:default value))
     :session/open (assoc state :current (or (first _args) value) :messages [])

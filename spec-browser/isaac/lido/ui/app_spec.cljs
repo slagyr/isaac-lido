@@ -80,6 +80,25 @@
     (should= "Is the beacon lit?" (get-in @harness/opened-state [:messages 0 :text]))
     (should-contain "Is the beacon lit?" @harness/opened-dom))
 
+  (it "sends the user's message and displays live chatter, a tool, and the settled reply"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :draft "Ahoy"))
+    (sut/dispatch! {} [[:message/send]])
+    (should= "Ahoy" (get-in @sut/store [:messages 0 :text]))
+    (should= true (:busy? @sut/store))
+    (sut/stream-event! {:type "chatter" :session "lido-beacon" :text "Lit "})
+    (sut/stream-event! {:type "chatter" :session "lido-beacon" :text "bright"})
+    (should= "Lit bright" (get-in @sut/store [:messages 1 :text]))
+    (sut/stream-event! {:type "tool-call" :session "lido-beacon" :tool "fs__grep"})
+    (should= "fs__grep" (text-of (mounted) ".tool-chip"))
+    (sut/stream-event! {:type "reply" :session "lido-beacon" :text "All lit"})
+    (should= "All lit" (get-in @sut/store [:messages 3 :text]))
+    (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
+    (should= false (:busy? @sut/store)))
+
+  (it "reconnects a dropped stream and reloads the open conversation"
+    (should (> @harness/reconnected-count 1))
+    (should= "Is the beacon lit?" (get-in @harness/reconnected-conversation [0 :text])))
+
   (it "New chat posts and opens the new session"
     (should= "lido-new" (:current @harness/created-state))
     (should-contain "New beacon" @harness/created-request))

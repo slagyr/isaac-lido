@@ -28,16 +28,17 @@
   [:section.transcript
    (if (seq messages)
      (for [[index {:keys [role text]}] (map-indexed vector messages)]
-       [:div.message {:replicant/key index :class (name role)} text])
+       [:div.message {:replicant/key index :class (name role)}
+        (if (= :tool role) [:span.tool-chip text] text)])
      [:p.empty "Choose a session to read its conversation."])])
 
-(defn composer [{:keys [draft]}]
-  [:form.composer
+(defn composer [{:keys [draft current busy?]}]
+  [:form.composer {:on {:submit [[:message/send]]}}
    [:textarea {:placeholder "Talk to Isaac…"
                :value       (or draft "")
                :on          {:input [[:draft/set]]}}]
-   [:button {:type "submit" :disabled true :title "Sending comes next"} "Send"]
-   [:small "Sending comes next."]])
+   [:button {:type "submit" :disabled (or (nil? current) busy?)} "Send"]
+   (when busy? [:small "Thinking…"])])
 
 (defn widget-panel
   "Each entry is {:id :title :view}, the view already rendered by its widget."

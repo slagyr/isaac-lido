@@ -4,6 +4,26 @@
 
 (describe "page actions"
 
+  (it "sends into an open session and grows a pending reply until turn end"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "beacon"] {})
+                    (sut/apply-action [:draft/set] {:value "Ahoy"})
+                    (sut/apply-action [:message/send] {}))]
+      (should= "Ahoy" (get-in state [:messages 0 :text]))
+      (should= true (:busy? state))
+      (should= "Lit " (get-in (sut/apply-action state [:stream/event] {:value {:type "chatter" :session "beacon" :text "Lit "}}) [:messages 1 :text]))
+      (should= false (:busy? (-> state
+                                 (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"}})
+                                 (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"}}))))))
+
+  (it "shows a tool chip and displays failures from the stream"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "beacon"] {})
+                    (sut/apply-action [:stream/event] {:value {:type "tool-call" :session "beacon" :tool "fs__grep"}})
+                    (sut/apply-action [:stream/event] {:value {:type "error" :session "beacon" :text "No model"}}))]
+      (should= "fs__grep" (get-in state [:messages 0 :text]))
+      (should= "No model" (get-in state [:messages 1 :text]))))
+
   (it "starts with no sessions and an empty draft"
     (should= [] (:sessions sut/initial-state))
     (should= "" (:draft sut/initial-state)))

@@ -1,26 +1,29 @@
 (ns isaac.lido.http
-  "Lido's doors on the HTTP host: the page shell, its static files, the page's
-   own namespaces (served as source for Scittle), and the widget list."
+  "Lido HTTP doors: page, session API, and a live NDJSON stream."
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [isaac.agent.api :as agent]
             [isaac.agent.session.store.spi :as store]
             [isaac.foundation.config.loader :as config]
-                                    [isaac.lido.sessions :as sessions]
-            [isaac.lido.widgets :as widgets]))
+            [isaac.lido.comm :as comm]
+            [isaac.lido.sessions :as sessions]
+            [isaac.lido.widgets :as widgets]
+            [org.httpkit.server :as httpkit])
+  (:import (java.util.concurrent Executors TimeUnit)))
 
 (def ^:private public-root "isaac/lido/public/")
 (def ^:private ui-root "isaac/lido/ui/")
 
 (def ^:private content-types
-  {"html"        "text/html; charset=utf-8"
-   "css"         "text/css; charset=utf-8"
-   "js"          "text/javascript; charset=utf-8"
-   "cljs"        "text/plain; charset=utf-8"
-   "cljc"        "text/plain; charset=utf-8"
-   "json"        "application/json"
-   "svg"         "image/svg+xml"
-   "png"         "image/png"
+  {"html" "text/html; charset=utf-8"
+   "css" "text/css; charset=utf-8"
+   "js" "text/javascript; charset=utf-8"
+   "cljs" "text/plain; charset=utf-8"
+   "cljc" "text/plain; charset=utf-8"
+   "json" "application/json"
+   "svg" "image/svg+xml"
+   "png" "image/png"
    "webmanifest" "application/manifest+json"})
 
 (def ^:private not-found
@@ -93,3 +96,47 @@
 
 (defn crews-handler [request]
   (json-response 200 (sessions/crews (or (:config request) (config/snapshot "Lido HTTP request entry")))))
+
+(defonce ^:private turn-executor
+  (Executors/newCachedThreadPool
+    ^java.util.concurrent.ThreadFactory (reify java.util.concurrent.ThreadFactory
+      (newThread [_ task] (doto (Thread. task "lido-turn") (.setDaemon true))))))
+
+(defn message-handler [request]
+  (let [id (get-in request [:route-params :id])
+        session (store/get-session (store/registered-store) id)]
+    (cond
+      (not= id (:id session)) (json-response 404 {:error "session not found"})
+      :else (let [text (try (get (json/parse-string (if (string? (:body request))
+                                                     (:body request) (slurp (:body request)))) "text")
+                           (catch Exception _ nil))]
+              (if (or (not (string? text)) (str/blank? text))
+                (json-response 400 {:error "a message needs text"})
+                (do (.execute turn-executor
+                              ^Runnable (fn [] (agent/dispatch! {:session-key id :input text :crew (:crew session)
+                                                                 :origin {:kind :lido} :comm comm/live
+                                                                 :config (or (:config request) (config/snapshot "Lido HTTP request entry"))})))
+                    (json-response 202 {:session id})))))))
+
+(defonce ^:private heartbeat-executor (Executors/newSingleThreadScheduledExecutor
+                                       (reify java.util.concurrent.ThreadFactory
+                                         (newThread [_ task] (doto (Thread. task "lido-heartbeat") (.setDaemon true))))))
+
+(defn events-handler [request]
+  (httpkit/as-channel request
+    {:on-open (fn [channel]
+                (let [closed? (atom false)
+                      send! (fn [event]
+                              (when-not @closed?
+                                (when-not (httpkit/send! channel (str (json/generate-string event) "\n") false)
+                                  (reset! closed? true))))
+                      unsubscribe (comm/subscribe! send!)
+                      heartbeat (.scheduleAtFixedRate heartbeat-executor
+                                                      #(send! {:type "heartbeat"}) 15 15 TimeUnit/SECONDS)]
+                  (httpkit/send! channel {:status 200
+                                          :headers {"Content-Type" "application/x-ndjson"
+                                                    "Cache-Control" "no-cache"}
+                                          :body "{\"type\":\"heartbeat\"}\n"} false)
+                  (send! {:type "heartbeat"})
+                  (httpkit/on-close channel (fn [_] (reset! closed? true)
+                                              (unsubscribe) (.cancel heartbeat false)))))}))

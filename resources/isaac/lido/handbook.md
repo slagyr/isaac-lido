@@ -5,8 +5,8 @@ comes from a ship's lido deck: the open deck where people gather and talk. The
 page lists sessions on one side, the conversation in the middle, and widgets on
 the other side. On a phone the three stack vertically.
 
-The page lists and opens sessions, but does not send messages yet; the composer
-stays disabled and says so.
+The page lists and opens sessions, and sends messages in the open session.
+The composer is enabled while a session is open.
 
 ## The page
 
@@ -56,7 +56,7 @@ comm opened it. The title is the session's own `:title`, shared with
 `isaac sessions set <id>.title`; untitled sessions show their id. Lido-created
 sessions have origin `{:kind :lido}` and no special tag. The crew is selected
 when creating a session. The conversation reads the full chronicle, including
-messages from before compaction. Sending is not available yet.
+messages from before compaction. Sending is available in any open session.
 
 All session API routes require a `:lido` token (never public). A Lido token
 can read **every session's conversation** on the host; mint one only for
@@ -79,6 +79,41 @@ comm returns its conversation; a nonexistent id returns 404.
   `isaac sessions list`.
 - **`unknown crew: <name>`**: the chosen crew does not exist under config
   `:crew`; select one from `/lido/api/crews`.
+
+## Talking
+
+**What happens when you send.** Open a session, type in the composer and press
+Send. Lido immediately displays your message and marks the session busy. The
+server answers `202` as soon as it starts the turn; it does not wait for the
+model. The page reads a single authenticated `GET /lido/api/events` stream
+(`application/x-ndjson`) shared by all its open pages. Each line is a JSON
+object. `turn-start` marks the start; `chatter` grows a pending assistant
+message one `text` delta at a time; `tool-call` and `tool-result` name the
+`tool` without exposing arguments or output; `reply` settles the assistant
+message; `turn-end` clears busy; `error` shows the failure text. A `heartbeat`
+arrives every 15 seconds. Aside and reckoning are not sent to the page yet.
+
+`POST /lido/api/sessions/<id>/messages` takes `{"text":"..."}` and requires a
+`:lido` token. Blank text returns `400` with `{"error":"a message needs text"}`;
+a nonexistent session returns `404`. Lido can send into a session another comm
+started. **That turn's reply goes to Lido**, not the original comm. Queued
+out-of-band records addressed to `:lido` publish a `reply` event even if no
+page is connected; the transcript remains the durable source. Configure a
+`comms` slot named `lido` (e.g. `{:comms {:lido {}}}`) to make the delivery
+worker find the Lido comm for queued records.
+
+**Not live yet.** Turns started elsewhere do not stream on this page. The
+open conversation refreshes when a turn ends or the tab regains focus.
+If the stream disconnects, the page reconnects with backoff and reloads the
+open conversation.
+
+### Troubleshooting
+
+- **No reply appears:** in the browser network panel, check that
+  `/lido/api/events` is connected and authenticated. Reopen the session to
+  read the saved transcript.
+- **404 when sending:** the session no longer exists on this host; refresh the
+  session list and open an existing session.
 
 ## Widgets
 

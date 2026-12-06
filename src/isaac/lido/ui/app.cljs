@@ -59,6 +59,54 @@
           (swap! store actions/apply-action [:session/created] {:value session})
           (open-session! token (:id session)))))
 
+(defn- send-message! [token id text]
+  (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
+        {:method "POST" :headers {"Content-Type" "application/json"}
+         :body (js/JSON.stringify (clj->js {:text text}))}
+        (fn [_] nil)))
+
+(defonce stream-generation (atom 0))
+(defonce stream-retry (atom nil))
+(defonce stream-reader (atom nil))
+
+(defn- reload-current! []
+  (when (and (:token @store) (:current @store))
+    (open-session! (:token @store) (:current @store))))
+
+(defn stream-event! [event]
+  (let [before @store]
+    (swap! store actions/apply-action [:stream/event] {:value event})
+    (when (and (= "turn-end" (:type event)) (= (:session event) (:current before))
+               (not (:started? before)))
+      (reload-current!))
+    (when (and (= "turn-end" (:type event)) (= (:session event) (:current before)))
+      (swap! store assoc :started? false))))
+
+(defn- read-stream! [reader generation pending]
+  (when (= generation @stream-generation)
+    (-> (.read reader)
+        (.then (fn [part]
+                 (if (.-done part)
+                   (throw (js/Error. "stream closed"))
+                   (let [text (str pending (.decode (js/TextDecoder.) (.-value part)))
+                         lines (.split text "\n")]
+                     (doseq [line (butlast (array-seq lines))]
+                       (when (seq line) (stream-event! (js->clj (js/JSON.parse line) :keywordize-keys true))))
+                     (read-stream! reader generation (last (array-seq lines))))))))))
+
+(defn connect-stream! [token delay-ms]
+  (let [generation (swap! stream-generation inc)]
+    (-> (js/fetch "/lido/api/events" (clj->js {:headers {"Authorization" (str "Bearer " token)}}))
+        (.then (fn [response]
+                 (when-not (.-ok response) (throw (js/Error. (str "stream HTTP " (.-status response)))))
+                 (reset! stream-reader (.getReader (.-body response)))
+                 (read-stream! @stream-reader generation "")))
+        (.catch (fn [error]
+                  (when (= generation @stream-generation)
+                    (js/console.warn (str "Lido stream dropped: " error))
+                    (reload-current!)
+                    (reset! stream-retry (js/setTimeout #(connect-stream! token (min 30000 (* 2 delay-ms))) delay-ms))))))))
+
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state))))
 
@@ -74,6 +122,15 @@
             after (swap! store actions/apply-action action event)]
         (when (not= (:token before) (:token after))
           (persist-token! (:token after)))
+        (when (and (= :message/send (first action)) (:token after) (:current before)
+                   (seq (:draft before)) (not (:busy? before)))
+          (send-message! (:token after) (:current before) (:draft before)))
+        (when (and (nil? (:token before)) (:token after))
+          (connect-stream! (:token after) 1000))
+        (when (and (:token before) (nil? (:token after)))
+          (swap! stream-generation inc)
+          (when @stream-retry (js/clearTimeout @stream-retry))
+          (when @stream-reader (.cancel @stream-reader)))
         (when (and (= :session/open (first action)) (:token after))
           (open-session! (:token after) (second action)))
         (when (and (= :new-session/submit (first action)) (:token after)
@@ -89,7 +146,11 @@
   (r/set-dispatch! dispatch!)
   (add-watch store ::render (fn [_ _ _ state] (render! el state)))
   (render! el @store)
+  (.addEventListener js/document "visibilitychange"
+                     (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))
+  (.addEventListener js/window "focus" (fn [] (reload-current!)))
   (when (:token @store)
+    (connect-stream! (:token @store) 1000)
     (load-widgets! (:token @store))
     (load-sessions! (:token @store))))
 

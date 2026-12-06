@@ -2,6 +2,8 @@
   (:require [cheshire.core :as json]
             [clojure.string :as str]
             [isaac.foundation.config.loader :as config]
+            [isaac.agent.api :as agent]
+            [isaac.agent.session.store.spi :as store]
             [isaac.lido.http :as sut]
             [isaac.lido.widgets :as widgets]
             [speclj.core :refer :all]))
@@ -79,6 +81,22 @@
 
     (it "answers 404 for a widget nobody registered"
       (should= 404 (:status (sut/widget-script-handler {:route-params {:* "marigold/ghost"}}))))))
+
+(describe "Lido messages"
+  (it "rejects an absent session and blank messages"
+    (with-redefs [store/registered-store (fn [] :sessions)
+                  store/get-session (fn [_ id] (when (= id "beacon") {:id id :crew "cordelia"}))]
+      (should= 404 (:status (sut/message-handler {:route-params {:id "absent"} :body "{\"text\":\"Ahoy\"}"})))
+      (should= 400 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"  \"}"})))))
+  (it "dispatches a turn to Lido without waiting for the reply"
+    (let [request (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    agent/dispatch! (fn [charge] (deliver request charge))]
+        (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
+        (should= "beacon" (:session-key (deref request 1000 nil)))
+        (should= "Ahoy" (:input @request))
+        (should= {:kind :lido} (:origin @request))))))
 
 (describe "Lido session HTTP"
   (it "rejects an unknown crew"

@@ -28,6 +28,8 @@
 
 (def observed-authorization (atom nil))
 (def observed-session-request (atom nil))
+(def observed-message-request (atom nil))
+(def event-stream-connections (atom 0))
 (def session-list "{\"sessions\":[{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"crew\":\"cordelia\"}]}")
 (def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"}]}")
 
@@ -45,6 +47,16 @@
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}
                                  :body "{\"crews\":[\"cordelia\"],\"default\":\"cordelia\"}"}
+    (= uri "/lido/api/observed-message") {:status 200 :body (or @observed-message-request "none")}
+    (= uri "/lido/api/observed-stream") {:status 200 :body (str @event-stream-connections)}
+    (= uri "/lido/api/events")
+    (do (swap! event-stream-connections inc)
+        {:status 200 :headers {"Content-Type" "application/x-ndjson"}
+         :body "{\"type\":\"heartbeat\"}\n"})
+    (= uri "/lido/api/sessions/lido-beacon/messages")
+    (do (reset! observed-message-request (slurp body))
+        {:status 202 :headers {"Content-Type" "application/json"}
+         :body "{\"session\":\"lido-beacon\"}"})
     (= uri "/lido/api/sessions/lido-beacon") {:status 200 :headers {"Content-Type" "application/json"} :body conversation}
     (= uri "/lido/api/sessions/lido-new") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"}
     (= uri "/lido/api/sessions")

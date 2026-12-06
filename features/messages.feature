@@ -14,7 +14,6 @@ Feature: Talking in a session from Lido
       | model | echo             |
       | soul  | You are Cordelia |
 
-  @wip
   Scenario: a message sent in a session streams the crew's reply back to the page
     Given the following sessions exist:
       | name        | crew     |
@@ -39,7 +38,6 @@ Feature: Talking in a session from Lido
       | message | user         | Is the beacon lit? |
       | message | assistant    | Lit and steady.    |
 
-  @wip
   Scenario: tool calls show on the stream as the turn runs
     Given the crew "cordelia" allows tools: "fs/grep"
     And the following sessions exist:
@@ -63,7 +61,6 @@ Feature: Talking in a session from Lido
       | reply       | lido-beacon |          | found it |
       | turn-end    | lido-beacon |          |          |
 
-  @wip
   Scenario: Lido can talk in a session another comm started
     Given the following sessions exist:
       | name        | crew     |
@@ -83,7 +80,6 @@ Feature: Talking in a session from Lido
       | reply    | discord-417 | Aye, from Lido. |
       | turn-end | discord-417 |                 |
 
-  @wip
   Scenario: a message needs a session that exists and some text
     Given the following sessions exist:
       | name        | crew     |
