@@ -6,5 +6,5 @@
 
 (widgets/register! :lido/about
   {:title  "About Lido"
-   :render (fn [{:keys [chats]}]
-             [:p "Widgets appear here. " (count chats) " chats open."])})
+   :render (fn [{:keys [sessions]}]
+             [:p "Widgets appear here. " (count sessions) " sessions open."])})

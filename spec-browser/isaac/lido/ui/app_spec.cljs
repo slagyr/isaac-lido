@@ -35,7 +35,7 @@
         (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
         (.dispatchEvent (.querySelector el ".sign-in form") (js/Event. "submit" #js {:bubbles true :cancelable true})))
       (should= "phone-secret" (.getItem js/localStorage "isaac.lido/token"))
-      (should (.querySelector el ".chats"))))
+      (should (.querySelector el ".sessions"))))
 
   (it "sends a bearer token for the widget list"
     (should= "Bearer phone-secret" @harness/widget-authorization))
@@ -47,9 +47,9 @@
     (should= "That token was refused." (:auth-message @sut/store))
     (should= nil (.getItem js/localStorage "isaac.lido/token")))
 
-  (it "renders the chat list, conversation and composer into the DOM"
+  (it "renders the session list, conversation and composer into the DOM"
     (let [el (mounted)]
-      (should= "No chats yet." (text-of el ".chats .empty"))
+      (should= "No sessions yet." (text-of el ".sessions .empty"))
       (should (.querySelector el ".composer textarea"))
       (should= "Send" (text-of el ".composer button"))))
 
@@ -72,15 +72,15 @@
       (should= [:marigold/beacon] @harness/loaded-widget-ids))
 
     (it "skips a widget whose script fails to load and keeps going"
-      (should-contain "Lido widget marigold/ghost failed to load: HTTP 404" (harness/console-output))))  (it "renders the chat list loaded from the API"
-    (should= "Beacon" (get-in @harness/loaded-state [:chats 0 :title]))
+      (should-contain "Lido widget marigold/ghost failed to load: HTTP 404" (harness/console-output))))  (it "renders the session list loaded from the API"
+    (should= "Beacon" (get-in @harness/loaded-state [:sessions 0 :title]))
     (should-contain "Beacon" @harness/loaded-dom))
 
-  (it "choosing a chat shows its conversation"
+  (it "choosing a session shows its conversation"
     (should= "Is the beacon lit?" (get-in @harness/opened-state [:messages 0 :text]))
     (should-contain "Is the beacon lit?" @harness/opened-dom))
 
-  (it "New chat posts and opens the new chat"
+  (it "New chat posts and opens the new session"
     (should= "lido-new" (:current @harness/created-state))
     (should-contain "New beacon" @harness/created-request))
 

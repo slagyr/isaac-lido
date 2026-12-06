@@ -42,22 +42,22 @@
         (.then #(when % (done (js->clj % :keywordize-keys true))))
         (.catch #(js/console.error (str "Lido request failed: " %))))))
 
-(defn load-chats! [token]
-  (api! token "/lido/api/chats" {} #(swap! store actions/apply-action [:chats/loaded] {:value (:chats %)}))
+(defn load-sessions! [token]
+  (api! token "/lido/api/sessions" {} #(swap! store actions/apply-action [:sessions/loaded] {:value (:sessions %)}))
   (api! token "/lido/api/crews" {} #(swap! store actions/apply-action [:crews/loaded] {:value %})))
 
-(defn- open-chat! [token id]
-  (api! token (str "/lido/api/chats/" (js/encodeURIComponent id)) {}
+(defn- open-session! [token id]
+  (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (= id (:current @store))
-           (swap! store actions/apply-action [:chat/loaded] {:value %}))))
+           (swap! store actions/apply-action [:session/loaded] {:value %}))))
 
-(defn- create-chat! [token title crew]
-  (api! token "/lido/api/chats"
+(defn- create-session! [token title crew]
+  (api! token "/lido/api/sessions"
         {:method "POST" :headers {"Content-Type" "application/json"}
          :body (js/JSON.stringify (clj->js {:title title :crew crew}))}
-        (fn [chat]
-          (swap! store actions/apply-action [:chat/created] {:value chat})
-          (open-chat! token (:id chat)))))
+        (fn [session]
+          (swap! store actions/apply-action [:session/created] {:value session})
+          (open-session! token (:id session)))))
 
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state))))
@@ -74,14 +74,14 @@
             after (swap! store actions/apply-action action event)]
         (when (not= (:token before) (:token after))
           (persist-token! (:token after)))
-        (when (and (= :chat/open (first action)) (:token after))
-          (open-chat! (:token after) (second action)))
-        (when (and (= :new-chat/submit (first action)) (:token after)
+        (when (and (= :session/open (first action)) (:token after))
+          (open-session! (:token after) (second action)))
+        (when (and (= :new-session/submit (first action)) (:token after)
                    (seq (:new-title before)) (seq (:new-crew before)))
-          (create-chat! (:token after) (:new-title before) (:new-crew before)))
+          (create-session! (:token after) (:new-title before) (:new-crew before)))
         (when (and (nil? (:token before)) (:token after))
           (load-widgets! (:token after))
-          (load-chats! (:token after)))))))
+          (load-sessions! (:token after)))))))
 
 (defn mount! [el]
   (reset! mounted-el el)
@@ -91,7 +91,7 @@
   (render! el @store)
   (when (:token @store)
     (load-widgets! (:token @store))
-    (load-chats! (:token @store))))
+    (load-sessions! (:token @store))))
 
 (when-let [el (js/document.getElementById "app")]
   (mount! el))

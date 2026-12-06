@@ -1,9 +1,9 @@
-(ns isaac.lido.chats-steps
+(ns isaac.lido.sessions-steps
   (:require [cheshire.core :as json]
             [clojure.string :as str]
             [gherclj.core :as g :refer [defthen helper!]]))
 
-(helper! isaac.lido.chats-steps)
+(helper! isaac.lido.sessions-steps)
 
 (defn response-json-contains [table]
   (let [body (json/parse-string (:body (g/get :http-response)))]
@@ -11,4 +11,4 @@
       (let [segments (mapv #(if (re-matches #"[0-9]+" %) (parse-long %) %) (str/split path #"\."))]
         (g/should= (json/parse-string expected) (get-in body segments))))))
 
-(defthen "the response JSON contains:" isaac.lido.chats-steps/response-json-contains)
+(defthen "the response JSON contains:" isaac.lido.sessions-steps/response-json-contains)

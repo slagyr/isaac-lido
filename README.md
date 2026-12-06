@@ -4,14 +4,14 @@ A web interface for [Isaac](https://github.com/slagyr/isaac), served by
 [isaac-http](https://github.com/slagyr/isaac-http). Named for a ship's lido
 deck, the open deck where people gather and talk.
 
-The page is a chat client: a list of chats, the conversation, and a panel of
+The page is a session client: a list of sessions, the conversation, and a panel of
 **widgets** that other modules contribute. It is written in ClojureScript and
 run in the browser by [Scittle](https://github.com/babashka/scittle), with
 [Replicant](https://github.com/cjohansen/replicant) for rendering. There is
 no build step: the module serves its `.cljs`/`.cljc` source and Scittle
 interprets it.
 
-**Status:** first slice. The page loads, lays out chats, conversation and
+**Status:** first slice. The page loads, lays out sessions, conversation and
 widgets, and loads widgets from other modules. It does not talk to a crew
 yet.
 

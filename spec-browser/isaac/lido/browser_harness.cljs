@@ -37,25 +37,25 @@
       (run-specs!)))
   (app/mount! (js/document.createElement "div")))
 
-(defn- create-chat! [el]
-  (.dispatchEvent (.querySelector el ".new-chat")
+(defn- create-session! [el]
+  (.dispatchEvent (.querySelector el ".new-session")
                   (js/Event. "click" #js {:bubbles true}))
-  (let [title (.querySelector el "#chat-title")]
+  (let [title (.querySelector el "#session-title")]
     (set! (.-value title) "New beacon")
     (.dispatchEvent title (js/Event. "input" #js {:bubbles true})))
   (when-state! ::created #(= "lido-new" (:current %))
     (fn [state]
       (reset! created-state state)
-      (-> (js/fetch "/lido/api/observed-chat")
+      (-> (js/fetch "/lido/api/observed-session")
           (.then #(.text %))
           (.then (fn [body]
                    (reset! created-request body)
                    (capture-rejection!))))) )
-  (.dispatchEvent (.querySelector el ".new-chat-form")
+  (.dispatchEvent (.querySelector el ".new-session-form")
                   (js/Event. "submit" #js {:bubbles true :cancelable true})))
 
-(defn- open-chat! [el]
-  (.dispatchEvent (.querySelector el ".chats li")
+(defn- open-session! [el]
+  (.dispatchEvent (.querySelector el ".sessions li")
                   (js/Event. "click" #js {:bubbles true}))
   (when-state! ::opened #(seq (:messages %))
     (fn [state]
@@ -63,7 +63,7 @@
       (js/setTimeout
         (fn []
           (reset! opened-dom (.-innerHTML el))
-          (create-chat! el)) 40))))
+          (create-session! el)) 40))))
 
 (defn start! []
   (widgets/load! "phone-secret" (fn [] nil)
@@ -75,11 +75,11 @@
                    (reset! widget-authorization authorization)
                    (.setItem js/localStorage "isaac.lido/token" "phone-secret")
                    (let [el (js/document.createElement "div")]
-                     (when-state! ::loaded #(seq (:chats %))
+                     (when-state! ::loaded #(seq (:sessions %))
                        (fn [state]
                          (reset! loaded-state state)
                          (js/setTimeout
                            (fn []
                              (reset! loaded-dom (.-innerHTML el))
-                             (open-chat! el)) 40)))
+                             (open-session! el)) 40)))
                      (app/mount! el))))))))

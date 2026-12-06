@@ -12,8 +12,8 @@
              (sut/render-all {})))
 
   (it "renders each widget against the page state"
-    (sut/register! :marigold/sextant {:title "Sextant" :render (fn [{:keys [chats]}] [:p (count chats) " chats"])})
-    (should= [:p 2 " chats"] (:view (first (sut/render-all {:chats [{} {}]})))))
+    (sut/register! :marigold/sextant {:title "Sextant" :render (fn [{:keys [sessions]}] [:p (count sessions) " sessions"])})
+    (should= [:p 2 " sessions"] (:view (first (sut/render-all {:sessions [{} {}]})))))
 
   (it "renders widgets in id order"
     (sut/register! :marigold/sextant {:title "Sextant" :render (fn [_] [:p])})

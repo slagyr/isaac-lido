@@ -2,10 +2,10 @@
 
 Lido is a web page for talking to the crew, served by the HTTP host. Its name
 comes from a ship's lido deck: the open deck where people gather and talk. The
-page lists chats on one side, the conversation in the middle, and widgets on
+page lists sessions on one side, the conversation in the middle, and widgets on
 the other side. On a phone the three stack vertically.
 
-The page lists and opens chats, but does not send messages yet; the composer
+The page lists and opens sessions, but does not send messages yet; the composer
 stays disabled and says so.
 
 ## The page
@@ -36,7 +36,7 @@ page's Token field to sign in. The browser keeps the token in local storage
 isaac http auth mint phone --scopes lido
 ```
 
-**How to verify.** Open `/lido` on the HTTP host in a browser. The chat list reads "No chats yet." if there are no Lido sessions, and the
+**How to verify.** Open `/lido` on the HTTP host in a browser. The session list reads "No sessions yet." if there are no sessions, and the
 widget panel shows "About Lido".
 
 ### Troubleshooting
@@ -49,37 +49,40 @@ widget panel shows "About Lido".
 - **"That token was refused."**: the token lacks `:lido` or was revoked.
   Mint another token with the `lido` scope and sign in again.
 
-## Chats
+## Sessions
 
-**What it is.** A chat is an Isaac session tagged `:lido`. Its title is held
-in Lido's own record under the Isaac state directory (`lido/chats.edn`), not
-in the session. The crew is selected per chat. Chats with no recorded title
-show their session id. The conversation reads the full chronicle, including
+**What it is.** Lido lists every Isaac session on the host, regardless of which
+comm opened it. The title is the session's own `:title`, shared with
+`isaac sessions set <id>.title`; untitled sessions show their id. Lido-created
+sessions have origin `{:kind :lido}` and no special tag. The crew is selected
+when creating a session. The conversation reads the full chronicle, including
 messages from before compaction. Sending is not available yet.
 
-All chat API routes require a `:lido` token (never public):
+All session API routes require a `:lido` token (never public). A Lido token
+can read **every session's conversation** on the host; mint one only for
+people authorized to read all of them:
 
 | Method | Path | Behavior |
 |---|---|---|
-| `GET` | `/lido/api/chats` | List Lido chats, most recently updated first |
-| `POST` | `/lido/api/chats` | Start a chat with JSON `{"title":"Beacon","crew":"cordelia"}` |
-| `GET` | `/lido/api/chats/<id>` | Open a Lido chat and read user/assistant messages |
+| `GET` | `/lido/api/sessions` | List all sessions, most recently updated first |
+| `POST` | `/lido/api/sessions` | Start a session with JSON `{"title":"Beacon","crew":"cordelia"}` |
+| `GET` | `/lido/api/sessions/<id>` | Open any existing session and read user/assistant messages |
 | `GET` | `/lido/api/crews` | List sorted crew ids and the configured default |
 
-**How to verify.** With a Lido-scoped token, request `/lido/api/chats` and
-check that the newly created title appears. Opening a non-Lido session returns
-404.
+**How to verify.** With a Lido-scoped token, request `/lido/api/sessions` and
+check that the newly created title appears. Opening a session started by another
+comm returns its conversation; a nonexistent id returns 404.
 
 ### Troubleshooting
 
-- **A chat is missing from the list**: its Isaac session must carry the `:lido`
-  tag. Other comm sessions are deliberately hidden.
+- **A session is missing from the list**: verify it exists on this host with
+  `isaac sessions list`.
 - **`unknown crew: <name>`**: the chosen crew does not exist under config
   `:crew`; select one from `/lido/api/crews`.
 
 ## Widgets
 
-**What it is.** A widget is a panel beside the chats, contributed by any
+**What it is.** A widget is a panel beside the sessions, contributed by any
 module through the `:isaac.lido/widget` berth. Each entry is keyed by the
 widget's id and names a title and the classpath path of a `.cljs` script.
 After sign-in the page asks `/lido/api/widgets` what is installed, loads each

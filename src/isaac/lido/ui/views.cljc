@@ -2,33 +2,34 @@
   "The page as data: pure functions from state to Replicant hiccup. Events are
    data too ({:on {:input [[:draft/set]]}}); isaac.lido.ui.app dispatches them.")
 
-(defn chat-list [{:keys [chats current new-chat? new-title new-crew crews]}]
-  [:nav.chats
-   [:header.chats-head
-    [:h2 "Chats"]
-    [:button.new-chat {:on {:click [[:new-chat/show]]}} "New chat"]]
-   (when new-chat?
-     [:form.new-chat-form {:on {:submit [[:new-chat/submit]]}}
-      [:label {:for "chat-title"} "Title"]
-      [:input {:id "chat-title" :value (or new-title "") :on {:input [[:new-chat/title]]}}]
-      [:label {:for "chat-crew"} "Crew"]
-      [:select {:id "chat-crew" :value (or new-crew "") :on {:change [[:new-chat/crew]]}}
+(defn session-list [{:keys [sessions current new-session? new-title new-crew crews]}]
+  [:nav.sessions
+   [:header.sessions-head
+    [:h2 "Sessions"]
+    [:button.new-session {:on {:click [[:new-session/show]]}} "New chat"]]
+   (when new-session?
+     [:form.new-session-form {:on {:submit [[:new-session/submit]]}}
+      [:label {:for "session-title"} "Title"]
+      [:input {:id "session-title" :value (or new-title "") :on {:input [[:new-session/title]]}}]
+      [:label {:for "session-crew"} "Crew"]
+      [:select {:id "session-crew" :value (or new-crew "") :on {:change [[:new-session/crew]]}}
        (for [crew crews] [:option {:replicant/key crew :value crew} crew])]
       [:button {:type "submit"} "Create"]
-      [:button {:type "button" :on {:click [[:new-chat/hide]]}} "Cancel"]])
-   (if (seq chats)
+      [:button {:type "button" :on {:click [[:new-session/hide]]}} "Cancel"]])
+   (if (seq sessions)
      [:ul
-      (for [{:keys [id title]} chats]
-        [:li {:replicant/key id :class (when (= id current) "current") :on {:click [[:chat/open id]]}}
-         (or title "Untitled")])]
-     [:p.empty "No chats yet."])])
+      (for [{:keys [id title crew]} sessions]
+        [:li {:replicant/key id :class (when (= id current) "current") :on {:click [[:session/open id]]}}
+         [:span.session-title (or title id)]
+         [:small.session-crew crew]])]
+     [:p.empty "No sessions yet."])])
 
 (defn transcript [{:keys [messages]}]
   [:section.transcript
    (if (seq messages)
      (for [[index {:keys [role text]}] (map-indexed vector messages)]
        [:div.message {:replicant/key index :class (name role)} text])
-     [:p.empty "Choose a chat to read its conversation."])])
+     [:p.empty "Choose a session to read its conversation."])])
 
 (defn composer [{:keys [draft]}]
   [:form.composer
@@ -63,7 +64,7 @@
   (if-not (seq (:token state))
     [:div.lido (sign-in state)]
     [:div.lido
-     (chat-list state)
+     (session-list state)
      [:main.conversation
       [:header.session-controls [:button.sign-out {:on {:click [[:sign-out]]}} "Sign out"]]
       (transcript state) (composer state)]

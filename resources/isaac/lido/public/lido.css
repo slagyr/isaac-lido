@@ -44,7 +44,7 @@ html, body {
 .auth-error { color: #b3261e; }
 .session-controls { padding: .5rem 1rem; text-align: right; border-bottom: 1px solid var(--line); }
 
-.chats, .widgets {
+.sessions, .widgets {
   background: var(--panel);
   border-right: 1px solid var(--line);
   padding: 1rem;
@@ -53,11 +53,13 @@ html, body {
 
 .widgets { border-right: 0; border-left: 1px solid var(--line); width: 18rem; }
 
-.chats-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.chats-head h2 { margin: 0; font-size: 1rem; }
-.chats ul { list-style: none; margin: 1rem 0 0; padding: 0; }
-.chats li { padding: .5rem .6rem; border-radius: .5rem; cursor: pointer; }
-.chats li.current { background: var(--bg); font-weight: 600; }
+.sessions-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.sessions-head h2 { margin: 0; font-size: 1rem; }
+.sessions ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+.sessions li { padding: .5rem .6rem; border-radius: .5rem; cursor: pointer; }
+.sessions li.current { background: var(--bg); font-weight: 600; }
+.session-title, .session-crew { display: block; overflow-wrap: anywhere; }
+.session-crew { color: var(--muted); font-size: .8rem; }
 
 .conversation { display: flex; flex-direction: column; min-width: 0; }
 .transcript { flex: 1; overflow-y: auto; padding: 1.5rem; }
@@ -76,7 +78,7 @@ button {
   background: var(--accent); color: #fff; font: inherit; cursor: pointer;
 }
 button:disabled { opacity: .45; cursor: default; }
-.new-chat { min-height: 2.25rem; padding: 0 .75rem; font-size: .9rem; }
+.new-session { min-height: 2.25rem; padding: 0 .75rem; font-size: .9rem; }
 
 .empty { color: var(--muted); }
 
@@ -86,6 +88,6 @@ button:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 760px) {
   .lido { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
-  .chats { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30dvh; }
+  .sessions { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30dvh; }
   .widgets { width: auto; border-left: 0; border-top: 1px solid var(--line); max-height: 30dvh; }
 }

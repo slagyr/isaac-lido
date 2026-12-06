@@ -18,7 +18,6 @@ Feature: Lido's sessions
       | model | echo            |
       | soul  | You are Atticus |
 
-  @wip
   Scenario: a new session keeps its title and shows in the session list
     Given the Isaac server is started
     When the client sends POST "/lido/api/sessions" with body:
@@ -33,7 +32,6 @@ Feature: Lido's sessions
       | sessions.0.title | "Beacon maintenance" |
       | sessions.0.crew  | "atticus"            |
 
-  @wip
   Scenario: a new session must name a crew this host has
     Given the Isaac server is started
     When the client sends POST "/lido/api/sessions" with body:
@@ -45,7 +43,6 @@ Feature: Lido's sessions
       | path  | expected               |
       | error | "unknown crew: nobody" |
 
-  @wip
   Scenario: the session list holds every session on the host, newest first
     Given the following sessions exist:
       | name        | crew     | updated-at           |
@@ -62,7 +59,6 @@ Feature: Lido's sessions
       | sessions.1.crew | "atticus"     |
       | sessions.2.id   | "lido-older"  |
 
-  @wip
   Scenario: opening a session another comm started returns its conversation
     Given the following sessions exist:
       | name        | crew     |
@@ -83,13 +79,11 @@ Feature: Lido's sessions
       | messages.1.role | "assistant"          |
       | messages.1.text | "Lit and steady."    |
 
-  @wip
   Scenario: opening a session that does not exist answers 404
     Given the Isaac server is started
     When the client sends GET "/lido/api/sessions/nowhere-9"
     Then the response status is 404
 
-  @wip
   Scenario: the crew picker lists this host's crews and marks the default
     Given the Isaac server is started
     When the client sends GET "/lido/api/crews"

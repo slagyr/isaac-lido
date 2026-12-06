@@ -6,7 +6,7 @@
 
  :berths
  {:isaac.lido/widget
-  {:description "Widgets shown beside Lido's chats. Each entry is keyed by widget id and names a title and a classpath .cljs script; the page loads the script, which calls isaac.lido.ui.widgets/register! with a render function."
+  {:description "Widgets shown beside Lido's sessions. Each entry is keyed by widget id and names a title and a classpath .cljs script; the page loads the script, which calls isaac.lido.ui.widgets/register! with a render function."
    :schema      {:type       :map
                  :key-spec   {:type :keyword}
                  :value-spec {:type    :map
@@ -26,9 +26,9 @@
  [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido :public true}
   {:method :get :path "/lido/public/*" :handler isaac.lido.http/public-handler :scope :lido :public true}
   {:method :get :path "/lido/ui/*" :handler isaac.lido.http/ui-handler :scope :lido :public true}
-  {:method :get :path "/lido/api/chats" :handler isaac.lido.http/list-chats-handler :scope :lido}
-  {:method :post :path "/lido/api/chats" :handler isaac.lido.http/create-chat-handler :scope :lido}
-  {:method :get :path "/lido/api/chats/:id" :handler isaac.lido.http/open-chat-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions" :handler isaac.lido.http/list-sessions-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions" :handler isaac.lido.http/create-session-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions/:id" :handler isaac.lido.http/open-session-handler :scope :lido}
   {:method :get :path "/lido/api/crews" :handler isaac.lido.http/crews-handler :scope :lido}
   {:method :get :path "/lido/api/widgets" :handler isaac.lido.http/widgets-handler :scope :lido}
   {:method :get :path "/lido/widget/*" :handler isaac.lido.http/widget-script-handler :scope :lido :public true}]}

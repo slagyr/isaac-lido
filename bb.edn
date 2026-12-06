@@ -27,9 +27,9 @@
                                              :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
                                              :deps/root "modules/marigold.longwave"}
         io.github.slagyr/isaac-agent {:git/url "https://github.com/slagyr/isaac-agent.git"
-                                      :git/sha "0e568358efdb8b2cc2b684cade70e77f91aa5af2"}
+                                      :git/sha "43e5f95590d37557deffaca32393a0d323b88298"}
         io.github.slagyr/isaac-agent-spec {:git/url "https://github.com/slagyr/isaac-agent.git"
-                                           :git/sha "0e568358efdb8b2cc2b684cade70e77f91aa5af2"
+                                           :git/sha "43e5f95590d37557deffaca32393a0d323b88298"
                                            :deps/root "spec"}
         io.github.slagyr/isaac-http {:git/url "https://github.com/slagyr/isaac-http.git"
                                        :git/sha "e4b652a0df2d6e7c6bbc810fc22f29f8c651cf38"}

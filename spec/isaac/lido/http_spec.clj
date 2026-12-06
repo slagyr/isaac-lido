@@ -80,9 +80,9 @@
     (it "answers 404 for a widget nobody registered"
       (should= 404 (:status (sut/widget-script-handler {:route-params {:* "marigold/ghost"}}))))))
 
-(describe "Lido chat HTTP"
+(describe "Lido session HTTP"
   (it "rejects an unknown crew"
     (with-redefs [config/snapshot (fn [& _] {:crew {"cordelia" {}}})]
-      (let [response (sut/create-chat-handler {:body "{\"title\":\"Lost\",\"crew\":\"nobody\"}"})]
+      (let [response (sut/create-session-handler {:body "{\"title\":\"Lost\",\"crew\":\"nobody\"}"})]
         (should= 400 (:status response))
         (should= {"error" "unknown crew: nobody"} (json/parse-string (:body response)))))))

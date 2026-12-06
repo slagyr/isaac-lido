@@ -16,15 +16,16 @@
 
 (describe "page views"
 
-  (context "chat list"
+  (context "session list"
 
-    (it "says there are no chats yet"
-      (should-contain "No chats yet." (texts (sut/chat-list actions/initial-state))))
+    (it "says there are no sessions yet"
+      (should-contain "No sessions yet." (texts (sut/session-list actions/initial-state))))
 
-    (it "lists chats by title, marking the current one"
-      (let [tree (sut/chat-list {:chats [{:id "zc-1" :title "Star charts"} {:id "zc-2" :title nil}] :current "zc-2"})]
+    (it "lists sessions by title, marking the current one"
+      (let [tree (sut/session-list {:sessions [{:id "zc-1" :title "Star charts" :crew "cordelia"} {:id "zc-2" :title nil :crew "atticus"}] :current "zc-2"})]
         (should-contain "Star charts" (texts tree))
-        (should-contain "Untitled" (texts tree))
+        (should-contain "zc-2" (texts tree))
+        (should-contain "atticus" (texts tree))
         (should= "current" (-> (filter #(and (vector? %) (= "zc-2" (:replicant/key (second %))))
                                        (tree-seq #(or (vector? %) (seq? %)) seq tree))
                                first second :class)))))
@@ -50,7 +51,7 @@
       (should-not (sut/widget-panel []))))
 
   (context "sign-in"
-    (it "asks for a token without exposing the chats or widgets"
+    (it "asks for a token without exposing the sessions or widgets"
       (let [tree (sut/page actions/initial-state [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])
             field (find-first :input tree)]
         (should= "password" (get-in field [1 :type]))
@@ -65,21 +66,21 @@
 
   (context "page"
 
-    (it "lays out chats, the conversation and the widgets"
+    (it "lays out sessions, the conversation and the widgets"
       (let [tree (sut/page (assoc actions/initial-state :token "phone-secret") [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])]
         (should= :div.lido (first tree))
-        (should-contain "No chats yet." (texts tree))
+        (should-contain "No sessions yet." (texts tree))
         (should-contain "Beacon" (texts tree))
-        (should-contain "Sign out" (texts tree)))))  (it "choosing a chat is an event and New chat opens a form"
-    (let [tree (sut/chat-list {:chats [{:id "lido-one" :title "Beacon"}]})
+        (should-contain "Sign out" (texts tree)))))  (it "choosing a session is an event and New chat opens a form"
+    (let [tree (sut/session-list {:sessions [{:id "lido-one" :title "Beacon"}]})
           item (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
                     (filter #(and (vector? %) (= "lido-one" (:replicant/key (second %))))) first)
           button (find-first :button tree)]
-      (should= [[:chat/open "lido-one"]] (get-in item [1 :on :click]))
-      (should= [[:new-chat/show]] (get-in button [1 :on :click]))))
+      (should= [[:session/open "lido-one"]] (get-in item [1 :on :click]))
+      (should= [[:new-session/show]] (get-in button [1 :on :click]))))
 
-  (it "shows a crew picker and a title field for a new chat"
-    (let [tree (sut/chat-list {:chats [] :new-chat? true :crews ["atticus" "cordelia"] :new-crew "cordelia"})]
+  (it "shows a crew picker and a title field for a new session"
+    (let [tree (sut/session-list {:sessions [] :new-session? true :crews ["atticus" "cordelia"] :new-crew "cordelia"})]
       (should (find-first :select tree))
       (should (find-first :input tree))
       (should-contain "cordelia" (texts tree))))
