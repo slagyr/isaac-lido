@@ -42,19 +42,31 @@
         (.then #(when % (done (js->clj % :keywordize-keys true))))
         (.catch #(js/console.error (str "Lido request failed: " %))))))
 
+(defonce search-timer (atom nil))
+(defonce search-generation (atom 0))
+
+(defn load-session-list! [token]
+  (let [query (:search @store)
+        generation (swap! search-generation inc)
+        path (str "/lido/api/sessions" (when (seq query) (str "?q=" (js/encodeURIComponent query))))]
+    (api! token path {}
+          #(when (= generation @search-generation)
+             (swap! store actions/apply-action [:sessions/loaded] {:value (:sessions %)})))))
+
 (defn load-sessions! [token]
-  (api! token "/lido/api/sessions" {} #(swap! store actions/apply-action [:sessions/loaded] {:value (:sessions %)}))
+  (load-session-list! token)
   (api! token "/lido/api/crews" {} #(swap! store actions/apply-action [:crews/loaded] {:value %})))
 
 (defn- open-session! [token id]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (= id (:current @store))
-           (swap! store actions/apply-action [:session/loaded] {:value %}))))
+           (swap! store actions/apply-action [:session/loaded] {:value %})
+           (load-session-list! token))))
 
-(defn- create-session! [token title crew]
+(defn- create-session! [token crew]
   (api! token "/lido/api/sessions"
         {:method "POST" :headers {"Content-Type" "application/json"}
-         :body (js/JSON.stringify (clj->js {:title title :crew crew}))}
+         :body (js/JSON.stringify (clj->js {:crew crew}))}
         (fn [session]
           (swap! store actions/apply-action [:session/created] {:value session})
           (open-session! token (:id session)))))
@@ -133,9 +145,15 @@
           (when @stream-reader (.cancel @stream-reader)))
         (when (and (= :session/open (first action)) (:token after))
           (open-session! (:token after) (second action)))
-        (when (and (= :new-session/submit (first action)) (:token after)
-                   (seq (:new-title before)) (seq (:new-crew before)))
-          (create-session! (:token after) (:new-title before) (:new-crew before)))
+        (when (and (= :new-session/submit (first action)) (:token after) (seq (:new-crew before)))
+          (create-session! (:token after) (:new-crew before)))
+        (when (= :search/set (first action))
+          (when @search-timer (js/clearTimeout @search-timer))
+          (swap! search-generation inc)
+          (when (:token after)
+            (if (seq (:search after))
+              (reset! search-timer (js/setTimeout #(load-session-list! (:token after)) 250))
+              (load-session-list! (:token after)))))
         (when (and (nil? (:token before)) (:token after))
           (load-widgets! (:token after))
           (load-sessions! (:token after)))))))

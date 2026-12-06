@@ -3,6 +3,7 @@
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [ring.util.codec :as codec]
             [isaac.agent.api :as agent]
             [isaac.agent.session.store.spi :as store]
             [isaac.foundation.config.loader :as config]
@@ -77,15 +78,15 @@
 (defn- json-response [status value]
   {:status status :headers {"Content-Type" "application/json"} :body (json/generate-string value)})
 
-(defn list-sessions-handler [_]
-  (json-response 200 {:sessions (sessions/list-sessions (store/registered-store))}))
+(defn list-sessions-handler [request]
+  (let [q (or (get-in request [:query-params "q"])
+              (get (codec/form-decode (or (:query-string request) "")) "q"))]
+    (json-response 200 {:sessions (sessions/list-sessions (store/registered-store) q)})))
 
 (defn create-session-handler [request]
   (let [{:strs [title crew]} (json/parse-string (if (string? (:body request)) (:body request) (slurp (:body request))))
         cfg (or (:config request) (config/snapshot "Lido HTTP request entry"))
-        result (if (contains? (:crew cfg) crew)
-                 (sessions/create-session! (store/registered-store) cfg title crew)
-                 {:error (str "unknown crew: " crew)})]
+        result (sessions/create-session! (store/registered-store) cfg title crew)]
     (json-response (if (:error result) 400 201) result)))
 
 (defn open-session-handler [request]
@@ -112,7 +113,8 @@
                            (catch Exception _ nil))]
               (if (or (not (string? text)) (str/blank? text))
                 (json-response 400 {:error "a message needs text"})
-                (do (.execute turn-executor
+                (do (sessions/remember-opened! id)
+                    (.execute turn-executor
                               ^Runnable (fn [] (agent/dispatch! {:session-key id :input text :crew (:crew session)
                                                                  :origin {:kind :lido} :comm comm/live
                                                                  :config (or (:config request) (config/snapshot "Lido HTTP request entry"))})))

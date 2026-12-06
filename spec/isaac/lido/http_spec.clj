@@ -92,13 +92,26 @@
     (let [request (promise)]
       (with-redefs [store/registered-store (fn [] :sessions)
                     store/get-session (fn [_ id] {:id id :crew "cordelia"})
-                    agent/dispatch! (fn [charge] (deliver request charge))]
+                    agent/dispatch! (fn [charge] (deliver request charge))
+                    isaac.lido.sessions/remember-opened! (fn [_] nil)]
         (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
         (should= "beacon" (:session-key (deref request 1000 nil)))
         (should= "Ahoy" (:input @request))
         (should= {:kind :lido} (:origin @request))))))
 
 (describe "Lido session HTTP"
+  (it "passes the query to the session search and records sent sessions"
+    (let [calls (atom [])]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    isaac.lido.sessions/list-sessions (fn [_ q] (swap! calls conj q) [])
+                    isaac.lido.sessions/remember-opened! (fn [id] (swap! calls conj id))
+                    agent/dispatch! (fn [_] nil)]
+        (should= 200 (:status (sut/list-sessions-handler {:query-string "q=HARBOR"})))
+        (should= ["HARBOR"] @calls)
+        (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
+        (should= ["HARBOR" "beacon"] @calls))))
+
   (it "rejects an unknown crew"
     (with-redefs [config/snapshot (fn [& _] {:crew {"cordelia" {}}})]
       (let [response (sut/create-session-handler {:body "{\"title\":\"Lost\",\"crew\":\"nobody\"}"})]

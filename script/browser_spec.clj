@@ -30,6 +30,7 @@
 (def observed-session-request (atom nil))
 (def observed-message-request (atom nil))
 (def event-stream-connections (atom 0))
+(def opened-harbor (atom false))
 (def session-list "{\"sessions\":[{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"crew\":\"cordelia\"}]}")
 (def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"}]}")
 
@@ -41,7 +42,7 @@
       {:status 200 :headers {"Content-Type" (get content-types (fs/extension f) "text/plain")} :body f}
       {:status 404 :body "Not found"})))
 
-(defn handler [{:keys [uri headers request-method body]}]
+(defn handler [{:keys [uri headers request-method body query-string]}]
   (cond
     (= uri "/")                 (file-response "spec-browser/index.html")
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
@@ -58,13 +59,21 @@
         {:status 202 :headers {"Content-Type" "application/json"}
          :body "{\"session\":\"lido-beacon\"}"})
     (= uri "/lido/api/sessions/lido-beacon") {:status 200 :headers {"Content-Type" "application/json"} :body conversation}
+    (= uri "/lido/api/sessions/harbor")
+    (do (reset! opened-harbor true)
+        {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"})
     (= uri "/lido/api/sessions/lido-new") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"}
     (= uri "/lido/api/sessions")
     (if (= :post request-method)
       (do (reset! observed-session-request {:authorization (get headers "authorization") :body (slurp body)})
           {:status 201 :headers {"Content-Type" "application/json"}
-           :body "{\"id\":\"lido-new\",\"title\":\"New beacon\",\"crew\":\"cordelia\"}"})
-      {:status 200 :headers {"Content-Type" "application/json"} :body session-list})
+           :body "{\"id\":\"lido-new\",\"label\":\"New session\",\"crew\":\"cordelia\"}"})
+      {:status 200 :headers {"Content-Type" "application/json"}
+       :body (if (= query-string "q=harbor")
+               "{\"sessions\":[{\"id\":\"harbor\",\"label\":\"Harbor\",\"crew\":\"atticus\"}]}"
+               (if @opened-harbor
+                 "{\"sessions\":[{\"id\":\"harbor\",\"label\":\"Harbor\",\"crew\":\"atticus\"},{\"id\":\"lido-beacon\",\"label\":\"Beacon\",\"crew\":\"cordelia\"}]}"
+                 session-list))})
     (= uri "/lido/api/observed-session") {:status 200 :body (or (:body @observed-session-request) "none")}
     (= uri "/lido/api/widgets")
     (do (reset! observed-authorization (get headers "authorization"))

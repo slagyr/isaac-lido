@@ -99,8 +99,17 @@
     (should (> @harness/reconnected-count 1))
     (should= "Is the beacon lit?" (get-in @harness/reconnected-conversation [0 :text])))
 
+  (it "searches the host and clears back to Lido's list"
+    (should= "harbor" (get-in @harness/search-state [:sessions 0 :id]))
+    (should= "lido-beacon" (get-in @harness/cleared-state [:sessions 0 :id])))
+
+  (it "keeps an opened search result in Lido's list"
+    (should= "harbor" (:current @harness/search-opened-state))
+    (should= "harbor" (get-in @harness/search-opened-state [:sessions 0 :id])))
+
   (it "New chat posts and opens the new session"
     (should= "lido-new" (:current @harness/created-state))
-    (should-contain "New beacon" @harness/created-request))
+    (should-contain "cordelia" @harness/created-request)
+    (should= nil (.querySelector (mounted) "#session-title")))
 
 )

@@ -20,7 +20,7 @@
       state)))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :new-title "" :new-session? false})
+                    :crews [] :new-crew nil :new-session? false :search ""})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -33,13 +33,13 @@
                         (assoc :draft "" :busy? true :started? true)) state)
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
+    :search/set (assoc state :search (or value ""))
     :crews/loaded (assoc state :crews (:crews value) :new-crew (:default value))
     :session/open (assoc state :current (or (first _args) value) :messages [])
     :session/loaded (assoc state :messages (:messages value))
-    :session/created (-> state (update :sessions #(into [value] %)) (assoc :current (:id value) :messages [] :new-session? false :new-title ""))
+    :session/created (-> state (update :sessions #(into [value] %)) (assoc :current (:id value) :messages [] :new-session? false))
     :new-session/show (assoc state :new-session? true)
     :new-session/hide (assoc state :new-session? false)
-    :new-session/title (assoc state :new-title (or value ""))
     :new-session/crew (assoc state :new-crew value)
     :token/draft (assoc state :token-draft (or value ""))
     :sign-in/submit (if (seq (:token-draft state))

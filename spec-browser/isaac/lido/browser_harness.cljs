@@ -15,6 +15,9 @@
 (defonce opened-dom (atom nil))
 (defonce reconnected-count (atom nil))
 (defonce reconnected-conversation (atom nil))
+(defonce search-state (atom nil))
+(defonce cleared-state (atom nil))
+(defonce search-opened-state (atom nil))
 
 (defn console-output []
   (.-textContent (js/document.getElementById "out")))
@@ -42,9 +45,6 @@
 (defn- create-session! [el]
   (.dispatchEvent (.querySelector el ".new-session")
                   (js/Event. "click" #js {:bubbles true}))
-  (let [title (.querySelector el "#session-title")]
-    (set! (.-value title) "New beacon")
-    (.dispatchEvent title (js/Event. "input" #js {:bubbles true})))
   (when-state! ::created #(= "lido-new" (:current %))
     (fn [state]
       (reset! created-state state)
@@ -65,6 +65,36 @@
   (.dispatchEvent (.querySelector el ".new-session-form")
                   (js/Event. "submit" #js {:bubbles true :cancelable true})))
 
+(declare open-session!)
+
+(defn- search-sessions! [el]
+  (let [search (.querySelector el ".session-search")]
+    (set! (.-value search) "harbor")
+    (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
+  (when-state! ::searched #(= "harbor" (get-in % [:sessions 0 :id]))
+    (fn [state]
+      (reset! search-state state)
+      (let [search (.querySelector el ".session-search")]
+        (set! (.-value search) "")
+        (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
+      (when-state! ::cleared #(= "lido-beacon" (get-in % [:sessions 0 :id]))
+        (fn [state]
+          (reset! cleared-state state)
+          (let [search (.querySelector el ".session-search")]
+            (set! (.-value search) "harbor")
+            (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
+          (when-state! ::search-again #(= "harbor" (get-in % [:sessions 0 :id]))
+            (fn [_]
+              (.dispatchEvent (.querySelector el ".sessions li") (js/Event. "click" #js {:bubbles true}))
+              (when-state! ::search-opened #(and (= "harbor" (:current %))
+                                                (= "harbor" (get-in % [:sessions 0 :id])))
+                (fn [state]
+                  (reset! search-opened-state state)
+                  (let [search (.querySelector el ".session-search")]
+                    (set! (.-value search) "")
+                    (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
+                  (create-session! el))))))))))
+
 (defn- open-session! [el]
   (.dispatchEvent (.querySelector el ".sessions li")
                   (js/Event. "click" #js {:bubbles true}))
@@ -74,7 +104,7 @@
       (js/setTimeout
         (fn []
           (reset! opened-dom (.-innerHTML el))
-          (create-session! el)) 40))))
+          (search-sessions! el)) 40))))
 
 (defn start! []
   (widgets/load! "phone-secret" (fn [] nil)

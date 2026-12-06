@@ -34,7 +34,6 @@ Feature: Lido's sessions
       | sessions.0.title | "Beacon maintenance" |
       | sessions.0.crew  | "atticus"            |
 
-  @wip
   Scenario: a new session needs no title and takes the default crew
     Given the Isaac server is started
     When the client sends POST "/lido/api/sessions" with body:
@@ -49,7 +48,6 @@ Feature: Lido's sessions
       | sessions.0.crew  | "cordelia"    |
       | sessions.0.label | "New session" |
 
-  @wip
   Scenario: a session's label is its title, or its first message until it has one
     Given the following sessions exist:
       | name         | crew     | origin.kind | updated-at           |
@@ -80,7 +78,6 @@ Feature: Lido's sessions
       | path  | expected               |
       | error | "unknown crew: nobody" |
 
-  @wip
   Scenario: the session list holds the sessions Lido started, newest first
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |
@@ -97,7 +94,6 @@ Feature: Lido's sessions
       | sessions.0.crew | "atticus"     |
       | sessions.1.id   | "lido-older"  |
 
-  @wip
   Scenario: search finds any session on the host by title, id or crew
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |
@@ -149,7 +145,6 @@ Feature: Lido's sessions
       | messages.1.role | "assistant"          |
       | messages.1.text | "Lit and steady."    |
 
-  @wip
   Scenario: a session opened in Lido stays in Lido's list
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |

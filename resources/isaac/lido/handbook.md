@@ -51,12 +51,17 @@ widget panel shows "About Lido".
 
 ## Sessions
 
-**What it is.** Lido lists every Isaac session on the host, regardless of which
-comm opened it. The title is the session's own `:title`, shared with
-`isaac sessions set <id>.title`; untitled sessions show their id. Lido-created
-sessions have origin `{:kind :lido}` and no special tag. The crew is selected
-when creating a session. The conversation reads the full chronicle, including
-messages from before compaction. Sending is available in any open session.
+**What it is.** Lido's list contains sessions started in Lido and sessions opened
+in Lido, most recently updated first. To find any other session on the host,
+type its id, title, or crew into the search box (case-insensitive); opening a
+result adds it to Lido's list. A blank search restores Lido's list. Sessions
+without a title show their first user's first line (trimmed, at most 80
+characters with an ellipsis if longer), or "New session" until a user speaks.
+The real title remains the session's own `:title`, shared with
+`isaac sessions set <id>.title`. New chat needs only a crew, preselected from
+the host default. Lido-created sessions have origin `{:kind :lido}` and no
+special tag. The conversation reads the full chronicle, including messages
+from before compaction. Sending is available in any open session.
 
 All session API routes require a `:lido` token (never public). A Lido token
 can read **every session's conversation** on the host; mint one only for
@@ -64,8 +69,9 @@ people authorized to read all of them:
 
 | Method | Path | Behavior |
 |---|---|---|
-| `GET` | `/lido/api/sessions` | List all sessions, most recently updated first |
-| `POST` | `/lido/api/sessions` | Start a session with JSON `{"title":"Beacon","crew":"cordelia"}` |
+| `GET` | `/lido/api/sessions` | List Lido's own and opened sessions, most recently updated first |
+| `GET` | `/lido/api/sessions?q=beacon` | Search all sessions (id, title, crew), up to 50 results |
+| `POST` | `/lido/api/sessions` | Start a session with JSON `{}` (default crew) or `{"crew":"cordelia"}`; title optional |
 | `GET` | `/lido/api/sessions/<id>` | Open any existing session and read user/assistant messages |
 | `GET` | `/lido/api/crews` | List sorted crew ids and the configured default |
 
@@ -75,8 +81,8 @@ comm returns its conversation; a nonexistent id returns 404.
 
 ### Troubleshooting
 
-- **A session is missing from the list**: verify it exists on this host with
-  `isaac sessions list`.
+- **A session is missing from the list**: search by its id, title, or crew. If
+  search finds nothing, verify it exists on this host with `isaac sessions list`.
 - **`unknown crew: <name>`**: the chosen crew does not exist under config
   `:crew`; select one from `/lido/api/crews`.
 

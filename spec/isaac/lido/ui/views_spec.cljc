@@ -22,9 +22,9 @@
       (should-contain "No sessions yet." (texts (sut/session-list actions/initial-state))))
 
     (it "lists sessions by title, marking the current one"
-      (let [tree (sut/session-list {:sessions [{:id "zc-1" :title "Star charts" :crew "cordelia"} {:id "zc-2" :title nil :crew "atticus"}] :current "zc-2"})]
+      (let [tree (sut/session-list {:sessions [{:id "zc-1" :label "Star charts" :crew "cordelia"} {:id "zc-2" :label "New session" :crew "atticus"}] :current "zc-2"})]
         (should-contain "Star charts" (texts tree))
-        (should-contain "zc-2" (texts tree))
+        (should-contain "New session" (texts tree))
         (should-contain "atticus" (texts tree))
         (should= "current" (-> (filter #(and (vector? %) (= "zc-2" (:replicant/key (second %))))
                                        (tree-seq #(or (vector? %) (seq? %)) seq tree))
@@ -79,9 +79,10 @@
       (should= [[:session/open "lido-one"]] (get-in item [1 :on :click]))
       (should= [[:new-session/show]] (get-in button [1 :on :click]))))
 
-  (it "shows a crew picker and a title field for a new session"
+  (it "shows a search box and a crew picker, without asking for a title"
     (let [tree (sut/session-list {:sessions [] :new-session? true :crews ["atticus" "cordelia"] :new-crew "cordelia"})]
       (should (find-first :select tree))
-      (should (find-first :input tree))
-      (should-contain "cordelia" (texts tree))))
+      (should-not (some #{"Title"} (texts tree)))
+      (should-contain "cordelia" (texts tree))
+      (should= [[:search/set]] (get-in (find-first :input tree) [1 :on :input]))))
 )

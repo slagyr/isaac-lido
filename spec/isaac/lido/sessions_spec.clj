@@ -21,25 +21,46 @@
       (should= #{} (store/tags-of (store/get-session @store* (:id session))))
       (should= [session] (sut/list-sessions @store*))))
 
+  (it "starts without a title using the default crew and rejects a missing default"
+    (let [session (sut/create-session! @store* @config nil nil)]
+      (should= "cordelia" (:crew session))
+      (should= "New session" (:label session))
+      (should= nil (:title (store/get-session @store* (:id session)))))
+    (should= {:error "a new session needs a crew"}
+             (sut/create-session! @store* (dissoc @config :defaults) nil nil)))
+
   (it "refuses an unknown crew"
     (should= {:error "unknown crew: nobody"}
              (sut/create-session! @store* @config "Lost" "nobody")))
 
-  (it "lists and opens sessions from other comms"
+  (it "keeps only Lido sessions and previously opened sessions, including after a fresh read"
+    (store/open-session! @store* "harbor" {:crew "atticus"})
     (store/open-session! @store* "discord-417" {:crew "cordelia"})
-    (should= "discord-417" (:id (first (sut/list-sessions @store*))))
-    (should= "discord-417" (:id (sut/open-session @store* "discord-417")))
-    (should= nil (:title (sut/open-session @store* "discord-417")))
-    (should= nil (sut/open-session @store* "missing")))
+    (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
+    (should= ["beacon"] (mapv :id (sut/list-sessions @store*)))
+    (sut/open-session @store* "harbor")
+    (sut/open-session @store* "harbor")
+    (should= #{"harbor"} (sut/opened-ids))
+    (should= #{"beacon" "harbor"} (set (map :id (sut/list-sessions @store*))))
+    (store/delete-session! @store* "harbor")
+    (should= ["beacon"] (mapv :id (sut/list-sessions @store*))))
 
-  (it "lists every session newest first with its own title or nil"
-    (store/open-session! @store* "harbor" {:crew "atticus" :title "Harbor watch"})
-    (store/open-session! @store* "discord-417" {:crew "cordelia"})
-    (store/update-session! @store* "harbor" {:updated-at "2026-12-02T10:00:00Z"})
-    (store/update-session! @store* "discord-417" {:updated-at "2026-12-04T10:00:00Z"})
-    (should= ["discord-417" "harbor"] (mapv :id (sut/list-sessions @store*)))
-    (should= nil (:title (first (sut/list-sessions @store*))))
-    (should= "Harbor watch" (:title (second (sut/list-sessions @store*)))))
+  (it "uses the title, then the first user's first line, then New session as labels"
+    (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
+    (should= "New session" (:label (first (sut/list-sessions @store*))))
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Ignore this"})
+    (store/append-message! @store* "beacon" {:role "user" :content (str "  " (apply str (repeat 85 "a")) "\nsecond line")})
+    (should= (str (apply str (repeat 80 "a")) "…") (:label (first (sut/list-sessions @store*))))
+    (store/update-session! @store* "beacon" {:title "Beacon watch"})
+    (should= "Beacon watch" (:label (first (sut/list-sessions @store*)))))
+
+  (it "searches all sessions by case-insensitive id, title and crew and caps results at 50"
+    (store/open-session! @store* "harbor" {:crew "atticus" :title "Beacon watch"})
+    (should= ["harbor"] (mapv :id (sut/list-sessions @store* "BEACON")))
+    (should= ["harbor"] (mapv :id (sut/list-sessions @store* "HARBOR")))
+    (should= ["harbor"] (mapv :id (sut/list-sessions @store* "ATTICUS")))
+    (dotimes [i 52] (store/open-session! @store* (str "ship-" i) {:crew "cordelia"}))
+    (should= 50 (count (sut/list-sessions @store* "ship-"))))
 
   (it "reads the full conversation and ignores tool messages"
     (store/open-session! @store* "lido-beacon" {:crew "cordelia"})

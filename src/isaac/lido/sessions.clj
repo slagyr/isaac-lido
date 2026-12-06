@@ -1,23 +1,62 @@
 (ns isaac.lido.sessions
   "Session metadata and transcripts are owned by the agent."
-  (:require [isaac.agent.session.store.spi :as store]
-            [isaac.agent.session.transcript :as transcript]))
+  (:require [clojure.edn :as edn]
+            [clojure.string :as str]
+            [isaac.agent.session.store.spi :as store]
+            [isaac.agent.session.transcript :as transcript]
+            [isaac.foundation.config.loader :as config]
+            [isaac.foundation.fs :as fs]
+            [isaac.foundation.nexus :as nexus]))
 
-(defn- session-view [session]
-  {:id (:id session)
-   :title (:title session)
-   :crew (:crew session)
-   :updated (:updated-at session)})
+(defn- opened-path []
+  (str (or (nexus/get :root) (config/root)) "/lido/opened.edn"))
 
-(defn list-sessions [session-store]
-  (->> (store/list-sessions session-store)
-       (sort-by :updated-at #(compare %2 %1))
-       (mapv session-view)))
+(defn opened-ids []
+  (let [fs* (fs/instance) path (opened-path)]
+    (if (fs/exists? fs* path) (edn/read-string (fs/slurp fs* path)) #{})))
+
+(defn remember-opened! [id]
+  (let [ids (opened-ids)]
+    (when-not (contains? ids id)
+      (let [fs* (fs/instance) path (opened-path)]
+        (fs/mkdirs fs* (fs/parent path))
+        (fs/spit fs* path (pr-str (conj ids id)))))))
+
+(defn- first-user-text [session-store id]
+  (->> (store/chronicle-transcript session-store id)
+       (filter #(and (= "message" (:type %)) (= "user" (get-in % [:message :role]))))
+       first :message :content transcript/content->text))
+
+(defn- label [session-store session]
+  (or (not-empty (:title session))
+      (when-let [text (some-> (first-user-text session-store (:id session)) str/split-lines first str/trim not-empty)]
+        (str (subs text 0 (min 80 (count text))) (when (> (count text) 80) "…")))
+      "New session"))
+
+(defn- session-view [session-store session]
+  (cond-> {:id (:id session) :crew (:crew session) :updated (:updated-at session)
+           :label (label session-store session)}
+    (:title session) (assoc :title (:title session))))
+
+(defn list-sessions
+  ([session-store] (list-sessions session-store nil))
+  ([session-store q]
+   (let [q (some-> q str/trim not-empty str/lower-case)
+         opened (when-not q (opened-ids))]
+     (->> (store/list-sessions session-store)
+          (filter (fn [{:keys [id title crew origin]}]
+                    (if q
+                      (some #(str/includes? (str/lower-case (str %)) q) [id title crew])
+                      (or (= "lido" (some-> (:kind origin) name)) (contains? opened id)))))
+          (sort-by :updated-at #(compare %2 %1))
+          ((fn [items] (if q (take 50 items) items)))
+          (mapv #(session-view session-store %))))))
 
 (defn open-session [session-store id]
   (when-let [session (store/get-session session-store id)]
     (when (= id (:id session))
-      (assoc (session-view session)
+      (remember-opened! id)
+      (assoc (session-view session-store session)
              :messages (->> (store/chronicle-transcript session-store id)
                             (filter #(= "message" (:type %)))
                             (map :message)
@@ -32,7 +71,10 @@
    :default (some-> (get-in config [:defaults :frequencies :crew]) name)})
 
 (defn create-session! [session-store config title crew]
-  (if-not (contains? (:crew config) crew)
-    {:error (str "unknown crew: " crew)}
-    (let [id (str "lido-" (java.util.UUID/randomUUID))]
-      (session-view (store/open-session! session-store id {:crew crew :title title :origin {:kind :lido}})))))
+  (let [crew (or crew (get-in config [:defaults :frequencies :crew]))]
+    (cond
+      (nil? crew) {:error "a new session needs a crew"}
+      (not (contains? (:crew config) crew)) {:error (str "unknown crew: " crew)}
+      :else (let [id (str "lido-" (java.util.UUID/randomUUID))
+                  opts (cond-> {:crew crew :origin {:kind :lido}} (seq title) (assoc :title title))]
+              (session-view session-store (store/open-session! session-store id opts))))))

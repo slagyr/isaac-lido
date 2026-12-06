@@ -64,6 +64,15 @@
       (should= "new" (:current state))
       (should= "new" (get-in state [:sessions 0 :id]))))
 
+  (it "searching replaces results and clearing restores Lido sessions"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "beacon"}]})
+                    (sut/apply-action [:search/set] {:value "harbor"})
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "harbor"}]}))]
+      (should= "harbor" (:search state))
+      (should= "harbor" (get-in state [:sessions 0 :id]))
+      (should= "" (:search (sut/apply-action state [:search/set] {:value ""})))))
+
   (it "defaults the new session's crew from the server"
     (should= "cordelia" (:new-crew (sut/apply-action sut/initial-state [:crews/loaded]
                                                     {:value {:crews ["cordelia"] :default "cordelia"}}))))
