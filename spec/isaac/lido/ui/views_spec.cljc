@@ -42,7 +42,9 @@
 
   (it "gives a crew the same palette color each time"
     (should= (sut/crew-color "cordelia") (sut/crew-color "cordelia"))
-    (should (re-matches #"#[0-9A-Fa-f]{6}" (sut/crew-color "cordelia"))))
+    (should= "var(--crew-5)" (sut/crew-color "cordelia"))
+    (should= "var(--crew-1)" (sut/crew-color "atticus"))
+    (should= "var(--crew-6)" (sut/crew-color "zane")))
 
   (it "shows a greeting, starter prompts and an enabled composer on an empty deck"
     (let [tree (sut/page (assoc actions/initial-state :token "phone-secret" :new-crew "cordelia") [])]

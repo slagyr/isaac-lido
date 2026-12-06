@@ -151,7 +151,7 @@
           ack (.querySelector el ".message.ack")]
       (should= "On it." (text-of el ".message.ack em"))
       (should= "C" (text-of el ".message.ack .avatar"))
-      (should= "rgb(20, 108, 128)" (.. ack -style -color))
+      (should= "var(--crew-5)" (.. ack -style -color))
       (should= "On it." (text-of el ".thinking .ack-line"))
       (should= nil (.querySelector el ".thinking .playful"))
       (should (.querySelector el ".thinking .wave")))

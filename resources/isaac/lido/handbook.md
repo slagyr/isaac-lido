@@ -113,8 +113,7 @@ comm returns its conversation; a nonexistent id returns 404.
 **What happens when you send.** Type in the composer and press Return.
 Shift+Return inserts a new line, and Up in an empty composer recalls your last
 message. On a phone, use the round send button. Three starter prompts on the
-empty deck send directly to the chosen crew. The page has a sand-and-pool day
-theme and a navy night theme following the device's color scheme; all motion
+empty deck send directly to the chosen crew. The page has a neutral Graphite & Sage skin following the device's color scheme; all motion
 stops under reduced-motion preferences. Crew avatars and activity indicators
 use stable colors derived from crew names. Lido immediately displays your message and marks the session busy. The
 server answers `202` as soon as it starts the turn; it does not wait for the
@@ -191,3 +190,21 @@ id, title and script URL.
   not, its module is not loaded.
 - **A widget shows "This widget failed"**: its render function threw; the
   message after the colon comes from the widget.
+
+## Skins
+
+Graphite & Sage is the default skin, served from
+`/lido/public/skins/graphite-sage.css` before `lido.css`. It follows the
+browser's `prefers-color-scheme` for light and dark. To design another skin,
+provide one CSS file defining the same custom properties in `:root` and the
+`@media (prefers-color-scheme: dark)` `:root`; replace the skin link in
+`index.html`. No layout or page-code changes are needed. A runtime skin picker
+or configuration hook is not yet available.
+
+Required colors: `--bg`, `--sidebar`, `--panel`, `--ink`, `--muted`, `--line`,
+`--accent`, `--user-bubble`, `--code-bg`, `--error`, `--crew-ink`, `--crew-0`
+through `--crew-7`, `--tok-string`, `--tok-comment`, `--tok-number`,
+`--tok-keyword`, `--diff-added`, `--diff-removed`, `--shadow-soft`,
+`--shadow-menu`, `--shadow-mobile`, and `--star`. Crew colors are avatar
+backgrounds; `--crew-ink` is their text. Make text on every background it
+appears on readable at a contrast ratio of at least 4.5:1 in both modes.

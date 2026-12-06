@@ -3,10 +3,10 @@
   (:require [clojure.string :as str]
             [isaac.lido.ui.markdown :as markdown]))
 
-(def palette ["#146C80" "#A34428" "#6651A0" "#426D36" "#9A405C" "#8A5A23" "#375F98" "#826343"])
-
 (defn crew-color [crew]
-  (nth palette (mod (reduce (fn [n ch] (+ (* 31 n) (int ch))) 0 (or crew "")) (count palette))))
+  (str "var(--crew-" (reduce (fn [n i] (mod (+ (* 31 n) #?(:clj (int (.charAt (or crew "") i))
+                                             :cljs (.charCodeAt (or crew "") i))) 8))
+                              0 (range (count (or crew "")))) ")"))
 
 (defn relative-time [updated now]
   (if-not updated ""
@@ -170,9 +170,9 @@
         crew (or (:new-crew state) "The crew")]
     [:section.empty-deck
      [:svg.ship {:viewBox "0 0 160 100" :aria-hidden "true"}
-      [:path {:d "M10 67 Q80 85 150 67 L132 90 H32Z" :fill "#1E8FA8"}]
-      [:path {:d "M80 12 L80 66 L128 66Z" :fill "#E0663F"}]
-      [:path {:d "M76 24 L76 66 L40 66Z" :fill "#FFFDF8"}]]
+      [:path {:d "M10 67 Q80 85 150 67 L132 90 H32Z" :fill "var(--accent)"}]
+      [:path {:d "M80 12 L80 66 L128 66Z" :fill "var(--muted)"}]
+      [:path {:d "M76 24 L76 66 L40 66Z" :fill "var(--panel)"}]]
      [:h1 [:svg {:width "24" :height "24" :viewBox "0 0 24 24" :aria-hidden "true"}
            (if (or (< hour 6) (>= hour 18))
              [:path {:d "M20 16a8 8 0 0 1-12-12A8 8 0 1 0 20 16" :fill "currentColor"}]

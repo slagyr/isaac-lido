@@ -61,6 +61,10 @@
 (defn apply-page-action [action]
   (g/update! :page actions/apply-action (read-string action) {})
   (render-page))
+(defn sessions [table]
+  (g/assoc! :page (assoc actions/initial-state :token "feature-token"
+                         :sessions (mapv #(zipmap (map keyword (:headers table)) %) (:rows table)))))
+
 
 (defn- elements [selector]
   (let [[tag & classes] (str/split selector #"\.")]
@@ -88,11 +92,14 @@
                                           (full-text node))))
                            (every? (fn [key] (or (not (contains? expected key))
                                                  (= (get expected key) (get (second node) (keyword key)))))
-                                   ["href" "target"]))) (elements selector)))))
-
+                                   ["href" "target"])
+                           (or (not (contains? expected "background-color"))
+                               (= (get expected "background-color")
+                                  (get-in node [1 :style :background-color]))))) (elements selector)))))
 (defn page-shows-no [selector]
   (g/should (empty? (elements selector))))
 
+(defgiven "the page lists the sessions:" isaac.lido.page-steps/sessions)
 (defgiven "the page holds a reply from {crew:string}:" isaac.lido.page-steps/reply)
 (defgiven "the page has session {session:string} open with {crew:string}" isaac.lido.page-steps/open-page)
 (defgiven "the page's tool display is {level:string}" isaac.lido.page-steps/tool-display)

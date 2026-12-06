@@ -1,0 +1,65 @@
+/* Graphite & Sage: replace this file to change Lido's colors, not its layout. */
+:root {
+  --bg: #F6F7F6;
+  --sidebar: #ECEEEC;
+  --panel: #FFFFFF;
+  --ink: #1B1F1D;
+  --muted: #626A66;
+  --line: #DDE2DF;
+  --accent: #3F7A5E;
+  --user-bubble: #E7EBE8;
+  --code-bg: #EEF1EF;
+  --error: #A33939;
+  --crew-ink: #FFFFFF;
+  --crew-0: #315C4A;
+  --crew-1: #4B567A;
+  --crew-2: #755038;
+  --crew-3: #695479;
+  --crew-4: #8B394F;
+  --crew-5: #326075;
+  --crew-6: #536337;
+  --crew-7: #76515F;
+  --tok-string: #7B3453;
+  --tok-comment: #275D38;
+  --tok-number: #714B15;
+  --tok-keyword: #146070;
+  --diff-added: #275D38;
+  --diff-removed: #7B3453;
+  --shadow-soft: #00000011;
+  --shadow-menu: #00000033;
+  --shadow-mobile: #00000044;
+  --star: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141716;
+    --sidebar: #1A1E1C;
+    --panel: #212624;
+    --ink: #E6EBE8;
+    --muted: #98A39D;
+    --line: #2F3633;
+    --accent: #7FC4A0;
+    --user-bubble: #2A302D;
+    --code-bg: #1A1E1C;
+    --error: #FF9B9B;
+    --crew-ink: #141716;
+    --crew-0: #8CC7A6;
+    --crew-1: #ADB9EB;
+    --crew-2: #D5B28A;
+    --crew-3: #CEB2DF;
+    --crew-4: #EFADC0;
+    --crew-5: #9CCFDF;
+    --crew-6: #BDCE9C;
+    --crew-7: #DAB5C6;
+    --tok-string: #F5A9C5;
+    --tok-comment: #A7DCA9;
+    --tok-number: #F9CF87;
+    --tok-keyword: #8DDDE6;
+    --diff-added: #A7DCA9;
+    --diff-removed: #F5A9C5;
+    --shadow-soft: #00000011;
+    --shadow-menu: #00000033;
+    --shadow-mobile: #00000044;
+    --star: #E6EBE8;
+  }
+}

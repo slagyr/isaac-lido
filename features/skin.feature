@@ -8,13 +8,11 @@ Feature: Lido's colors come from a skin
   Background:
     Given an Isaac root at "target/test-state"
 
-  @wip
   Scenario: the default skin is served as CSS
     When a GET request is made to "/lido/public/skins/graphite-sage.css"
     Then the response status is 200
     And the response header "Content-Type" matches "text/css"
 
-  @wip
   Scenario: a crew's color is a skin variable, the same one every time
     Given the page lists the sessions:
       | id            | label            | crew     |
