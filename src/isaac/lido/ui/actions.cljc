@@ -30,7 +30,9 @@
 (defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch]}]
   (if (not= session (:current state))
     state
-    (case type
+    (let [state (if (= false (:transcript/pinned? state))
+                  (assoc state :transcript/new-messages? true) state)]
+      (case type
       "turn-start" (assoc state :busy? true :ack nil)
       "bulletin" (case kind
                    "dispatch/ack" (if (seq text)
@@ -59,8 +61,9 @@
                                                (and (= "routed" dispatch) reason) (assoc :reason reason))))))
       state)))
 
+
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{}})
+                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -68,8 +71,12 @@
   [state [action & _args] {:keys [value]}]
   (case action
     :draft/set (assoc state :draft (or value ""))
+    :transcript/scrolled (assoc state :transcript/pinned? (<= value 80)
+                               :transcript/new-messages? (and (> value 80) (:transcript/new-messages? state)))
+    :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
-                    (cond-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil)
+                    (cond-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil
+                                   :transcript/pinned? true :transcript/new-messages? false)
                       (:current state) (update :messages conj {:role :user :text (:draft state)})) state)
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
@@ -81,12 +88,14 @@
     :search/set (assoc state :search (or value ""))
     :crews/loaded (assoc state :crews (:crews value)
                          :new-crew (if (some #{(:new-crew state)} (:crews value)) (:new-crew state) (:default value)))
-    :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil)
+    :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil
+                               :transcript/pinned? true :transcript/new-messages? false)
     :session/close (assoc state :current nil :messages [] :busy? false :ack nil)
-    :session/loaded (assoc state :messages (:messages value)
+    :session/loaded (assoc state :messages (:messages value) :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value))
     :session/created (-> state (update :sessions #(into [value] %))
-                         (assoc :current (:id value) :session-crew (:crew value) :messages []))
+                         (assoc :current (:id value) :session-crew (:crew value) :messages []
+                                :transcript/pinned? true :transcript/new-messages? false))
     :crew/picker (update state :picker? not)
     :crew/pick (assoc state :new-crew (or (first _args) value) :picker? false)
     :crew/remember (assoc state :remember? (boolean value))

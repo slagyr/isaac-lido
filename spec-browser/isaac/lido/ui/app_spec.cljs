@@ -2,7 +2,8 @@
   "Browser-only specs: real DOM rendering, real events, and widget scripts
    loaded over HTTP and evaluated by Scittle. The harness loads the fixture
    widgets before any spec runs and records what registered."
-  (:require [isaac.lido.browser-harness :as harness]
+  (:require [clojure.string :as str]
+            [isaac.lido.browser-harness :as harness]
             [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.app :as sut]
             [isaac.lido.ui.widgets :as widgets]
@@ -21,6 +22,52 @@
 
   (before (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
           (widgets/clear!))
+
+  (it "grows for a pasted draft, caps its height and shrinks after send"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [input (.querySelector el ".composer textarea")]
+        (set! (.-value input) (str/join "\n" (repeat 30 "Beacon")))
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (should= 12 (.-rows (.querySelector el ".composer textarea")))
+        (should= "auto" (.. (.querySelector el ".composer textarea") -style -overflowY))
+        (sut/dispatch! {} [[:message/send]])
+        (should= 1 (.-rows (.querySelector el ".composer textarea"))))
+      (.remove el)))
+
+  (it "follows streaming only at the bottom and offers a way back when reading"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :messages (vec (repeat 50 {:role :assistant :text "Beacon lit. The horizon is clear."}))))
+    (let [el (js/document.createElement "div")]
+      (set! (.. el -style -height) "300px")
+      (set! (.. el -style -width) "800px")
+      (set! (.. el -style -display) "grid")
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (set! (.. (.querySelector el ".conversation") -style -height) "300px")
+      (set! (.. (.querySelector el ".conversation") -style -display) "block")
+      (set! (.. (.querySelector el ".conversation") -style -width) "500px")
+      (let [transcript (.querySelector el ".transcript")]
+        (set! (.. transcript -style -height) "180px")
+        (set! (.. transcript -style -overflowY) "auto")
+        (set! (.. transcript -style -maxHeight) "180px")
+        (set! (.. transcript -style -flex) "none")
+        (set! (.-scrollTop transcript) (.-scrollHeight transcript))
+        (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Still lit."})
+        (should= (- (.-scrollHeight transcript) (.-clientHeight transcript)) (.-scrollTop transcript))
+        (set! (.-scrollTop transcript) 0)
+        (.dispatchEvent transcript (js/Event. "scroll" #js {:bubbles false}))
+        (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Another update."})
+        (should= 0 (.-scrollTop transcript))
+        (should= false (:transcript/pinned? @sut/store))
+        (should= true (:transcript/new-messages? @sut/store))
+        (should= "↓ New messages" (text-of el ".new-messages"))
+        (.dispatchEvent (.querySelector el ".new-messages") (js/Event. "click" #js {:bubbles true}))
+        (should= (- (.-scrollHeight (.querySelector el ".transcript")) (.-clientHeight (.querySelector el ".transcript"))) (.-scrollTop (.querySelector el ".transcript")))
+        (should= nil (.querySelector el ".new-messages")))
+      (.remove el)))
 
   (it "shows sign-in when no token is stored"
     (reset! sut/store actions/initial-state)

@@ -87,7 +87,7 @@
        (when open? [:ul.tool-calls (map tool-row run)])])))
 
 (defn transcript [{:keys [messages session-crew] :as state}]
-  [:section.transcript
+  [:section.transcript {:on {:scroll [[:transcript/scrolled]]}}
    (for [run (partition-by #(= :tool (keyword (:role %))) messages)
          :let [{:keys [role text pending?] :as message} (first run)]]
      (if (= :tool (keyword role))
@@ -125,8 +125,8 @@
 (defn composer [{:keys [draft busy?] :as state}]
   [:form.composer {:on {:submit [[:message/send]]}}
    (crew-pill state)
-   [:textarea {:placeholder (text-setting state :placeholder) :aria-label "Message"
-               :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
+   [:textarea {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
+               :placeholder (text-setting state :placeholder) :aria-label "Message"               :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
    [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]])
 
 (defn widget-panel [widgets]
@@ -209,6 +209,8 @@
          [:option {:value "expanded"} "Expanded"]]]
        [:button.sign-out {:on {:click [[:sign-out]]}} "Sign out"]]
       (if (:current state) (transcript state) (empty-deck state))
+      (when (:transcript/new-messages? state)
+        [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
       (when (:busy? state) (thinking state))
       (composer state)]
      (widget-panel widgets)]))

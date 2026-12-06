@@ -6,6 +6,21 @@
 
 (helper! isaac.lido.page-steps)
 
+(defn- nodes [tree]
+  (filter vector? (tree-seq #(or (vector? %) (seq? %)) seq tree)))
+
+(defn- element [selector]
+  (let [[tag class] (str/split selector #"\.")]
+    (->> (nodes (g/get :page-view))
+         (filter #(keyword? (first %)))
+         (filter (fn [node]
+                   (let [parts (str/split (name (first node)) #"\.")
+                         attrs (when (map? (second node)) (second node))]
+                     (and (= tag (first parts))
+                          (or (nil? class)
+                              (some #{class} (concat (rest parts) (str/split (or (:class attrs) "") #" "))))))))
+         first)))
+
 (defn reply [crew text]
   (g/assoc! :page (-> actions/initial-state
                       (assoc :token "feature-token" :current "reply" :session-crew crew)
@@ -28,6 +43,30 @@
                          (seq (:summary m)) (assoc :summary (:summary m))
                          (seq (:status m)) (assoc :status (:status m))
                          (seq (:text m)) (assoc :text (:text m))))) (:rows table))))
+
+(defn draft-lines [lines]
+  (g/update! :page actions/apply-action [:draft/set] {:value (str/join "\n" (repeat lines "draft"))}))
+
+(defn draft-text [text]
+  (g/update! :page actions/apply-action [:draft/set] {:value text}))
+
+(defn reader-distance [distance]
+  (g/update! :page actions/apply-action [:transcript/scrolled] {:value distance}))
+
+(defn stream-event [table]
+  (let [event (into {} (map (fn [[k v]] [(keyword k) v]) (map vector (:headers table) (first (:rows table)))))]
+    (g/update! :page actions/apply-action [:stream/event] {:value event})
+    (render-page)))
+
+(defn textarea-rows [rows]
+  (g/should= rows (:rows (second (first (elements "textarea"))))))
+
+(defn pinned []
+  (g/should= true (:transcript/pinned? (g/get :page))))
+
+(defn not-pinned []
+  (g/should= false (:transcript/pinned? (g/get :page))))
+
 
 (defn render-page []
   (g/assoc! :page-tree (views/page (g/get :page) [])))
@@ -75,3 +114,18 @@
 (defwhen #"the page applies the action (\[.+\])" isaac.lido.page-steps/apply-page-action)
 (defthen "the page shows:" isaac.lido.page-steps/page-shows)
 (defthen "the page shows no {selector:string} element" isaac.lido.page-steps/page-shows-no)
+
+(defn open-by-action [session]
+  (g/update! :page actions/apply-action [:session/open session] {})
+  (render-page))
+(defwhen "the page applies the action [:session/open {session:string}]" isaac.lido.page-steps/open-by-action)
+
+(defgiven "the composer holds a draft of {lines:int} lines" isaac.lido.page-steps/draft-lines)
+(defgiven "the composer holds the draft {text:string}" isaac.lido.page-steps/draft-text)
+(defgiven "the reader is {distance:int} px from the bottom of the conversation" isaac.lido.page-steps/reader-distance)
+(defgiven "the page has received the stream event:" isaac.lido.page-steps/stream-event)
+(defwhen "the page renders the composer" isaac.lido.page-steps/render-page)
+(defwhen "the page receives the stream event:" isaac.lido.page-steps/stream-event)
+(defthen "the composer's textarea has {rows:int} rows" isaac.lido.page-steps/textarea-rows)
+(defthen "the conversation is pinned to the bottom" isaac.lido.page-steps/pinned)
+(defthen "the conversation is not pinned to the bottom" isaac.lido.page-steps/not-pinned)

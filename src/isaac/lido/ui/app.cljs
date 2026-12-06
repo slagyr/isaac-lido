@@ -40,7 +40,7 @@
        (catch :default _ nil)))
 
 (defonce mounted-el (atom nil))
-(declare render!)
+(declare render! dispatch!)
 
 (defn- load-widgets! [token]
   (widgets/load! token
@@ -147,10 +147,38 @@
                     (reload-current!)
                     (reset! stream-retry (js/setTimeout #(connect-stream! token (min 30000 (* 2 delay-ms))) delay-ms))))))))
 
+(defn- transcript-el [el]
+  (some-> el (.querySelector ".transcript")))
+
+(defn- distance-from-bottom [transcript]
+  (max 0 (- (.-scrollHeight transcript) (.-clientHeight transcript) (.-scrollTop transcript))))
+
+(defn- scroll-bottom! [el]
+  (when-let [transcript (transcript-el el)]
+    (set! (.-scrollTop transcript) (.-scrollHeight transcript))))
+
+(defn- resize-composer! [el]
+  (when-let [textarea (.querySelector el ".composer textarea")]
+    (set! (.. textarea -style -height) "auto")
+    (set! (.. textarea -style -height) (str (min (.-scrollHeight textarea)
+                                                 (* 0.4 (.-innerHeight js/window))) "px"))
+    (set! (.. textarea -style -overflowY)
+          (if (> (.-scrollHeight textarea) (.-clientHeight textarea)) "auto" "hidden"))))
+
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state)))
+  (resize-composer! el)
+  (when (and (:transcript/pinned? state) (transcript-el el))
+    (scroll-bottom! el))
   (when-let [title (js/document.querySelector "title")]
     (set! (.-textContent title) (str (when (:busy? state) "● ") (get-in state [:text :title] "Lido")))))
+
+(defn mount-transcript! [el]
+  "Mount an already-loaded page with its normal store watch, without network or timers."
+  (reset! mounted-el el)
+  (r/set-dispatch! dispatch!)
+  (add-watch store ::render (fn [_ _ _ state] (render! el state)))
+  (render! el @store))
 
 (defn dispatch!
   "Replicant's single event handler: every action vector in `handler-data`
@@ -162,9 +190,10 @@
         key (some-> dom-event .-key)
         shift? (some-> dom-event .-shiftKey)
         composer-key? (= :composer/key action-name)
-        event {:value (if (= "checkbox" (some-> dom-event .-target .-type))
-                        (some-> dom-event .-target .-checked)
-                        (some-> dom-event .-target .-value))}]
+        event {:value (cond
+                        (= :transcript/scrolled action-name) (distance-from-bottom (.-target dom-event))
+                        (= "checkbox" (some-> dom-event .-target .-type)) (some-> dom-event .-target .-checked)
+                        :else (some-> dom-event .-target .-value))}]
     (when composer-key?
       (cond
         (and (= key "Enter") (not shift?)) (do (.preventDefault dom-event)
@@ -175,6 +204,9 @@
     (doseq [action handler-data]
       (let [before @store
             after (swap! store actions/apply-action action event)]
+        (when (and (#{:message/send :transcript/jump-to-bottom :session/open :session/loaded :session/created} (first action))
+                   (:transcript/pinned? after))
+          (scroll-bottom! @mounted-el))
         (when (not= (:token before) (:token after))
           (persist-token! (:token after)))
         (when (and (= :message/send (first action)) (not= before after) (:token after))
@@ -219,10 +251,7 @@
   (reset! mounted-el el)
   (reset! store (assoc actions/initial-state :token (stored-token) :new-crew (stored-crew)
                        :hour (.getHours (js/Date.)) :tool-display (stored-tool-display)))
-  (r/set-dispatch! dispatch!)
-  (add-watch store ::render (fn [_ _ _ state] (render! el state)))
-  (render! el @store)
-  (focus-composer!)
+  (mount-transcript! el)  (focus-composer!)
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))

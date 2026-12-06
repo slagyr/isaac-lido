@@ -6,7 +6,6 @@ Feature: The conversation follows new messages
   directly (the same .cljc the browser runs); the browser specs cover the
   real scrolling and resizing.
 
-  @wip
   Scenario Outline: the composer grows with its draft, up to 12 lines
     Given the page has session "lido-beacon" open with "cordelia"
     And the composer holds a draft of <lines> lines
@@ -19,14 +18,12 @@ Feature: The conversation follows new messages
       | 5     | 5    |
       | 30    | 12   |
 
-  @wip
   Scenario: the composer shrinks back after sending
     Given the page has session "lido-beacon" open with "cordelia"
     And the composer holds a draft of 5 lines
     When the page applies the action [:message/send]
     Then the composer's textarea has 1 rows
 
-  @wip
   Scenario: a reader at the bottom keeps following the reply
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 60 px from the bottom of the conversation
@@ -36,7 +33,6 @@ Feature: The conversation follows new messages
     Then the conversation is pinned to the bottom
     And the page shows no "button.new-messages" element
 
-  @wip
   Scenario: a reader who scrolled up is left in place and offered a way down
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 400 px from the bottom of the conversation
@@ -48,7 +44,6 @@ Feature: The conversation follows new messages
       | element             | text           |
       | button.new-messages | ↓ New messages |
 
-  @wip
   Scenario: the new-messages button jumps back to the bottom
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 400 px from the bottom of the conversation
@@ -59,7 +54,6 @@ Feature: The conversation follows new messages
     Then the conversation is pinned to the bottom
     And the page shows no "button.new-messages" element
 
-  @wip
   Scenario: sending a message jumps to it even when scrolled up
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 400 px from the bottom of the conversation
@@ -67,7 +61,6 @@ Feature: The conversation follows new messages
     When the page applies the action [:message/send]
     Then the conversation is pinned to the bottom
 
-  @wip
   Scenario: opening a session starts at its newest message
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 400 px from the bottom of the conversation
