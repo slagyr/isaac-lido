@@ -3,7 +3,18 @@
    function as data ([:draft/set], …); this namespace turns each action into
    the next state, as a pure function.")
 
-(defn- stream-event [state {:keys [type session text tool]}]
+(defn- settle-tool [messages id status result]
+  (mapv (fn [message]
+          (if (and (= :tool (:role message)) (= id (:id message)))
+            (assoc message :status status :result result :open? (= "error" status))
+            message)) messages))
+
+(defn- toggle-tool [messages id]
+  (mapv (fn [message]
+          (if (and (= :tool (:role message)) (= id (:id message)))
+            (update message :open? not) message)) messages))
+
+(defn- stream-event [state {:keys [type session text tool id summary status result]}]
   (if (not= session (:current state))
     state
     (case type
@@ -11,7 +22,11 @@
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
                     (update state :messages conj {:role :assistant :text text :pending? true}))
-      "tool-call" (update state :messages conj {:role :tool :text tool})
+      "tool-call" (update state :messages conj
+                          (cond-> {:role :tool :text tool :tool tool :summary (or summary tool)}
+                            id (assoc :id id)
+                            (:now state) (assoc :started-at (:now state))))
+      "tool-result" (update state :messages settle-tool id status result)
       "reply" (if (:pending? (last (:messages state)))
                   (update state :messages (fn [messages] (conj (pop messages) {:role :assistant :text text})))
                   (update state :messages conj {:role :assistant :text text}))
@@ -20,7 +35,7 @@
       state)))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :new-session? false :search ""})
+                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -28,19 +43,27 @@
   [state [action & _args] {:keys [value]}]
   (case action
     :draft/set (assoc state :draft (or value ""))
-    :message/send (if (and (:current state) (seq (:draft state)))
-                    (-> state (update :messages conj {:role :user :text (:draft state)})
-                        (assoc :draft "" :busy? true :started? true)) state)
+    :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
+                    (cond-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true)
+                      (:current state) (update :messages conj {:role :user :text (:draft state)})) state)
+    :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
+    :tool/toggle (update state :messages toggle-tool (first _args))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
     :search/set (assoc state :search (or value ""))
-    :crews/loaded (assoc state :crews (:crews value) :new-crew (:default value))
-    :session/open (assoc state :current (or (first _args) value) :messages [])
-    :session/loaded (assoc state :messages (:messages value))
-    :session/created (-> state (update :sessions #(into [value] %)) (assoc :current (:id value) :messages [] :new-session? false))
-    :new-session/show (assoc state :new-session? true)
-    :new-session/hide (assoc state :new-session? false)
-    :new-session/crew (assoc state :new-crew value)
+    :crews/loaded (assoc state :crews (:crews value)
+                         :new-crew (if (some #{(:new-crew state)} (:crews value)) (:new-crew state) (:default value)))
+    :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false)
+    :session/close (assoc state :current nil :messages [] :busy? false)
+    :session/loaded (assoc state :messages (:messages value)
+                           :session-crew (:crew value))
+    :session/created (-> state (update :sessions #(into [value] %))
+                         (assoc :current (:id value) :session-crew (:crew value) :messages []))
+    :crew/picker (update state :picker? not)
+    :crew/pick (assoc state :new-crew (or (first _args) value) :picker? false)
+    :crew/remember (assoc state :remember? (boolean value))
+    :menu/toggle (update state :menu? not)
+    :time/tick (assoc state :now value)
     :token/draft (assoc state :token-draft (or value ""))
     :sign-in/submit (if (seq (:token-draft state))
                       (assoc state :token (:token-draft state) :auth-message nil :token-draft "")

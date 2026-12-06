@@ -2,11 +2,16 @@
 
 Lido is a web page for talking to the crew, served by the HTTP host. Its name
 comes from a ship's lido deck: the open deck where people gather and talk. The
-page lists sessions on one side, the conversation in the middle, and widgets on
-the other side. On a phone the three stack vertically.
+page lists sessions on one side, the conversation in the middle, and configured widgets on
+the other side. On a phone the session list moves behind the menu button.
 
 The page lists and opens sessions, and sends messages in the open session.
-The composer is enabled while a session is open.
+The composer is always ready, even before a session is open. Return sends;
+Shift+Return adds a line; Up in an empty composer recalls the last message.
+On a phone the round send button is available too. The crew pill in the composer
+selects a crew for new sessions; the optional default is remembered on this
+device. In an open session the crew is fixed. Sending without an open session
+creates one with the selected crew and immediately starts the turn.
 
 ## The page
 
@@ -36,8 +41,7 @@ page's Token field to sign in. The browser keeps the token in local storage
 isaac http auth mint phone --scopes lido
 ```
 
-**How to verify.** Open `/lido` on the HTTP host in a browser. The session list reads "No sessions yet." if there are no sessions, and the
-widget panel shows "About Lido".
+**How to verify.** Open `/lido` on the HTTP host in a browser. The session list reads "No sessions yet." if there are no sessions, and no widget panel appears until a widget is installed.
 
 ### Troubleshooting
 
@@ -58,8 +62,8 @@ result adds it to Lido's list. A blank search restores Lido's list. Sessions
 without a title show their first user's first line (trimmed, at most 80
 characters with an ellipsis if longer), or "New session" until a user speaks.
 The real title remains the session's own `:title`, shared with
-`isaac sessions set <id>.title`. New chat needs only a crew, preselected from
-the host default. Lido-created sessions have origin `{:kind :lido}` and no
+`isaac sessions set <id>.title`. The composer crew pill starts from the host default unless this browser remembers
+a valid choice. New chat returns to the empty deck without a form. Lido-created sessions have origin `{:kind :lido}` and no
 special tag. The conversation reads the full chronicle, including messages
 from before compaction. Sending is available in any open session.
 
@@ -72,7 +76,7 @@ people authorized to read all of them:
 | `GET` | `/lido/api/sessions` | List Lido's own and opened sessions, most recently updated first |
 | `GET` | `/lido/api/sessions?q=beacon` | Search all sessions (id, title, crew), up to 50 results |
 | `POST` | `/lido/api/sessions` | Start a session with JSON `{}` (default crew) or `{"crew":"cordelia"}`; title optional |
-| `GET` | `/lido/api/sessions/<id>` | Open any existing session and read user/assistant messages |
+| `GET` | `/lido/api/sessions/<id>` | Open any existing session and read user/assistant messages and paired tool calls |
 | `GET` | `/lido/api/crews` | List sorted crew ids and the configured default |
 
 **How to verify.** With a Lido-scoped token, request `/lido/api/sessions` and
@@ -88,14 +92,22 @@ comm returns its conversation; a nonexistent id returns 404.
 
 ## Talking
 
-**What happens when you send.** Open a session, type in the composer and press
-Send. Lido immediately displays your message and marks the session busy. The
+**What happens when you send.** Type in the composer and press Return.
+Shift+Return inserts a new line, and Up in an empty composer recalls your last
+message. On a phone, use the round send button. Three starter prompts on the
+empty deck send directly to the chosen crew. The page has a sand-and-pool day
+theme and a navy night theme following the device's color scheme; all motion
+stops under reduced-motion preferences. Crew avatars and activity indicators
+use stable colors derived from crew names. Lido immediately displays your message and marks the session busy. The
 server answers `202` as soon as it starts the turn; it does not wait for the
 model. The page reads a single authenticated `GET /lido/api/events` stream
 (`application/x-ndjson`) shared by all its open pages. Each line is a JSON
 object. `turn-start` marks the start; `chatter` grows a pending assistant
-message one `text` delta at a time; `tool-call` and `tool-result` name the
-`tool` without exposing arguments or output; `reply` settles the assistant
+message one `text` delta at a time; `tool-call` carries an id, a tool name, and a short human summary (not the raw
+arguments); `tool-result` pairs by id with status and a short output excerpt.
+Tool cards show a spinner while running, then a check or error mark; click to
+expand the result. Errors open automatically. Reopening the session restores
+these cards from the chronicle; `reply` settles the assistant
 message; `turn-end` clears busy; `error` shows the failure text. A `heartbeat`
 arrives every 15 seconds. Aside and reckoning are not sent to the page yet.
 
@@ -128,7 +140,8 @@ module through the `:isaac.lido/widget` berth. Each entry is keyed by the
 widget's id and names a title and the classpath path of a `.cljs` script.
 After sign-in the page asks `/lido/api/widgets` what is installed, loads each
 script, and the script registers a render function from page state to
-hiccup. Lido ships one example, `:lido/about`.
+hiccup. Lido ships no placeholder widget; the panel is absent unless a module
+contributes a widget.
 
 A widget that fails to load is skipped and reported in the browser console;
 a widget that throws while rendering shows an error box in its own panel.

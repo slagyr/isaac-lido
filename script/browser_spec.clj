@@ -47,13 +47,16 @@
     (= uri "/")                 (file-response "spec-browser/index.html")
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}
-                                 :body "{\"crews\":[\"cordelia\"],\"default\":\"cordelia\"}"}
+                                 :body "{\"crews\":[\"cordelia\",\"atticus\"],\"default\":\"cordelia\"}"}
     (= uri "/lido/api/observed-message") {:status 200 :body (or @observed-message-request "none")}
     (= uri "/lido/api/observed-stream") {:status 200 :body (str @event-stream-connections)}
     (= uri "/lido/api/events")
     (do (swap! event-stream-connections inc)
         {:status 200 :headers {"Content-Type" "application/x-ndjson"}
          :body "{\"type\":\"heartbeat\"}\n"})
+    (= uri "/lido/api/sessions/lido-new/messages")
+    (do (reset! observed-message-request (slurp body))
+        {:status 202 :headers {"Content-Type" "application/json"} :body "{\"session\":\"lido-new\"}"})
     (= uri "/lido/api/sessions/lido-beacon/messages")
     (do (reset! observed-message-request (slurp body))
         {:status 202 :headers {"Content-Type" "application/json"}
@@ -67,7 +70,7 @@
     (if (= :post request-method)
       (do (reset! observed-session-request {:authorization (get headers "authorization") :body (slurp body)})
           {:status 201 :headers {"Content-Type" "application/json"}
-           :body "{\"id\":\"lido-new\",\"label\":\"New session\",\"crew\":\"cordelia\"}"})
+           :body "{\"id\":\"lido-new\",\"label\":\"New session\",\"crew\":\"atticus\"}"})
       {:status 200 :headers {"Content-Type" "application/json"}
        :body (if (= query-string "q=harbor")
                "{\"sessions\":[{\"id\":\"harbor\",\"label\":\"Harbor\",\"crew\":\"atticus\"}]}"

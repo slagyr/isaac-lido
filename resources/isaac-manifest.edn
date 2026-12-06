@@ -20,9 +20,6 @@
 
  :isaac.agent/comm {:lido {:namespace isaac.lido.comm}}
 
- :isaac.lido/widget
- {:lido/about {:title "About Lido" :script "isaac/lido/widgets/about.cljs"}}
-
  ;; Doors on the HTTP host (data only; inert when no HTTP host is loaded).
  :isaac.http/route
  [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido :public true}

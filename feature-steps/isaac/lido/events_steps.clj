@@ -23,7 +23,8 @@
     (config/dangerously-install-config!
       (-> cfg
           (assoc-in [:models "echo"] {:model "echo" :provider "grover" :context-window 32768})
-          (assoc-in [:providers "grover"] {:api "grover"})) "feature stream"))
+          (assoc-in [:providers "grover"] {:api "grover"})
+          (assoc-in [:defaults :crew :tools :directories :allow] [:cwd :quarters])) "feature stream"))
   (routes/register-route! :get "/lido/api/events" lido-http/events-handler :lido)
   (let [events (atom [])
         ready (promise)

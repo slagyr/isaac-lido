@@ -15,7 +15,6 @@ Feature: Lido's doors on a host with auth turned on
     And principal "ci" is configured with secret "ci-secret" and scopes "hail/send"
     And the Isaac server is started
 
-  @wip
   Scenario: an opened page loads in a browser that holds no token yet
     When the client sends GET "/lido"
     Then the response status is 200

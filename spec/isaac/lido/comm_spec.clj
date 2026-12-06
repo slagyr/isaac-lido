@@ -1,24 +1,46 @@
 (ns isaac.lido.comm-spec
   (:require [isaac.agent.comm.protocol :as protocol]
+            [clojure.string :as str]
             [isaac.lido.comm :as sut]
             [speclj.core :refer :all]))
 
 (describe "Lido comm"
-  (it "publishes the live turn's outward events without tool payloads"
+  (it "publishes the live turn's outward events with summarized tool results"
     (let [events (atom [])
           channel (sut/channel #(swap! events conj %))]
       (protocol/on-turn-start channel "beacon" "Ahoy")
       (protocol/on-chatter channel "beacon" nil {:isaac.comm/text "Lit " :isaac.comm/format :preformatted})
-      (protocol/on-tool-call channel "beacon" {:name "fs__grep" :arguments {:secret "no"}})
-      (protocol/on-tool-result channel "beacon" {:name "fs__grep"} {:secret "no"})
+      (protocol/on-tool-call channel "beacon" {:id "call-1" :name "fs__grep" :arguments {:pattern "lettuce" :path "src"}})
+      (protocol/on-tool-result channel "beacon" {:id "call-1" :name "fs__grep"} "found lettuce")
       (protocol/on-reply channel "beacon" "Lit and steady.")
       (protocol/on-turn-end channel "beacon" {:response "Lit and steady."})
       (should= [{:type "turn-start" :session "beacon"}
                 {:type "chatter" :session "beacon" :text "Lit "}
-                {:type "tool-call" :session "beacon" :tool "fs__grep"}
-                {:type "tool-result" :session "beacon" :tool "fs__grep"}
+                {:type "tool-call" :session "beacon" :tool "fs__grep" :id "call-1" :summary "grep \"lettuce\" in src"}
+                {:type "tool-result" :session "beacon" :tool "fs__grep" :id "call-1" :status "ok" :result "found lettuce"}
                 {:type "reply" :session "beacon" :text "Lit and steady."}
                 {:type "turn-end" :session "beacon"}] @events)))
+  (it "summarizes familiar tools and keeps fallback summaries bounded"
+    (should= "grep \"lettuce\" in src" (sut/tool-summary {:name "fs__grep" :arguments {:pattern "lettuce" :path "src"}}))
+    (should= "grep \"lettuce\" in ." (sut/tool-summary {:name "fs__grep" :arguments {"pattern" "lettuce"}}))
+    (should= "glob **/*.clj" (sut/tool-summary {:name "fs__glob" :arguments {:pattern "**/*.clj"}}))
+    (should= "read src/a.clj" (sut/tool-summary {:name "fs__read" :arguments {:file_path "src/a.clj"}}))
+    (should= "edit a.clj" (sut/tool-summary {:name "fs__edit" :arguments {:file_path "a.clj"}}))
+    (should= "write a.clj" (sut/tool-summary {:name "fs__write" :arguments {:file_path "a.clj"}}))
+    (should= "echo ahoy" (sut/tool-summary {:name "exec__run" :arguments {:command "echo ahoy\necho next"}}))
+    (should= "https://example.org" (sut/tool-summary {:name "web__fetch" :arguments {:url "https://example.org"}}))
+    (should= "deck chairs" (sut/tool-summary {:name "web__search" :arguments {:query "deck chairs"}}))
+    (should= "other__tool first" (sut/tool-summary {:name "other__tool" :arguments (array-map :count 1 :first "first")}))
+    (should= 80 (count (sut/tool-summary {:name "exec__run" :arguments {:command (apply str (repeat 200 "x"))}})))
+    (should= 100 (count (sut/tool-summary {:name "other__tool" :arguments {:text (apply str (repeat 200 "x"))}}))))
+
+  (it "excerpts output by line and character with a final ellipsis line"
+    (should= "one\ntwo" (sut/result-excerpt "one\ntwo"))
+    (should= (str (clojure.string/join "\n" (range 20)) "\n…")
+             (sut/result-excerpt (clojure.string/join "\n" (range 22))))
+    (should= (str (apply str (repeat 2000 "x")) "\n…")
+             (sut/result-excerpt (apply str (repeat 2100 "x")))))
+
   (it "publishes errors before ending the turn"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (protocol/on-turn-end channel "beacon" {:error "No model"})

@@ -40,7 +40,6 @@ Feature: Talking in a session from Lido
       | message | user         | Is the beacon lit? |
       | message | assistant    | Lit and steady.    |
 
-  @wip
   Scenario: tool calls show on the stream with a summary and how they ended
     Given the crew "cordelia" allows tools: "fs/grep"
     And the following sessions exist:

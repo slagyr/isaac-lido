@@ -73,6 +73,36 @@
       (should= "harbor" (get-in state [:sessions 0 :id]))
       (should= "" (:search (sut/apply-action state [:search/set] {:value ""})))))
 
+  (it "sends without an open session and recalls the last sent prompt"
+    (let [sent (-> sut/initial-state
+                   (sut/apply-action [:crews/loaded] {:value {:crews ["cordelia"] :default "cordelia"}})
+                   (sut/apply-action [:draft/set] {:value "Ahoy"})
+                   (sut/apply-action [:message/send] {}))]
+      (should= "Ahoy" (:last-sent sent))
+      (should= "" (:draft sent))
+      (should= "Ahoy" (:draft (sut/apply-action sent [:draft/recall] {})))))
+
+  (it "holds a crew pick and restores the host default if the saved crew is unavailable"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:crews/loaded] {:value {:crews ["cordelia" "atticus"] :default "cordelia"}})
+                    (sut/apply-action [:crew/pick] {:value "atticus"}))]
+      (should= "atticus" (:new-crew state))
+      (should= "atticus" (:new-crew (sut/apply-action state [:crews/loaded]
+                                     {:value {:crews ["cordelia" "atticus"] :default "cordelia"}})))
+      (should= "cordelia" (:new-crew (sut/apply-action state [:crews/loaded]
+                                      {:value {:crews ["cordelia"] :default "cordelia"}})))))
+
+  (it "pairs running tools by id and opens errors by default"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "beacon"] {})
+                    (sut/apply-action [:stream/event] {:value {:type "tool-call" :session "beacon" :id "a"
+                                                               :tool "fs__grep" :summary "grep lettuce"}})
+                    (sut/apply-action [:stream/event] {:value {:type "tool-result" :session "beacon" :id "a"
+                                                               :status "error" :result "not found"}}))]
+      (should= {:role :tool :text "fs__grep" :id "a" :tool "fs__grep" :summary "grep lettuce" :status "error"
+                :result "not found" :open? true} (first (:messages state)))
+      (should= false (:open? (first (:messages (sut/apply-action state [:tool/toggle "a"] {})))))))
+
   (it "defaults the new session's crew from the server"
     (should= "cordelia" (:new-crew (sut/apply-action sut/initial-state [:crews/loaded]
                                                     {:value {:crews ["cordelia"] :default "cordelia"}}))))

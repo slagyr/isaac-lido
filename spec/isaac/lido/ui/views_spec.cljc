@@ -36,9 +36,27 @@
       (let [textarea (find-first :textarea (sut/composer actions/initial-state))]
         (should= [[:draft/set]] (get-in textarea [1 :on :input]))))
 
-    (it "keeps Send disabled until Lido is connected to Isaac"
-      (let [button (find-first :button (sut/composer (assoc actions/initial-state :draft "Ahoy")))]
-        (should (get-in button [1 :disabled])))))
+    (it "keeps the composer enabled without a session"
+      (let [textarea (find-first :textarea (sut/composer actions/initial-state))]
+        (should-not (get-in textarea [1 :disabled])))))
+
+  (it "gives a crew the same palette color each time"
+    (should= (sut/crew-color "cordelia") (sut/crew-color "cordelia"))
+    (should (re-matches #"#[0-9A-Fa-f]{6}" (sut/crew-color "cordelia"))))
+
+  (it "shows a greeting, starter prompts and an enabled composer on an empty deck"
+    (let [tree (sut/page (assoc actions/initial-state :token "phone-secret" :new-crew "cordelia") [])]
+      (should-contain "Surprise me" (texts tree))
+      (should-contain "Anything waiting on me?" (texts tree))
+      (should-not (find-first :select tree))
+      (should-not (some #{"Send"} (texts (sut/composer actions/initial-state))))))
+
+  (it "shows tool status and results in a card"
+    (let [tree (sut/transcript {:messages [{:role :tool :id "call-1" :tool "fs__grep"
+                                            :summary "grep lettuce" :status "error" :result "No matches" :open? true}]})]
+      (should-contain "grep lettuce" (texts tree))
+      (should-contain "No matches" (texts tree))
+      (should-contain "✗" (texts tree))))
 
   (context "widgets"
 
@@ -71,18 +89,18 @@
         (should= :div.lido (first tree))
         (should-contain "No sessions yet." (texts tree))
         (should-contain "Beacon" (texts tree))
-        (should-contain "Sign out" (texts tree)))))  (it "choosing a session is an event and New chat opens a form"
+        (should-contain "Sign out" (texts tree)))))  (it "choosing a session is an event and New chat returns to the deck"
     (let [tree (sut/session-list {:sessions [{:id "lido-one" :title "Beacon"}]})
           item (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
                     (filter #(and (vector? %) (= "lido-one" (:replicant/key (second %))))) first)
           button (find-first :button tree)]
       (should= [[:session/open "lido-one"]] (get-in item [1 :on :click]))
-      (should= [[:new-session/show]] (get-in button [1 :on :click]))))
+      (should= [[:session/close]] (get-in button [1 :on :click]))))
 
-  (it "shows a search box and a crew picker, without asking for a title"
-    (let [tree (sut/session-list {:sessions [] :new-session? true :crews ["atticus" "cordelia"] :new-crew "cordelia"})]
-      (should (find-first :select tree))
-      (should-not (some #{"Title"} (texts tree)))
+  (it "shows a search box and a crew picker in the composer, not a new-session form"
+    (let [tree (sut/composer {:new-crew "cordelia" :crews ["atticus" "cordelia"] :picker? true})]
+      (should-not (find-first :select tree))
       (should-contain "cordelia" (texts tree))
-      (should= [[:search/set]] (get-in (find-first :input tree) [1 :on :input]))))
+      (should (find-first :button tree))
+      (should= [[:search/set]] (get-in (find-first :input (sut/session-list {:sessions []})) [1 :on :input]))))
 )

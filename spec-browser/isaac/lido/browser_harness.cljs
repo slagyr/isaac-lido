@@ -9,6 +9,7 @@
 (defonce rejected-state (atom nil))
 (defonce created-state (atom nil))
 (defonce created-request (atom nil))
+(defonce created-message (atom nil))
 (defonce loaded-state (atom nil))
 (defonce opened-state (atom nil))
 (defonce loaded-dom (atom nil))
@@ -52,18 +53,22 @@
           (.then #(.text %))
           (.then (fn [body]
                    (reset! created-request body)
-                   (reset! app/store (assoc @app/store :current "lido-beacon"))
-                   (app/connect-stream! "phone-secret" 5)
-                   (js/setTimeout
-                     (fn []
-                       (-> (js/fetch "/lido/api/observed-stream")
-                           (.then #(.text %))
-                           (.then (fn [count]
-                                    (reset! reconnected-count (js/parseInt count))
-                                    (reset! reconnected-conversation (:messages @app/store))
-                                    (capture-rejection!))))) 180))))) )
-  (.dispatchEvent (.querySelector el ".new-session-form")
-                  (js/Event. "submit" #js {:bubbles true :cancelable true})))
+                   (-> (js/fetch "/lido/api/observed-message")
+                       (.then #(.text %))
+                       (.then (fn [message]
+                                (reset! created-message message)
+                                (reset! app/store (assoc @app/store :current "lido-beacon"))
+                                (app/connect-stream! "phone-secret" 5)
+                                (js/setTimeout
+                                  (fn []
+                                    (-> (js/fetch "/lido/api/observed-stream")
+                                        (.then #(.text %))
+                                        (.then (fn [count]
+                                                 (reset! reconnected-count (js/parseInt count))
+                                                 (reset! reconnected-conversation (:messages @app/store))
+                                                 (capture-rejection!))))) 180)))))))))
+  (reset! app/store (assoc @app/store :new-crew "atticus"))
+  (.dispatchEvent (.querySelector el ".starters button:last-child") (js/Event. "click" #js {:bubbles true})))
 
 (declare open-session!)
 

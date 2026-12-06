@@ -21,7 +21,6 @@ Feature: Lido's page on the HTTP host
     Then the response status is 200
     And the response header "Content-Type" matches "text/plain"
 
-  @wip
   Scenario: the widget list is served as JSON
     When a GET request is made to "/lido/api/widgets"
     Then the response status is 200

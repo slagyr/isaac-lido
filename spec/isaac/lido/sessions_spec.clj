@@ -70,5 +70,18 @@
     (should= [{:role "user" :text "Is it lit?"} {:role "assistant" :text "Steady."}]
              (:messages (sut/open-session @store* "lido-beacon"))))
 
+  (it "reopens tool calls in transcript order with paired results and unfinished calls"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Find lettuce"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content [{:type "toolCall" :id "a" :name "fs__grep" :arguments {:pattern "lettuce" :path "src"}}
+                                                                   {:type "toolCall" :id "b" :name "fs__read" :arguments {:file_path "garden.txt"}}]})
+    (store/append-message! @store* "beacon" {:role "toolResult" :id "a" :content "found lettuce"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Found it"})
+    (should= [{:role "user" :text "Find lettuce"}
+              {:role "tool" :tool "fs__grep" :summary "grep \"lettuce\" in src" :status "ok" :result "found lettuce"}
+              {:role "tool" :tool "fs__read" :summary "read garden.txt"}
+              {:role "assistant" :text "Found it"}]
+             (:messages (sut/open-session @store* "beacon"))))
+
   (it "lists sorted crews and the configured default"
     (should= {:crews ["atticus" "cordelia"] :default "cordelia"} (sut/crews @config))))

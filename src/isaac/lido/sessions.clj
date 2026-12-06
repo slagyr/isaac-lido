@@ -3,6 +3,7 @@
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [isaac.agent.session.store.spi :as store]
+            [isaac.lido.comm :as comm]
             [isaac.agent.session.transcript :as transcript]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
@@ -52,19 +53,36 @@
           ((fn [items] (if q (take 50 items) items)))
           (mapv #(session-view session-store %))))))
 
+(defn- tool-results [entries]
+  (->> entries
+       (filter #(= "toolResult" (get-in % [:message :role])))
+       (keep (fn [entry]
+               (let [{:keys [id toolCallId content isError]} (:message entry)]
+                 (when (or id toolCallId)
+                   [(or id toolCallId) {:status (if (or isError (= "error" (comm/tool-status content))) "error" "ok")
+                                        :result (comm/result-excerpt content)}]))))
+       (into {})))
+
+(defn- message-views [entry results]
+  (let [{:keys [role content] :as message} (:message entry)]
+    (if (not= "message" (:type entry))
+      []
+      (concat
+        (when (#{"user" "assistant"} role)
+          (when-let [text (not-empty (transcript/content->text content))]
+            [{:role role :text text}]))
+        (for [call (transcript/tool-calls message)]
+          (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call)}
+                 (get results (:id call))))))))
+
 (defn open-session [session-store id]
   (when-let [session (store/get-session session-store id)]
     (when (= id (:id session))
       (remember-opened! id)
       (assoc (session-view session-store session)
-             :messages (->> (store/chronicle-transcript session-store id)
-                            (filter #(= "message" (:type %)))
-                            (map :message)
-                            (filter #(#{"user" "assistant"} (:role %)))
-                            (keep (fn [{:keys [role content]}]
-                                    (when-let [text (transcript/content->text content)]
-                                      {:role role :text text})))
-                            vec)))))
+             :messages (let [entries (store/chronicle-transcript session-store id)
+                             results (tool-results entries)]
+                         (vec (mapcat #(message-views % results) entries)))))))
 
 (defn crews [config]
   {:crews (->> (:crew config) keys (map name) sort vec)

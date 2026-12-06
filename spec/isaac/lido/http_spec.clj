@@ -66,7 +66,7 @@
     (before (widgets/clear!))
 
     (it "lists installed widgets as JSON"
-      (widgets/register-widget-entry! [:marigold/beacon {:title "Beacon" :script "isaac/lido/widgets/about.cljs"}])
+      (widgets/register-widget-entry! [:marigold/beacon {:title "Beacon" :script "isaac/lido/widgets/spec_fixture.cljs"}])
       (let [response (sut/widgets-handler {})]
         (should= 200 (:status response))
         (should-contain "application/json" (content-type response))
@@ -74,7 +74,7 @@
                  (json/parse-string (body-text response)))))
 
     (it "serves a registered widget's script"
-      (widgets/register-widget-entry! [:marigold/beacon {:title "Beacon" :script "isaac/lido/widgets/about.cljs"}])
+      (widgets/register-widget-entry! [:marigold/beacon {:title "Beacon" :script "isaac/lido/widgets/spec_fixture.cljs"}])
       (let [response (sut/widget-script-handler {:route-params {:* "marigold/beacon"}})]
         (should= 200 (:status response))
         (should-contain "register!" (body-text response))))

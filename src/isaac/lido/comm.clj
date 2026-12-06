@@ -1,8 +1,40 @@
 (ns isaac.lido.comm
   "Live, page-wide fan-out for Lido turns. No transcript state lives here."
-  (:require [isaac.agent.comm.factory :as factory]
+  (:require [clojure.string :as str]
+            [isaac.agent.comm.factory :as factory]
             [isaac.agent.comm.protocol :as comm]
             [isaac.agent.comm.render :as render]))
+
+(defn- argument [args key]
+  (or (get args key) (get args (name key))))
+
+(defn tool-summary [{:keys [name arguments]}]
+  (let [arg #(argument arguments %)
+        path (or (arg :file_path) (arg :path) ".")
+        line (some-> (arg :command) str str/split-lines first)
+        summary (case name
+                  "fs__grep" (str "grep \"" (arg :pattern) "\" in " (or (arg :path) "."))
+                  "fs__glob" (str "glob " (arg :pattern))
+                  "fs__read" (str "read " path)
+                  "fs__edit" (str "edit " path)
+                  "fs__write" (str "write " path)
+                  "exec__run" (if (> (count (or line "")) 80) (str (subs line 0 79) "…") line)
+                  "web__fetch" (str (arg :url))
+                  "web__search" (str (arg :query))
+                  (str name " " (or (first (filter string? (vals arguments))) "")))
+        summary (str/trim (or summary name))]
+    (if (> (count summary) 100) (str (subs summary 0 99) "…") summary)))
+
+(defn result-excerpt [result]
+  (let [text (str result)
+        lines (str/split text #"\n" -1)
+        head (str/join "\n" (take 20 lines))
+        cut? (or (> (count lines) 20) (> (count head) 2000))]
+    (str (subs head 0 (min 2000 (count head))) (when cut? "\n…"))))
+
+(defn tool-status [result]
+  (if (or (and (string? result) (str/starts-with? result "Error:"))
+          (and (map? result) (or (:isError result) (:error result)))) "error" "ok"))
 
 (defonce ^:private listeners (atom #{}))
 
@@ -23,9 +55,12 @@
           :on-chatter (fn [this session _ chunk]
                         ((.-publish this) {:type "chatter" :session session :text (render/chunk-text chunk)}))
           :on-tool-call (fn [this session call]
-                          ((.-publish this) {:type "tool-call" :session session :tool (:name call)}))
-          :on-tool-result (fn [this session call _]
-                            ((.-publish this) {:type "tool-result" :session session :tool (:name call)}))
+                          ((.-publish this) {:type "tool-call" :session session :tool (:name call)
+                                             :id (:id call) :summary (tool-summary call)}))
+          :on-tool-result (fn [this session call result]
+                            ((.-publish this) {:type "tool-result" :session session :tool (:name call)
+                                               :id (:id call) :status (tool-status result)
+                                               :result (result-excerpt result)}))
           :on-reply (fn [this session text]
                       ((.-publish this) {:type "reply" :session session :text (render/chunk-text text)}))
           :on-turn-end (fn [this session result]

@@ -9,6 +9,19 @@
 (defonce store (atom actions/initial-state))
 
 (def TOKEN-KEY "isaac.lido/token")
+(def CREW-KEY "isaac.lido/crew")
+
+(defn- stored-crew []
+  (try (.getItem js/localStorage CREW-KEY) (catch :default _ nil)))
+
+(defn- persist-crew! [crew]
+  (try (.setItem js/localStorage CREW-KEY crew) (catch :default _ nil)))
+
+(declare mounted-el)
+
+(defn- focus-composer! []
+  (when-let [textarea (some-> @mounted-el (.querySelector ".composer textarea"))]
+    (js/setTimeout #(.focus textarea) 0)))
 
 (defn- stored-token []
   (try (.getItem js/localStorage TOKEN-KEY)
@@ -61,15 +74,22 @@
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (= id (:current @store))
            (swap! store actions/apply-action [:session/loaded] {:value %})
-           (load-session-list! token))))
+           (load-session-list! token)
+           (focus-composer!))))
 
-(defn- create-session! [token crew]
+(declare send-message!)
+
+(defn- create-session! [token crew text]
   (api! token "/lido/api/sessions"
         {:method "POST" :headers {"Content-Type" "application/json"}
          :body (js/JSON.stringify (clj->js {:crew crew}))}
         (fn [session]
           (swap! store actions/apply-action [:session/created] {:value session})
-          (open-session! token (:id session)))))
+          (if text
+            (do (swap! store update :messages conj {:role :user :text text})
+                (send-message! token (:id session) text))
+            (open-session! token (:id session)))
+          (focus-composer!))))
 
 (defn- send-message! [token id text]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
@@ -92,7 +112,8 @@
                (not (:started? before)))
       (reload-current!))
     (when (and (= "turn-end" (:type event)) (= (:session event) (:current before)))
-      (swap! store assoc :started? false))))
+      (swap! store assoc :started? false)
+      (load-session-list! (:token @store)))))
 
 (defn- read-stream! [reader generation pending]
   (when (= generation @stream-generation)
@@ -120,7 +141,9 @@
                     (reset! stream-retry (js/setTimeout #(connect-stream! token (min 30000 (* 2 delay-ms))) delay-ms))))))))
 
 (defn render! [el state]
-  (r/render el (views/page state (widgets/render-all state))))
+  (r/render el (views/page state (widgets/render-all state)))
+  (when-let [title (js/document.querySelector "title")]
+    (set! (.-textContent title) (str (when (:busy? state) "● ") "Lido"))))
 
 (defn dispatch!
   "Replicant's single event handler: every action vector in `handler-data`
@@ -128,15 +151,39 @@
   [{:replicant/keys [dom-event]} handler-data]
   (when (= "submit" (some-> dom-event .-type))
     (.preventDefault dom-event))
-  (let [event {:value (some-> dom-event .-target .-value)}]
+  (let [action-name (ffirst handler-data)
+        key (some-> dom-event .-key)
+        shift? (some-> dom-event .-shiftKey)
+        composer-key? (= :composer/key action-name)
+        event {:value (if (= "checkbox" (some-> dom-event .-target .-type))
+                        (some-> dom-event .-target .-checked)
+                        (some-> dom-event .-target .-value))}]
+    (when composer-key?
+      (cond
+        (and (= key "Enter") (not shift?)) (do (.preventDefault dom-event)
+                                                  (dispatch! {} [[:message/send]]))
+        (and (= key "ArrowUp") (empty? (:draft @store)))
+        (do (.preventDefault dom-event) (dispatch! {} [[:draft/recall]]))))
+    (when-not composer-key?
     (doseq [action handler-data]
       (let [before @store
             after (swap! store actions/apply-action action event)]
         (when (not= (:token before) (:token after))
           (persist-token! (:token after)))
-        (when (and (= :message/send (first action)) (:token after) (:current before)
-                   (seq (:draft before)) (not (:busy? before)))
-          (send-message! (:token after) (:current before) (:draft before)))
+        (when (and (= :message/send (first action)) (not= before after) (:token after))
+          (if (:current before)
+            (send-message! (:token after) (:current before) (:draft before))
+            (create-session! (:token after) (:new-crew before) (:draft before)))
+          (focus-composer!))
+        (when (= :starter/send (first action))
+          (swap! store assoc :draft (second action))
+          (dispatch! {} [[:message/send]]))
+        (when (and (= :crew/pick (first action)) (not= false (:remember? before)))
+          (persist-crew! (:new-crew after)))
+        (when (= :crew/remember (first action))
+          (if (:remember? after)
+            (persist-crew! (:new-crew after))
+            (try (.removeItem js/localStorage CREW-KEY) (catch :default _ nil))))
         (when (and (nil? (:token before)) (:token after))
           (connect-stream! (:token after) 1000))
         (when (and (:token before) (nil? (:token after)))
@@ -145,8 +192,8 @@
           (when @stream-reader (.cancel @stream-reader)))
         (when (and (= :session/open (first action)) (:token after))
           (open-session! (:token after) (second action)))
-        (when (and (= :new-session/submit (first action)) (:token after) (seq (:new-crew before)))
-          (create-session! (:token after) (:new-crew before)))
+        (when (= :session/open (first action)) (focus-composer!))
+        (when (= :session/close (first action)) (focus-composer!))
         (when (= :search/set (first action))
           (when @search-timer (js/clearTimeout @search-timer))
           (swap! search-generation inc)
@@ -156,14 +203,17 @@
               (load-session-list! (:token after)))))
         (when (and (nil? (:token before)) (:token after))
           (load-widgets! (:token after))
-          (load-sessions! (:token after)))))))
+          (load-sessions! (:token after))))))))
 
 (defn mount! [el]
   (reset! mounted-el el)
-  (reset! store (assoc actions/initial-state :token (stored-token)))
+  (reset! store (assoc actions/initial-state :token (stored-token) :new-crew (stored-crew)
+                       :hour (.getHours (js/Date.))))
   (r/set-dispatch! dispatch!)
   (add-watch store ::render (fn [_ _ _ state] (render! el state)))
   (render! el @store)
+  (focus-composer!)
+  (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))
   (.addEventListener js/window "focus" (fn [] (reload-current!)))

@@ -51,7 +51,8 @@
     (let [el (mounted)]
       (should= "No sessions yet." (text-of el ".sessions .empty"))
       (should (.querySelector el ".composer textarea"))
-      (should= "Send" (text-of el ".composer button"))))
+      (should= nil (.querySelector el ".composer button[type=submit]:not(.phone-send)"))
+      (should= nil (.querySelector el ".widgets"))))
 
   (it "typing in the composer updates the draft through dispatch"
     (let [el       (mounted)
@@ -89,11 +90,70 @@
     (sut/stream-event! {:type "chatter" :session "lido-beacon" :text "bright"})
     (should= "Lit bright" (get-in @sut/store [:messages 1 :text]))
     (sut/stream-event! {:type "tool-call" :session "lido-beacon" :tool "fs__grep"})
-    (should= "fs__grep" (text-of (mounted) ".tool-chip"))
+    (should= "fs__grep" (text-of (mounted) ".tool-card code"))
     (sut/stream-event! {:type "reply" :session "lido-beacon" :text "All lit"})
     (should= "All lit" (get-in @sut/store [:messages 3 :text]))
     (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
     (should= false (:busy? @sut/store)))
+
+  (it "Return sends, Shift+Return preserves a newline, and Up recalls a sent message"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (let [el (mounted)
+          input (.querySelector el ".composer textarea")]
+      (set! (.-value input) "Ahoy")
+      (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+      (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "Enter" :shiftKey true :bubbles true :cancelable true}))
+      (should= "Ahoy" (:draft @sut/store))
+      (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "Enter" :bubbles true :cancelable true}))
+      (should= "" (:draft @sut/store))
+      (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "ArrowUp" :bubbles true :cancelable true}))
+      (should= "Ahoy" (:draft @sut/store))))
+
+  (it "a crew pick persists and loads again, with the host default as fallback"
+    (.removeItem js/localStorage sut/CREW-KEY)
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia" "atticus"]
+                             :new-crew "cordelia"))
+    (sut/dispatch! {} [[:crew/pick "atticus"]])
+    (should= "atticus" (.getItem js/localStorage sut/CREW-KEY))
+    (sut/mount! (js/document.createElement "div"))
+    (should= "atticus" (:new-crew @sut/store))
+    (swap! sut/store actions/apply-action [:crews/loaded]
+           {:value {:crews ["cordelia"] :default "cordelia"}})
+    (should= "cordelia" (:new-crew @sut/store)))
+
+  (it "a running tool settles to success and clicking its card opens and closes the result"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :busy? true))
+    (sut/stream-event! {:type "tool-call" :session "lido-beacon" :id "call-1" :tool "fs__grep" :summary "grep lettuce"})
+    (should (.querySelector (mounted) ".tool-card .spinner"))
+    (sut/stream-event! {:type "tool-result" :session "lido-beacon" :id "call-1" :status "ok" :result "Found lettuce"})
+    (should= "✓" (text-of (mounted) ".tool-ok"))
+    (should= nil (.querySelector (mounted) ".tool-result"))
+    (let [el (mounted)]
+      (.dispatchEvent (.querySelector el ".tool-head") (js/Event. "click" #js {:bubbles true}))
+      (sut/render! el @sut/store)
+      (should= "Found lettuce" (text-of el ".tool-result"))
+      (.dispatchEvent (.querySelector el ".tool-head") (js/Event. "click" #js {:bubbles true}))
+      (sut/render! el @sut/store)
+      (should= nil (.querySelector el ".tool-result")))
+    (should (text-of (mounted) ".thinking"))
+    (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
+    (should= nil (.querySelector (mounted) ".thinking")))
+
+  (it "an errored tool opens its result by default and clicking it closes the result"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (sut/stream-event! {:type "tool-call" :session "lido-beacon" :id "call-2" :tool "exec__run" :summary "run ls"})
+    (sut/stream-event! {:type "tool-result" :session "lido-beacon" :id "call-2" :status "error" :result "Permission denied"})
+    (let [el (mounted)]
+      (should= "✗" (text-of el ".tool-error"))
+      (should= "Permission denied" (text-of el ".tool-result"))
+      (.dispatchEvent (.querySelector el ".tool-head") (js/Event. "click" #js {:bubbles true}))
+      (sut/render! el @sut/store)
+      (should= nil (.querySelector el ".tool-result"))))
+
+  (it "starter chips create and send without a prior session"
+    (should= "Surprise me" (:last-sent @harness/created-state))
+    (should-contain "Surprise me" @harness/created-message)
+    (should-contain "atticus" @harness/created-request))
 
   (it "reconnects a dropped stream and reloads the open conversation"
     (should (> @harness/reconnected-count 1))
@@ -109,7 +169,7 @@
 
   (it "New chat posts and opens the new session"
     (should= "lido-new" (:current @harness/created-state))
-    (should-contain "cordelia" @harness/created-request)
+    (should-contain "atticus" @harness/created-request)
     (should= nil (.querySelector (mounted) "#session-title")))
 
 )
