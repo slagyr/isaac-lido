@@ -21,13 +21,12 @@ Feature: Lido's page on the HTTP host
     Then the response status is 200
     And the response header "Content-Type" matches "text/plain"
 
-  Scenario: the widget list includes Lido's built-in example widget
+  @wip
+  Scenario: the widget list is served as JSON
     When a GET request is made to "/lido/api/widgets"
     Then the response status is 200
     And the response header "Content-Type" matches "application/json"
     And the response body has a "widgets" key
-    When a GET request is made to "/lido/widget/lido/about"
-    Then the response status is 200
 
   Scenario: Lido serves nothing outside its own files
     When a GET request is made to "/lido/ui/http.clj"

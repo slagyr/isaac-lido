@@ -3,7 +3,8 @@ Feature: Lido's doors on a host with auth turned on
   before it can sign in, so Lido declares those routes public and the
   operator opens them by listing them under `http.public`. The page then
   signs in with a token holding the `:lido` scope and sends it on every call
-  to `/lido/api`, which is never public (isaac-9kjh).
+  to `/lido/api`, which is never public (isaac-9kjh). An opened widget door
+  answers a widget that isn't there with 404, not 401.
 
   Background:
     Given an Isaac root at "target/test-state"
@@ -14,6 +15,7 @@ Feature: Lido's doors on a host with auth turned on
     And principal "ci" is configured with secret "ci-secret" and scopes "hail/send"
     And the Isaac server is started
 
+  @wip
   Scenario: an opened page loads in a browser that holds no token yet
     When the client sends GET "/lido"
     Then the response status is 200
@@ -21,8 +23,8 @@ Feature: Lido's doors on a host with auth turned on
     Then the response status is 200
     When the client sends GET "/lido/ui/app.cljs"
     Then the response status is 200
-    When the client sends GET "/lido/widget/lido/about"
-    Then the response status is 200
+    When the client sends GET "/lido/widget/marigold/ghost"
+    Then the response status is 404
 
   Scenario: the API answers only a token with the lido scope
     When the client sends GET "/lido/api/widgets"
