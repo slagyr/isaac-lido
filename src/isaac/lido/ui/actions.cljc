@@ -59,8 +59,7 @@
                                        (conj (pop messages)
                                              (cond-> (assoc (last messages) :model model)
                                                (and (= "routed" dispatch) reason) (assoc :reason reason))))))
-      state)))
-
+      state))))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
                     :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false})

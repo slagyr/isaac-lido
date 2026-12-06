@@ -6,21 +6,6 @@
 
 (helper! isaac.lido.page-steps)
 
-(defn- nodes [tree]
-  (filter vector? (tree-seq #(or (vector? %) (seq? %)) seq tree)))
-
-(defn- element [selector]
-  (let [[tag class] (str/split selector #"\.")]
-    (->> (nodes (g/get :page-view))
-         (filter #(keyword? (first %)))
-         (filter (fn [node]
-                   (let [parts (str/split (name (first node)) #"\.")
-                         attrs (when (map? (second node)) (second node))]
-                     (and (= tag (first parts))
-                          (or (nil? class)
-                              (some #{class} (concat (rest parts) (str/split (or (:class attrs) "") #" "))))))))
-         first)))
-
 (defn reply [crew text]
   (g/assoc! :page (-> actions/initial-state
                       (assoc :token "feature-token" :current "reply" :session-crew crew)
@@ -52,6 +37,8 @@
 
 (defn reader-distance [distance]
   (g/update! :page actions/apply-action [:transcript/scrolled] {:value distance}))
+
+(declare render-page)
 
 (defn stream-event [table]
   (let [event (into {} (map (fn [[k v]] [(keyword k) v]) (map vector (:headers table) (first (:rows table)))))]
