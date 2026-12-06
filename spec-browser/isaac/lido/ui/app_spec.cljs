@@ -96,6 +96,28 @@
     (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
     (should= false (:busy? @sut/store)))
 
+  (it "shows the crew's italic ack instead of the playful line while the wave continues"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :session-crew "cordelia" :busy? true))
+    (sut/stream-event! {:type "bulletin" :session "lido-beacon" :kind "dispatch/ack" :text "On it."})
+    (let [el (mounted)
+          ack (.querySelector el ".message.ack")]
+      (should= "On it." (text-of el ".message.ack em"))
+      (should= "C" (text-of el ".message.ack .avatar"))
+      (should= "rgb(20, 108, 128)" (.. ack -style -color))
+      (should= "On it." (text-of el ".thinking .ack-line"))
+      (should= nil (.querySelector el ".thinking .playful"))
+      (should (.querySelector el ".thinking .wave")))
+    (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Done."})
+    (should= nil (.querySelector (mounted) ".thinking .ack-line"))
+    (should= "On it." (text-of (mounted) ".message.ack em")))
+
+  (it "shows a muted compaction note without displaying success"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (sut/stream-event! {:type "bulletin" :session "lido-beacon" :kind "compaction/start"})
+    (sut/stream-event! {:type "bulletin" :session "lido-beacon" :kind "compaction/success"})
+    (should= "Tidying up my notes…" (text-of (mounted) ".message.note")))
+
   (it "Return sends, Shift+Return preserves a newline, and Up recalls a sent message"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
     (let [el (mounted)

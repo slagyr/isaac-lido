@@ -14,11 +14,17 @@
           (if (and (= :tool (:role message)) (= id (:id message)))
             (update message :open? not) message)) messages))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result]}]
+(defn- stream-event [state {:keys [type session text tool id summary status result kind]}]
   (if (not= session (:current state))
     state
     (case type
-      "turn-start" (assoc state :busy? true)
+      "turn-start" (assoc state :busy? true :ack nil)
+      "bulletin" (case kind
+                   "dispatch/ack" (if (seq text)
+                                    (-> state (assoc :ack text) (update :messages conj {:role :ack :text text})) state)
+                   "compaction/start" (update state :messages conj {:role :note :text "Tidying up my notes…"})
+                   "compaction/failure" (if (seq text) (update state :messages conj {:role :note :text text}) state)
+                   state)
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
                     (update state :messages conj {:role :assistant :text text :pending? true}))
@@ -28,8 +34,8 @@
                             (:now state) (assoc :started-at (:now state))))
       "tool-result" (update state :messages settle-tool id status result)
       "reply" (if (:pending? (last (:messages state)))
-                  (update state :messages (fn [messages] (conj (pop messages) {:role :assistant :text text})))
-                  (update state :messages conj {:role :assistant :text text}))
+                  (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) {:role :assistant :text text}))))
+                  (-> state (assoc :ack nil) (update :messages conj {:role :assistant :text text})))
       "error" (update state :messages conj {:role :error :text text})
       "turn-end" (assoc state :busy? false)
       state)))
@@ -44,7 +50,7 @@
   (case action
     :draft/set (assoc state :draft (or value ""))
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
-                    (cond-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true)
+                    (cond-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil)
                       (:current state) (update :messages conj {:role :user :text (:draft state)})) state)
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
@@ -53,8 +59,8 @@
     :search/set (assoc state :search (or value ""))
     :crews/loaded (assoc state :crews (:crews value)
                          :new-crew (if (some #{(:new-crew state)} (:crews value)) (:new-crew state) (:default value)))
-    :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false)
-    :session/close (assoc state :current nil :messages [] :busy? false)
+    :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil)
+    :session/close (assoc state :current nil :messages [] :busy? false :ack nil)
     :session/loaded (assoc state :messages (:messages value)
                            :session-crew (:crew value))
     :session/created (-> state (update :sessions #(into [value] %))

@@ -61,6 +61,10 @@
                             ((.-publish this) {:type "tool-result" :session session :tool (:name call)
                                                :id (:id call) :status (tool-status result)
                                                :result (result-excerpt result)}))
+          :on-bulletin (fn [this session bulletin]
+                         ((.-publish this) {:type "bulletin" :session session
+                                            :kind (some-> (:kind bulletin) str (str/replace #"^:" ""))
+                                            :text (or (:text bulletin) (:message bulletin))}))
           :on-reply (fn [this session text]
                       ((.-publish this) {:type "reply" :session session :text (render/chunk-text text)}))
           :on-turn-end (fn [this session result]

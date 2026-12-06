@@ -139,6 +139,11 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .message.user { background: var(--bubble); color: var(--bubble-text); width: fit-content;
   max-width: min(85%, 36rem); border-bottom-right-radius: 4px; }
 .message.assistant { background: var(--panel); width: fit-content; max-width: 100%; border-bottom-left-radius: 4px; }
+.message.ack { display: flex; align-items: center; gap: .55rem; padding: .3rem 0; font-size: .85rem;
+  background: transparent; overflow-wrap: anywhere; }
+.message.ack .avatar { width: 1.6rem; height: 1.6rem; font-size: .75rem; }
+.message.note { color: var(--muted); font-size: .82rem; padding: .25rem 0; }
+.thinking .ack-line { font-style: italic; }
 .message.error, .tool-error { color: var(--coral); }
 .composer { position: relative; margin: .5rem auto 1rem; width: min(100% - 2rem, 48rem);
   border: 1px solid var(--line); border-radius: 22px; padding: .5rem; flex-wrap: wrap;

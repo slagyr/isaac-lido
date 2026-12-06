@@ -102,7 +102,12 @@ use stable colors derived from crew names. Lido immediately displays your messag
 server answers `202` as soon as it starts the turn; it does not wait for the
 model. The page reads a single authenticated `GET /lido/api/events` stream
 (`application/x-ndjson`) shared by all its open pages. Each line is a JSON
-object. `turn-start` marks the start; `chatter` grows a pending assistant
+object. `turn-start` marks the start; a `dispatch/ack` bulletin shows the
+crew’s short italic acknowledgement beside its avatar, replacing the playful
+thinking line while the wave continues. It stays visible for this page visit
+but is not saved to the chronicle. Compaction start shows a quiet note;
+compaction failure shows its text. Other bulletins are ignored by the page.
+`chatter` grows a pending assistant
 message one `text` delta at a time; `tool-call` carries an id, a tool name, and a short human summary (not the raw
 arguments); `tool-result` pairs by id with status and a short output excerpt.
 Tool cards show a spinner while running, then a check or error mark; click to

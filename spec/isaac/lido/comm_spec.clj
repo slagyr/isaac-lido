@@ -20,6 +20,15 @@
                 {:type "tool-result" :session "beacon" :tool "fs__grep" :id "call-1" :status "ok" :result "found lettuce"}
                 {:type "reply" :session "beacon" :text "Lit and steady."}
                 {:type "turn-end" :session "beacon"}] @events)))
+  (it "streams bulletins with their plain kind and preserves textless bulletins"
+    (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+      (protocol/on-bulletin channel "beacon" {:kind :dispatch/ack :text "On it."})
+      (protocol/on-bulletin channel "beacon" {:kind :compaction/start})
+      (protocol/on-bulletin channel "beacon" {:kind :compaction/failure :message "Out of room"})
+      (should= [{:type "bulletin" :session "beacon" :kind "dispatch/ack" :text "On it."}
+                {:type "bulletin" :session "beacon" :kind "compaction/start" :text nil}
+                {:type "bulletin" :session "beacon" :kind "compaction/failure" :text "Out of room"}] @events)))
+
   (it "summarizes familiar tools and keeps fallback summaries bounded"
     (should= "grep \"lettuce\" in src" (sut/tool-summary {:name "fs__grep" :arguments {:pattern "lettuce" :path "src"}}))
     (should= "grep \"lettuce\" in ." (sut/tool-summary {:name "fs__grep" :arguments {"pattern" "lettuce"}}))

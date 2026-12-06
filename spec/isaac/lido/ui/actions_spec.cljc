@@ -24,6 +24,32 @@
       (should= "fs__grep" (get-in state [:messages 0 :text]))
       (should= "No model" (get-in state [:messages 1 :text]))))
 
+  (it "keeps the dispatch ack for this turn only and ignores unknown bulletins"
+    (let [base (assoc sut/initial-state :current "beacon" :busy? true)
+          ack (sut/apply-action base [:stream/event] {:value {:type "bulletin" :session "beacon"
+                                                            :kind "dispatch/ack" :text "On it."}})]
+      (should= [{:role :ack :text "On it."}] (:messages ack))
+      (should= "On it." (:ack ack))
+      (should= ack (sut/apply-action ack [:stream/event] {:value {:type "bulletin" :session "beacon"
+                                                                 :kind "other" :text "No"}}))
+      (should= nil (:ack (sut/apply-action ack [:stream/event] {:value {:type "reply" :session "beacon"
+                                                                     :text "Ready"}})))
+      (should= nil (:ack (sut/apply-action (assoc ack :draft "Again" :busy? false) [:message/send] {})))))
+
+  (it "shows compaction start and failure but not success or other bulletins"
+    (let [base (assoc sut/initial-state :current "beacon")
+          event (fn [state kind text] (sut/apply-action state [:stream/event]
+                                                   {:value {:type "bulletin" :session "beacon"
+                                                            :kind kind :text text}}))
+          state (-> base
+                    (event "compaction/start" nil)
+                    (event "compaction/success" nil)
+                    (event "compaction/failure" "Could not compact")
+                    (event "recall/injected" "Hidden"))]
+      (should= [{:role :note :text "Tidying up my notes…"}
+                {:role :note :text "Could not compact"}] (:messages state))
+      (should= base (event base "compaction/failure" nil))))
+
   (it "starts with no sessions and an empty draft"
     (should= [] (:sessions sut/initial-state))
     (should= "" (:draft sut/initial-state)))

@@ -113,7 +113,6 @@ Feature: Talking in a session from Lido
       | path  | expected               |
       | error | "a message needs text" |
 
-  @wip
   Scenario: the dispatcher's ack reaches the page before the reply
     Given the isaac EDN file "config/models/quick.edn" exists with:
       | path           | value      |

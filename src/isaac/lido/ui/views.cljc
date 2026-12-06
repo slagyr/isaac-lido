@@ -58,12 +58,16 @@
       [:span.tool-running [:span.spinner {:aria-label "Running"}] (str (quot (max 0 (- (or now 0) (or started-at now 0))) 1000) "s")])]
    (when open? [:pre.tool-result (or result "Still working…")])])
 
-(defn transcript [{:keys [messages now]}]
+(defn transcript [{:keys [messages now session-crew]}]
   [:section.transcript
    (for [[index {:keys [role text pending?] :as message}] (map-indexed vector messages)]
-     (if (= :tool (keyword role))
-       (tool-card index message now)
-       [:div.message {:replicant/key index :class (name role)}
+     (cond
+       (= :tool (keyword role)) (tool-card index message now)
+       (= :ack (keyword role))
+       [:div.message.ack {:replicant/key index :style {:color (crew-color session-crew)}}
+        (avatar session-crew) [:em text]]
+       (= :note (keyword role)) [:div.message.note {:replicant/key index} text]
+       :else [:div.message {:replicant/key index :class (name role)}
         text (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))])
 
 (defn- crew-pill [{:keys [current session-crew new-crew crews picker? remember?]}]
@@ -138,7 +142,8 @@
         index (mod (quot (or (:now state) 0) 4000) (count lines))]
     [:div.thinking {:style {:color (crew-color crew)} :role "status"}
      [:span.wave {:aria-hidden "true"} [:i] [:i] [:i]]
-     " " (str (str/capitalize crew) " " (nth lines index))]))
+     " " (if-let [ack (:ack state)] [:span.ack-line ack]
+           [:span.playful (str (str/capitalize crew) " " (nth lines index))])]))
 
 (defn page [state widgets]
   (if-not (seq (:token state))
