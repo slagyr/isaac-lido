@@ -112,7 +112,10 @@ message one `text` delta at a time; `tool-call` carries an id, a tool name, and 
 arguments); `tool-result` pairs by id with status and a short output excerpt.
 Tool cards show a spinner while running, then a check or error mark; click to
 expand the result. Errors open automatically. Reopening the session restores
-these cards from the chronicle; `reply` settles the assistant
+these cards from the chronicle. Assistant replies render safe markdown (headings, lists,
+links, quotes, emphasis and code fences); code and opened read/grep results
+receive syntax colors, and edit diffs mark added and removed lines. Reply HTML
+stays text, never executable markup. `reply` settles the assistant
 message; `turn-end` clears busy; `error` shows the failure text. A `heartbeat`
 arrives every 15 seconds. Aside and reckoning are not sent to the page yet.
 

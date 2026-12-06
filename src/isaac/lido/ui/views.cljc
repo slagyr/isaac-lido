@@ -1,6 +1,7 @@
 (ns isaac.lido.ui.views
   "The Lido deck as data: state to Replicant hiccup."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [isaac.lido.ui.markdown :as markdown]))
 
 (def palette ["#146C80" "#A34428" "#6651A0" "#426D36" "#9A405C" "#8A5A23" "#375F98" "#826343"])
 
@@ -47,6 +48,20 @@
         (str/starts-with? (or tool "") "web__") "◎"
         :else "◇"))
 
+(defn- diff-lines [text]
+  (into [:code] (mapcat (fn [line]
+                          [(cond (str/starts-with? line "+") [:span.diff-added line]
+                                 (str/starts-with? line "-") [:span.diff-removed line]
+                                 :else line) "\n"])
+                        (str/split-lines text))))
+
+(defn- result-view [tool status result]
+  (let [text (or result "Still working…")]
+    (cond (= status "error") text
+          (str/includes? (or tool "") "fs__edit") (diff-lines text)
+          (re-find #"fs__(read|grep)" (or tool "")) (into [:code] (markdown/highlight text "clojure"))
+          :else text)))
+
 (defn- tool-card [index {:keys [id tool summary status result open? started-at]} now]
   [:div.tool-card {:replicant/key index :class (when (= status "error") "failed")}
    [:button.tool-head {:type "button" :on {:click [[:tool/toggle id]]} :aria-expanded (boolean open?)}
@@ -56,7 +71,7 @@
       "ok" [:span.tool-ok {:aria-label "Succeeded"} "✓"]
       "error" [:span.tool-error {:aria-label "Failed"} "✗"]
       [:span.tool-running [:span.spinner {:aria-label "Running"}] (str (quot (max 0 (- (or now 0) (or started-at now 0))) 1000) "s")])]
-   (when open? [:pre.tool-result (or result "Still working…")])])
+   (when open? [:pre.tool-result (result-view tool status result)])])
 
 (defn transcript [{:keys [messages now session-crew]}]
   [:section.transcript
@@ -68,7 +83,7 @@
         (avatar session-crew) [:em text]]
        (= :note (keyword role)) [:div.message.note {:replicant/key index} text]
        :else [:div.message {:replicant/key index :class (name role)}
-        text (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))])
+        (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text) (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))])
 
 (defn- crew-pill [{:keys [current session-crew new-crew crews picker? remember?]}]
   (let [crew (if current session-crew new-crew)]

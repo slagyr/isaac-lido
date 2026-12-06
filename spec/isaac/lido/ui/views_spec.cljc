@@ -6,7 +6,7 @@
 (defn- find-first
   "First hiccup node whose tag keyword starts with `tag-prefix` (e.g. :button)."
   [tag-prefix tree]
-  (->> (tree-seq vector? seq tree)
+  (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
        (filter #(and (vector? %) (keyword? (first %))
                      (.startsWith (name (first %)) (name tag-prefix))))
        first))
@@ -57,6 +57,26 @@
       (should-contain "grep lettuce" (texts tree))
       (should-contain "No matches" (texts tree))
       (should-contain "✗" (texts tree))))
+
+  (it "formats assistant replies without formatting the user's own words"
+    (let [tree (sut/transcript {:messages [{:role :assistant :text "## Harvest"}
+                                           {:role :user :text "## plain"}]})]
+      (should (find-first :h2 tree))
+      (should-contain "## plain" (texts tree))))
+
+  (it "colors opened read results but keeps errors coral"
+    (let [tree (sut/transcript {:messages [{:role :tool :id "1" :tool "fs__read" :status "ok"
+                                            :result "(plant :beets)" :open? true}
+                                           {:role :tool :id "2" :tool "fs__read" :status "error"
+                                            :result "Failed :beets" :open? true}]})]
+      (should (find-first :span.tok-keyword tree))
+      (should-contain "Failed :beets" (texts tree))))
+
+  (it "marks added and removed lines in an opened edit diff"
+    (let [tree (sut/transcript {:messages [{:role :tool :id "1" :tool "fs__edit" :status "ok"
+                                            :result "-old\n+new" :open? true}]})]
+      (should (find-first :span.diff-removed tree))
+      (should (find-first :span.diff-added tree))))
 
   (context "widgets"
 

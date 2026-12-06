@@ -5,7 +5,6 @@ Feature: Replies read like a page
   (page state to hiccup, the same .cljc the browser runs); the browser specs
   cover the DOM.
 
-  @wip
   Scenario: markdown in a reply renders as formatted text
     Given the page holds a reply from "cordelia":
       """
@@ -26,7 +25,6 @@ Feature: Replies read like a page
       | li         | radishes       |
       | blockquote | picked at dawn |
 
-  @wip
   Scenario: a link in a reply opens in a new tab
     Given the page holds a reply from "cordelia":
       """
@@ -37,7 +35,6 @@ Feature: Replies read like a page
       | element | text         | href                      | target |
       | a       | seed catalog | https://example.com/seeds | _blank |
 
-  @wip
   Scenario: a fenced code block keeps its lines and colors its tokens
     Given the page holds a reply from "cordelia":
       """
@@ -53,7 +50,6 @@ Feature: Replies read like a page
       | span.tok-number  | 3                                         |
       | span.tok-comment | ; picked today                            |
 
-  @wip
   Scenario: a string in a code block is colored
     Given the page holds a reply from "cordelia":
       """
@@ -66,7 +62,6 @@ Feature: Replies read like a page
       | element         | text   |
       | span.tok-string | "kale" |
 
-  @wip
   Scenario: an unclosed fence still shows its code
     Given the page holds a reply from "cordelia":
       """
@@ -78,7 +73,6 @@ Feature: Replies read like a page
       | element | text           |
       | pre     | (plant :beets) |
 
-  @wip
   Scenario: HTML in a reply is shown as text, never as markup
     Given the page holds a reply from "cordelia":
       """

@@ -198,6 +198,32 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .tool-ok { color: #426D36; }
 @media (prefers-color-scheme: dark) { .tool-ok { color: #9ce59d; } }
 .tool-running { color: var(--muted); display: flex; gap: .4rem; align-items: center; }
+/* Syntax colors are measured against --panel (#FFFDF8 / #1b2d47).
+   Lowest contrast: 7.03:1 day, 7.51:1 night (WCAG AA >= 4.5:1). */
+:root {
+  --tok-string: #7B3453; --tok-comment: #275D38;
+  --tok-number: #714B15; --tok-keyword: #146070;
+  --diff-added: #275D38; --diff-removed: #7B3453;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tok-string: #F5A9C5; --tok-comment: #A7DCA9;
+    --tok-number: #F9CF87; --tok-keyword: #8DDDE6;
+    --diff-added: #A7DCA9; --diff-removed: #F5A9C5;
+  }
+}
+.tok-string { color: var(--tok-string); }
+.tok-comment { color: var(--tok-comment); }
+.tok-number { color: var(--tok-number); }
+.tok-keyword { color: var(--tok-keyword); }
+.diff-added { color: var(--diff-added); }
+.diff-removed { color: var(--diff-removed); }
+.reply-markdown { overflow-wrap: anywhere; }
+.reply-markdown > :first-child { margin-top: 0; }
+.reply-markdown > :last-child { margin-bottom: 0; }
+.reply-markdown pre { max-width: 100%; overflow: auto; padding: .6rem; border-radius: .5rem; background: var(--bg); }
+.reply-markdown code:not(pre code) { padding: .1em .25em; border-radius: .25em; background: var(--bg); }
+.reply-markdown a { color: var(--accent); }
 .tool-result { max-height: 18rem; overflow: auto; margin: 0; padding: .8rem;
   border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 @keyframes spin { to { transform: rotate(360deg); } }
