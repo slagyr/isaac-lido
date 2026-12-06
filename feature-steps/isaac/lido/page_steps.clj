@@ -38,7 +38,7 @@
 (defn reader-distance [distance]
   (g/update! :page actions/apply-action [:transcript/scrolled] {:value distance}))
 
-(declare render-page)
+(declare render-page elements)
 
 (defn stream-event [table]
   (let [event (into {} (map (fn [[k v]] [(keyword k) v]) (map vector (:headers table) (first (:rows table)))))]
@@ -101,11 +101,6 @@
 (defwhen #"the page applies the action (\[.+\])" isaac.lido.page-steps/apply-page-action)
 (defthen "the page shows:" isaac.lido.page-steps/page-shows)
 (defthen "the page shows no {selector:string} element" isaac.lido.page-steps/page-shows-no)
-
-(defn open-by-action [session]
-  (g/update! :page actions/apply-action [:session/open session] {})
-  (render-page))
-(defwhen "the page applies the action [:session/open {session:string}]" isaac.lido.page-steps/open-by-action)
 
 (defgiven "the composer holds a draft of {lines:int} lines" isaac.lido.page-steps/draft-lines)
 (defgiven "the composer holds the draft {text:string}" isaac.lido.page-steps/draft-text)
