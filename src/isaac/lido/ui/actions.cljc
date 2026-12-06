@@ -14,7 +14,7 @@
           (if (and (= :tool (:role message)) (= id (:id message)))
             (update message :open? not) message)) messages))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result kind]}]
+(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch]}]
   (if (not= session (:current state))
     state
     (case type
@@ -37,7 +37,13 @@
                   (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) {:role :assistant :text text}))))
                   (-> state (assoc :ack nil) (update :messages conj {:role :assistant :text text})))
       "error" (update state :messages conj {:role :error :text text})
-      "turn-end" (assoc state :busy? false)
+      "turn-end" (cond-> (assoc state :busy? false)
+                   model (assoc :last-model model)
+                   (and model (= :assistant (:role (last (:messages state)))))
+                   (update :messages (fn [messages]
+                                       (conj (pop messages)
+                                             (cond-> (assoc (last messages) :model model)
+                                               (and (= "routed" dispatch) reason) (assoc :reason reason))))))
       state)))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil

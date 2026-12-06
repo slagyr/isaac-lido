@@ -16,6 +16,22 @@
                                  (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"}})
                                  (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"}}))))))
 
+  (it "keeps the latest model on the page and marks the settled reply"
+    (let [state (-> (assoc sut/initial-state :current "beacon")
+                    (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"}})
+                    (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"
+                                                                :model "echo" :dispatch "routed" :reason "a plain question"}}))]
+      (should= "echo" (:last-model state))
+      (should= {:role :assistant :text "Lit" :model "echo" :reason "a plain question"}
+               (last (:messages state)))))
+
+  (it "does not attach a reason to a dispatcher fallback"
+    (let [state (-> (assoc sut/initial-state :current "beacon")
+                    (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"}})
+                    (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"
+                                                                :model "echo" :dispatch "timeout" :reason "not routed"}}))]
+      (should= {:role :assistant :text "Lit" :model "echo"} (last (:messages state)))))
+
   (it "shows a tool chip and displays failures from the stream"
     (let [state (-> sut/initial-state
                     (sut/apply-action [:session/open "beacon"] {})

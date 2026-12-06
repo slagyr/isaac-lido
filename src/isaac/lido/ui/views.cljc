@@ -82,7 +82,10 @@
        [:div.message.ack {:replicant/key index :style {:color (crew-color session-crew)}}
         (avatar session-crew) [:em text]]
        (= :note (keyword role)) [:div.message.note {:replicant/key index} text]
-       :else [:div.message {:replicant/key index :class (name role)}
+       :else [:div.message (cond-> {:replicant/key index :class (name role)}
+                             (and (= :assistant (keyword role)) (:model message))
+                             (assoc :title (str "Answered by " (:model message)
+                                                (when-let [reason (:reason message)] (str " · " reason)))))
         (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text) (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))])
 
 (defn- crew-pill [{:keys [current session-crew new-crew crews picker? remember?]}]

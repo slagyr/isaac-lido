@@ -70,7 +70,13 @@
           :on-turn-end (fn [this session result]
                          (when-let [error (:error result)]
                            ((.-publish this) {:type "error" :session session :text (str (or (:message result) error))}))
-                         ((.-publish this) {:type "turn-end" :session session}))
+                         ((.-publish this)
+                          (cond-> {:type "turn-end" :session session}
+                            (:model result) (assoc :model (:model result))
+                            (get-in result [:dispatch :model])
+                            (assoc :dispatch "routed" :reason (get-in result [:dispatch :reason]))
+                            (get-in result [:dispatch :fallback])
+                            (assoc :dispatch (name (get-in result [:dispatch :fallback]))))))
           :send! (fn [this record]
                    ((.-publish this) {:type "reply" :session (:session record)
                                       :text (or (:text record) (:content record) (:message record))})

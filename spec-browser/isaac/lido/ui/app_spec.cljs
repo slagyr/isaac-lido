@@ -112,6 +112,20 @@
     (should= nil (.querySelector (mounted) ".thinking .ack-line"))
     (should= "On it." (text-of (mounted) ".message.ack em")))
 
+  (it "identifies the replying model in its bubble tooltip"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Lit"})
+    (sut/stream-event! {:type "turn-end" :session "lido-beacon" :model "echo"})
+    (should= "Answered by echo" (.getAttribute (.querySelector (mounted) ".message.assistant") "title")))
+
+  (it "adds the routed reason to the reply bubble tooltip"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Lit"})
+    (sut/stream-event! {:type "turn-end" :session "lido-beacon" :model "echo"
+                        :dispatch "routed" :reason "a plain question"})
+    (should= "Answered by echo · a plain question"
+             (.getAttribute (.querySelector (mounted) ".message.assistant") "title")))
+
   (it "shows a muted compaction note without displaying success"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
     (sut/stream-event! {:type "bulletin" :session "lido-beacon" :kind "compaction/start"})

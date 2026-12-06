@@ -145,7 +145,6 @@ Feature: Talking in a session from Lido
       | reply      | lido-beacon |              | Lit since dusk.                  |
       | turn-end   | lido-beacon |              |                                  |
 
-  @wip
   Scenario: the turn's end names the model that answered
     Given the following sessions exist:
       | name        | crew     |
@@ -165,7 +164,6 @@ Feature: Talking in a session from Lido
       | reply    | lido-beacon |       |
       | turn-end | lido-beacon | echo  |
 
-  @wip
   Scenario: a dispatched turn's end says the dispatcher picked the model and why
     Given the isaac EDN file "config/models/quick.edn" exists with:
       | path           | value      |

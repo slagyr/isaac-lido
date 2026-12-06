@@ -20,6 +20,23 @@
                 {:type "tool-result" :session "beacon" :tool "fs__grep" :id "call-1" :status "ok" :result "found lettuce"}
                 {:type "reply" :session "beacon" :text "Lit and steady."}
                 {:type "turn-end" :session "beacon"}] @events)))
+  (it "names the answering model without inventing dispatch metadata"
+    (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+      (protocol/on-turn-end channel "beacon" {:model "echo"})
+      (should= [{:type "turn-end" :session "beacon" :model "echo"}] @events)))
+
+  (it "names the routed model and the dispatcher reason"
+    (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+      (protocol/on-turn-end channel "beacon" {:model "echo" :dispatch {:model "echo" :reason "a plain question"}})
+      (should= [{:type "turn-end" :session "beacon" :model "echo"
+                 :dispatch "routed" :reason "a plain question"}] @events)))
+
+  (it "names each dispatcher fallback without a routed reason"
+    (doseq [fallback [:unreadable :ineligible :timeout :error]]
+      (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+        (protocol/on-turn-end channel "beacon" {:model "echo" :dispatch {:fallback fallback}})
+        (should= [{:type "turn-end" :session "beacon" :model "echo" :dispatch (name fallback)}] @events))))
+
   (it "streams bulletins with their plain kind and preserves textless bulletins"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (protocol/on-bulletin channel "beacon" {:kind :dispatch/ack :text "On it."})
