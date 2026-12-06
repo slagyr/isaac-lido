@@ -78,6 +78,18 @@
 (defn- json-response [status value]
   {:status status :headers {"Content-Type" "application/json"} :body (json/generate-string value)})
 
+(def DEFAULT-TEXT
+  {:title "Lido" :greeting "Good {part-of-day}"
+   :empty-line "{crew} is here. What's on your mind?"
+   :placeholder "Say something to the crew…"
+   :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
+   :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
+
+(defn settings-handler [request]
+  (json-response 200 {:text (merge DEFAULT-TEXT
+                                   (get-in (or (:config request) (config/snapshot "Lido HTTP request entry"))
+                                           [:lido :text]))}))
+
 (defn list-sessions-handler [request]
   (let [q (or (get-in request [:query-params "q"])
               (get (codec/form-decode (or (:query-string request) "")) "q"))]

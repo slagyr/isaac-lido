@@ -18,6 +18,13 @@
                                                  :description "Classpath path of the widget's .cljs script"
                                                  :validations [:present?]}}}}}}
 
+ :isaac.config/schema
+ {:lido {:schema {:type :map :schema {:text {:type :map
+                                           :schema {:title {:type :string} :greeting {:type :string}
+                                                    :empty-line {:type :string} :placeholder {:type :string}
+                                                    :starters {:type :seq :spec {:type :string}}
+                                                    :thinking {:type :seq :spec {:type :string}}}}}}}}
+
  :isaac.agent/comm {:lido {:namespace isaac.lido.comm}}
 
  ;; Doors on the HTTP host (data only; inert when no HTTP host is loaded).
@@ -25,6 +32,7 @@
  [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido :public true}
   {:method :get :path "/lido/public/*" :handler isaac.lido.http/public-handler :scope :lido :public true}
   {:method :get :path "/lido/ui/*" :handler isaac.lido.http/ui-handler :scope :lido :public true}
+  {:method :get :path "/lido/api/settings" :handler isaac.lido.http/settings-handler :scope :lido}
   {:method :get :path "/lido/api/events" :handler isaac.lido.http/events-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/message-handler :scope :lido}
   {:method :get :path "/lido/api/sessions" :handler isaac.lido.http/list-sessions-handler :scope :lido}

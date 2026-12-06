@@ -10,6 +10,12 @@
 
 (def TOKEN-KEY "isaac.lido/token")
 (def CREW-KEY "isaac.lido/crew")
+(def TOOL-DISPLAY-KEY "isaac.lido/tool-display")
+
+(defn- stored-tool-display []
+  (try (let [value (.getItem js/localStorage TOOL-DISPLAY-KEY)]
+         (if (#{"hidden" "collapsed" "expanded"} value) (keyword value) :collapsed))
+       (catch :default _ :collapsed)))
 
 (defn- stored-crew []
   (try (.getItem js/localStorage CREW-KEY) (catch :default _ nil)))
@@ -68,6 +74,7 @@
 
 (defn load-sessions! [token]
   (load-session-list! token)
+  (api! token "/lido/api/settings" {} #(swap! store actions/apply-action [:settings/loaded] {:value %}))
   (api! token "/lido/api/crews" {} #(swap! store actions/apply-action [:crews/loaded] {:value %})))
 
 (defn- open-session! [token id]
@@ -143,7 +150,7 @@
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state)))
   (when-let [title (js/document.querySelector "title")]
-    (set! (.-textContent title) (str (when (:busy? state) "● ") "Lido"))))
+    (set! (.-textContent title) (str (when (:busy? state) "● ") (get-in state [:text :title] "Lido")))))
 
 (defn dispatch!
   "Replicant's single event handler: every action vector in `handler-data`
@@ -175,6 +182,9 @@
             (send-message! (:token after) (:current before) (:draft before))
             (create-session! (:token after) (:new-crew before) (:draft before)))
           (focus-composer!))
+        (when (= :tool-display/set (first action))
+          (try (.setItem js/localStorage TOOL-DISPLAY-KEY (name (:tool-display after)))
+               (catch :default _ nil)))
         (when (= :starter/send (first action))
           (swap! store assoc :draft (second action))
           (dispatch! {} [[:message/send]]))
@@ -208,7 +218,7 @@
 (defn mount! [el]
   (reset! mounted-el el)
   (reset! store (assoc actions/initial-state :token (stored-token) :new-crew (stored-crew)
-                       :hour (.getHours (js/Date.))))
+                       :hour (.getHours (js/Date.)) :tool-display (stored-tool-display)))
   (r/set-dispatch! dispatch!)
   (add-watch store ::render (fn [_ _ _ state] (render! el state)))
   (render! el @store)

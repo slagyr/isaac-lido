@@ -9,7 +9,6 @@ Feature: A quieter deck
   Background:
     Given an Isaac root at "target/test-state"
 
-  @wip
   Scenario: the page text has defaults when the host sets none
     Given the Isaac server is started
     When the client sends GET "/lido/api/settings"
@@ -27,7 +26,6 @@ Feature: A quieter deck
       | text.thinking.1 | "{crew} is thinking…"                  |
       | text.thinking.2 | "{crew} is looking around…"            |
 
-  @wip
   Scenario: the host's text replaces the defaults it names
     Given config:
       | lido.text.title       | Galley                         |
@@ -43,7 +41,6 @@ Feature: A quieter deck
       | text.thinking.0  | "{crew} is stirring the pot…"    |
       | text.greeting    | "Good {part-of-day}"             |
 
-  @wip
   Scenario: consecutive tool calls fold into one collapsed line
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
@@ -59,7 +56,6 @@ Feature: A quieter deck
       | button.tool-run | ▸ 3 tools: read garden.txt, grep "kale" in src, … |
     And the page shows no "li.tool-call" element
 
-  @wip
   Scenario: opening a folded line lists each call
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
@@ -72,7 +68,6 @@ Feature: A quieter deck
       | li.tool-call | read garden.txt    |
       | li.tool-call | grep "kale" in src |
 
-  @wip
   Scenario: a failed call opens its line and is marked
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
@@ -84,7 +79,6 @@ Feature: A quieter deck
       | element             | text               |
       | li.tool-call.failed | rm -rf /greenhouse |
 
-  @wip
   Scenario: with tools hidden, the page shows only how many were used
     Given the page has session "lido-beacon" open with "cordelia"
     And the page's tool display is "hidden"
@@ -98,7 +92,6 @@ Feature: A quieter deck
       | span.tool-count | used 2 tools |
     And the page shows no "button.tool-run" element
 
-  @wip
   Scenario: with tools expanded, every call shows without opening
     Given the page has session "lido-beacon" open with "cordelia"
     And the page's tool display is "expanded"

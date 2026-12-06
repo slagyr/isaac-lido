@@ -46,6 +46,7 @@
   (cond
     (= uri "/")                 (file-response "spec-browser/index.html")
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
+    (= uri "/lido/api/settings") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"text\":{}}"}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}
                                  :body "{\"crews\":[\"cordelia\",\"atticus\"],\"default\":\"cordelia\"}"}
     (= uri "/lido/api/observed-message") {:status 200 :body (or @observed-message-request "none")}

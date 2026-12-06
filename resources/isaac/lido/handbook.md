@@ -24,6 +24,7 @@ always requires the `:lido` scope:
 | `GET` | `/lido` | The page shell | Public-eligible |
 | `GET` | `/lido/public/*` | The stylesheet and the vendored Scittle runtime | Public-eligible |
 | `GET` | `/lido/ui/*` | The page's own ClojureScript namespaces, as source | Public-eligible |
+| `GET` | `/lido/api/settings` | Effective page text with defaults | `:lido` token required |
 | `GET` | `/lido/api/widgets` | The installed widgets, as JSON | `:lido` token required |
 | `GET` | `/lido/widget/<id>` | One widget's script | Public-eligible |
 
@@ -42,6 +43,23 @@ isaac http auth mint phone --scopes lido
 ```
 
 **How to verify.** Open `/lido` on the HTTP host in a browser. The session list reads "No sessions yet." if there are no sessions, and no widget panel appears until a widget is installed.
+
+### Configurable page text
+
+The host can override flavor text under `config:lido.text` without changing
+layout or colors. `GET /lido/api/settings` (a `:lido` token is required)
+returns the effective text map. Missing keys use the built-in defaults:
+
+| Key | Default | Interpolation |
+|---|---|---|
+| `config:lido.text.title` | `Lido` | Page/header title |
+| `config:lido.text.greeting` | `Good {part-of-day}` | morning, afternoon, evening |
+| `config:lido.text.empty-line` | `{crew} is here. What's on your mind?` | Crew name |
+| `config:lido.text.placeholder` | `Say something to the crew…` | Composer |
+| `config:lido.text.starters` | `["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]` | Starter prompts |
+| `config:lido.text.thinking` | `["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]` | Crew name |
+
+For example: `{:lido {:text {:title "Galley" :placeholder "What's cooking?"}}}`.
 
 ### Troubleshooting
 
@@ -110,9 +128,13 @@ compaction failure shows its text. Other bulletins are ignored by the page.
 `chatter` grows a pending assistant
 message one `text` delta at a time; `tool-call` carries an id, a tool name, and a short human summary (not the raw
 arguments); `tool-result` pairs by id with status and a short output excerpt.
-Tool cards show a spinner while running, then a check or error mark; click to
-expand the result. Errors open automatically. Reopening the session restores
-these cards from the chronicle. Assistant replies render safe markdown (headings, lists,
+Consecutive tool calls fold into one muted line; click it to list each call,
+then click a call to read its result. Errors open the run automatically and
+mark the failed call in coral. While a call is running, the line shows a spinner.
+The header's Tools control chooses Hidden (a small used-N-tools count),
+Collapsed (default), or Expanded (all rows visible). The choice is remembered
+on this device in `isaac.lido/tool-display` local storage. Reopening the session restores
+these calls from the chronicle. Assistant replies render safe markdown (headings, lists,
 links, quotes, emphasis and code fences); code and opened read/grep results
 receive syntax colors, and edit diffs mark added and removed lines. Reply HTML
 stays text, never executable markup. `reply` settles the assistant

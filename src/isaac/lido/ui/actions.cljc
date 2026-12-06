@@ -14,6 +14,19 @@
           (if (and (= :tool (:role message)) (= id (:id message)))
             (update message :open? not) message)) messages))
 
+(defn- toggle-run [state id]
+  (update state :open-runs (fn [runs] (if (contains? (or runs #{}) id)
+                                        (disj runs id) (conj (or runs #{}) id)))))
+
+(defn- settle-run [state id status result]
+  (let [messages (settle-tool (:messages state) id status result)
+        first-id (some (fn [run]
+                         (when (some #(and (= :tool (keyword (:role %))) (= id (:id %))) run)
+                           (:id (first run))))
+                       (partition-by #(= :tool (keyword (:role %))) messages))]
+    (cond-> (assoc state :messages messages)
+      (and (= status "error") first-id) (update :open-runs (fnil conj #{}) first-id))))
+
 (defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch]}]
   (if (not= session (:current state))
     state
@@ -32,7 +45,7 @@
                           (cond-> {:role :tool :text tool :tool tool :summary (or summary tool)}
                             id (assoc :id id)
                             (:now state) (assoc :started-at (:now state))))
-      "tool-result" (update state :messages settle-tool id status result)
+      "tool-result" (settle-run state id status result)
       "reply" (if (:pending? (last (:messages state)))
                   (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) {:role :assistant :text text}))))
                   (-> state (assoc :ack nil) (update :messages conj {:role :assistant :text text})))
@@ -47,7 +60,7 @@
       state)))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false})
+                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{}})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -60,6 +73,9 @@
                       (:current state) (update :messages conj {:role :user :text (:draft state)})) state)
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
+    :tool-run/toggle (toggle-run state (first _args))
+    :tool-display/set (assoc state :tool-display (keyword (or (first _args) value)))
+    :settings/loaded (assoc state :text (:text value))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
     :search/set (assoc state :search (or value ""))

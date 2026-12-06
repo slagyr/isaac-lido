@@ -37,8 +37,7 @@
           [:small.session-crew crew]]
          (when (and busy? (= id current)) [:span.row-spinner {:aria-label "Working"}])
          [:time.session-time {:datetime updated} (relative-time updated (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date))))]])]
-     [:p.empty "No sessions yet."])
-   [:p.deck-footer "Deck chairs stay where you leave them."]])
+     [:p.empty "No sessions yet."])])
 
 (defn- tool-icon [tool]
   (cond (str/includes? (or tool "") "grep") "⌕"
@@ -48,45 +47,62 @@
         (str/starts-with? (or tool "") "web__") "◎"
         :else "◇"))
 
-(defn- diff-lines [text]
-  (into [:code] (mapcat (fn [line]
-                          [(cond (str/starts-with? line "+") [:span.diff-added line]
-                                 (str/starts-with? line "-") [:span.diff-removed line]
-                                 :else line) "\n"])
-                        (str/split-lines text))))
+(defn- tool-output [tool status result]
+  (let [result (or result "Still working…")]
+    (cond
+      (= status "error") result
+      (str/includes? (or tool "") "fs__edit")
+      (into [:code] (interpose "\n" (map (fn [line]
+                                        (cond (str/starts-with? line "+") [:span.diff-added line]
+                                              (str/starts-with? line "-") [:span.diff-removed line]
+                                              :else line)) (str/split result #"\n" -1))))
+      (re-find #"(?:read|grep)" (or tool ""))
+      (into [:code] (markdown/highlight result "clojure"))
+      :else result)))
 
-(defn- result-view [tool status result]
-  (let [text (or result "Still working…")]
-    (cond (= status "error") text
-          (str/includes? (or tool "") "fs__edit") (diff-lines text)
-          (re-find #"fs__(read|grep)" (or tool "")) (into [:code] (markdown/highlight text "clojure"))
-          :else text)))
-
-(defn- tool-card [index {:keys [id tool summary status result open? started-at]} now]
-  [:div.tool-card {:replicant/key index :class (when (= status "error") "failed")}
+(defn- tool-row [{:keys [id tool summary status result open?]}]
+  [:li.tool-call {:replicant/key (or id summary) :class (when (= status "error") "failed")}
    [:button.tool-head {:type "button" :on {:click [[:tool/toggle id]]} :aria-expanded (boolean open?)}
-    [:span.tool-icon {:aria-hidden "true"} (tool-icon tool)]
-    [:code (or summary tool)]
+    [:span.tool-summary (or summary tool)]
     (case status
       "ok" [:span.tool-ok {:aria-label "Succeeded"} "✓"]
       "error" [:span.tool-error {:aria-label "Failed"} "✗"]
-      [:span.tool-running [:span.spinner {:aria-label "Running"}] (str (quot (max 0 (- (or now 0) (or started-at now 0))) 1000) "s")])]
-   (when open? [:pre.tool-result (result-view tool status result)])])
+      [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
+   (when open? [:pre.tool-result (tool-output tool status result)])])
 
-(defn transcript [{:keys [messages now session-crew]}]
+(defn- tool-run [run {:keys [tool-display open-runs]}]
+  (let [id (:id (first run))
+        count-tools (count run)
+        open? (or (= :expanded tool-display) (contains? open-runs id) (some #(= "error" (:status %)) run))
+        summaries (map #(or (:summary %) (:tool %)) run)
+        preview (str/join ", " (take 2 summaries))
+        label (str (if open? "▾ " "▸ ") count-tools " " (if (= 1 count-tools) "tool" "tools")
+                   ": " preview (when (> count-tools 2) ", …"))]
+    (if (= :hidden tool-display)
+      [:span.tool-count (str "used " count-tools " " (if (= 1 count-tools) "tool" "tools"))]
+      [:div.tool-run-group
+       [:button.tool-run {:type "button" :on {:click [[:tool-run/toggle id]]} :aria-expanded (boolean open?)}
+        label (when (some #(nil? (:status %)) run)
+                [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
+       (when open? [:ul.tool-calls (map tool-row run)])])))
+
+(defn transcript [{:keys [messages session-crew] :as state}]
   [:section.transcript
-   (for [[index {:keys [role text pending?] :as message}] (map-indexed vector messages)]
-     (cond
-       (= :tool (keyword role)) (tool-card index message now)
-       (= :ack (keyword role))
-       [:div.message.ack {:replicant/key index :style {:color (crew-color session-crew)}}
-        (avatar session-crew) [:em text]]
-       (= :note (keyword role)) [:div.message.note {:replicant/key index} text]
-       :else [:div.message (cond-> {:replicant/key index :class (name role)}
-                             (and (= :assistant (keyword role)) (:model message))
-                             (assoc :title (str "Answered by " (:model message)
-                                                (when-let [reason (:reason message)] (str " · " reason)))))
-        (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text) (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))])
+   (for [run (partition-by #(= :tool (keyword (:role %))) messages)
+         :let [{:keys [role text pending?] :as message} (first run)]]
+     (if (= :tool (keyword role))
+       (tool-run run state)
+       (for [{:keys [role text pending?] :as message} run]
+         (cond
+           (= :ack (keyword role))
+           [:div.message.ack {:style {:color (crew-color session-crew)}} (avatar session-crew) [:em text]]
+           (= :note (keyword role)) [:div.message.note text]
+           :else [:div.message (cond-> {:class (name role)}
+                           (and (= :assistant (keyword role)) (:model message))
+                           (assoc :title (str "Answered by " (:model message)
+                                              (when-let [reason (:reason message)] (str " · " reason)))))
+                  (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
+                  (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))))])
 
 (defn- crew-pill [{:keys [current session-crew new-crew crews picker? remember?]}]
   (let [crew (if current session-crew new-crew)]
@@ -104,10 +120,12 @@
                          :on {:change [[:crew/remember]]}}]
          "Make my pick the default on this device"]])]))
 
+(declare text-setting)
+
 (defn composer [{:keys [draft busy?] :as state}]
   [:form.composer {:on {:submit [[:message/send]]}}
    (crew-pill state)
-   [:textarea {:placeholder "Say something to the crew…" :aria-label "Message"
+   [:textarea {:placeholder (text-setting state :placeholder) :aria-label "Message"
                :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
    [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]])
 
@@ -128,10 +146,24 @@
    [:p "Mint a token: " [:code "isaac http auth mint <name> --scopes lido"]]
    (when auth-message [:p.auth-error {:role "alert"} auth-message])])
 
-(defn- greeting [hour]
-  (str (cond (< hour 12) "Morning" (< hour 18) "Afternoon" :else "Evening") " on the Lido deck"))
+(def DEFAULT-TEXT
+  {:title "Lido" :greeting "Good {part-of-day}"
+   :empty-line "{crew} is here. What's on your mind?"
+   :placeholder "Say something to the crew…"
+   :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
+   :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
 
-(def starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"])
+(defn- text-setting [state key]
+  (get (:text state) key (get DEFAULT-TEXT key)))
+
+(defn- interpolate [template values]
+  (reduce-kv (fn [text key value] (str/replace text (str "{" (name key) "}") value)) template values))
+
+(defn- greeting [state hour]
+  (interpolate (text-setting state :greeting)
+               {:part-of-day (cond (< hour 12) "morning" (< hour 18) "afternoon" :else "evening")}))
+
+(def starters (:starters DEFAULT-TEXT))
 
 (defn- empty-deck [state]
   (let [hour (or (:hour state) 12)
@@ -145,23 +177,20 @@
            (if (or (< hour 6) (>= hour 18))
              [:path {:d "M20 16a8 8 0 0 1-12-12A8 8 0 1 0 20 16" :fill "currentColor"}]
              [:circle {:cx "12" :cy "12" :r "7" :fill "currentColor"}])]
-      " " (greeting hour)]
-     [:p (str (str/capitalize crew) " is at the rail, watching the wake. What's on your mind?")]
+      " " (greeting state hour)]
+     [:p (interpolate (text-setting state :empty-line) {:crew (str/capitalize crew)})]
      [:div.starters
-      (for [prompt starters]
+      (for [prompt (text-setting state :starters)]
         [:button {:replicant/key prompt :type "button" :on {:click [[:starter/send prompt]]}} prompt])]]))
 
 (defn- thinking [state]
   (let [crew (or (:session-crew state) (:new-crew state) "The crew")
-        lines ["is fetching fresh towels…" "is mixing something with an umbrella in it…"
-               "is checking the horizon…" "is charting a gentle course…" "is watching the wake…"
-               "is polishing the brass…" "is finding a shady spot…" "is consulting the stars…"
-               "is pouring another cup…" "is taking a look around…"]
+        lines (text-setting state :thinking)
         index (mod (quot (or (:now state) 0) 4000) (count lines))]
     [:div.thinking {:style {:color (crew-color crew)} :role "status"}
      [:span.wave {:aria-hidden "true"} [:i] [:i] [:i]]
      " " (if-let [ack (:ack state)] [:span.ack-line ack]
-           [:span.playful (str (str/capitalize crew) " " (nth lines index))])]))
+           [:span.playful (interpolate (nth lines index) {:crew (str/capitalize crew)})])]))
 
 (defn page [state widgets]
   (if-not (seq (:token state))
@@ -171,7 +200,13 @@
      [:main.conversation
       [:header.session-controls
        [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
-       [:span.deck-title "Lido"]
+       [:span.deck-title (text-setting state :title)]
+       [:label.tool-display-control "Tools "
+        [:select {:aria-label "Tool display" :value (name (or (:tool-display state) :collapsed))
+                  :on {:change [[:tool-display/set]]}}
+         [:option {:value "hidden"} "Hidden"]
+         [:option {:value "collapsed"} "Collapsed"]
+         [:option {:value "expanded"} "Expanded"]]]
        [:button.sign-out {:on {:click [[:sign-out]]}} "Sign out"]]
       (if (:current state) (transcript state) (empty-deck state))
       (when (:busy? state) (thinking state))

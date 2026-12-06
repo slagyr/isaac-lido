@@ -48,11 +48,11 @@
     (let [tree (sut/page (assoc actions/initial-state :token "phone-secret" :new-crew "cordelia") [])]
       (should-contain "Surprise me" (texts tree))
       (should-contain "Anything waiting on me?" (texts tree))
-      (should-not (find-first :select tree))
+      (should= "Tool display" (get-in (find-first :select tree) [1 :aria-label]))
       (should-not (some #{"Send"} (texts (sut/composer actions/initial-state))))))
 
   (it "shows tool status and results in a card"
-    (let [tree (sut/transcript {:messages [{:role :tool :id "call-1" :tool "fs__grep"
+    (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "call-1" :tool "fs__grep"
                                             :summary "grep lettuce" :status "error" :result "No matches" :open? true}]})]
       (should-contain "grep lettuce" (texts tree))
       (should-contain "No matches" (texts tree))
@@ -65,7 +65,7 @@
       (should-contain "## plain" (texts tree))))
 
   (it "colors opened read results but keeps errors coral"
-    (let [tree (sut/transcript {:messages [{:role :tool :id "1" :tool "fs__read" :status "ok"
+    (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "1" :tool "fs__read" :status "ok"
                                             :result "(plant :beets)" :open? true}
                                            {:role :tool :id "2" :tool "fs__read" :status "error"
                                             :result "Failed :beets" :open? true}]})]
@@ -73,7 +73,7 @@
       (should-contain "Failed :beets" (texts tree))))
 
   (it "marks added and removed lines in an opened edit diff"
-    (let [tree (sut/transcript {:messages [{:role :tool :id "1" :tool "fs__edit" :status "ok"
+    (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "1" :tool "fs__edit" :status "ok"
                                             :result "-old\n+new" :open? true}]})]
       (should (find-first :span.diff-removed tree))
       (should (find-first :span.diff-added tree))))
