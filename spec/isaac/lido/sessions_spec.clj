@@ -54,6 +54,15 @@
     (store/update-session! @store* "beacon" {:title "Beacon watch"})
     (should= "Beacon watch" (:label (first (sut/list-sessions @store*)))))
 
+  (it "persists a trimmed title and restores the first message label when cleared"
+    (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
+    (store/append-message! @store* "beacon" {:role "user" :content "hello"})
+    (should= "Beacon watch" (:label (sut/rename-session! @store* "beacon" "  Beacon watch  ")))
+    (should= "Beacon watch" (:title (store/get-session @store* "beacon")))
+    (should= "hello" (:label (sut/rename-session! @store* "beacon" "   ")))
+    (should= nil (:title (store/get-session @store* "beacon")))
+    (should= nil (sut/rename-session! @store* "missing" "Nobody")))
+
   (it "searches all sessions by case-insensitive id, title and crew and caps results at 50"
     (store/open-session! @store* "harbor" {:crew "atticus" :title "Beacon watch"})
     (should= ["harbor"] (mapv :id (sut/list-sessions @store* "BEACON")))

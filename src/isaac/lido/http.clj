@@ -122,6 +122,16 @@
         result (sessions/create-session! (store/registered-store) cfg title crew)]
     (json-response (if (:error result) 400 201) result)))
 
+(defn rename-session-handler [request]
+  (let [body (try (json/parse-string (if (string? (:body request)) (:body request) (slurp (:body request))))
+                  (catch Exception _ nil))
+        title (when (map? body) (get body "title"))]
+    (if-not (string? title)
+      (json-response 400 {:error "a title must be a string"})
+      (if-let [session (sessions/rename-session! (store/registered-store) (get-in request [:route-params :id]) title)]
+        (json-response 200 session)
+        (json-response 404 {:error "session not found"})))))
+
 (defn- nonnegative-integer [value]
   (when (and (string? value) (re-matches #"[0-9]+" value))
     (try (Long/parseLong value) (catch NumberFormatException _ nil))))

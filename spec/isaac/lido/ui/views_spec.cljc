@@ -40,6 +40,17 @@
       (let [textarea (find-first :textarea (sut/composer actions/initial-state))]
         (should-not (get-in textarea [1 :disabled])))))
 
+  (it "shows the editable session label in the top bar"
+    (let [state (assoc actions/initial-state :token "phone-secret" :current "beacon"
+                       :session-label "hello" :session-crew "cordelia")
+          label (find-first :span.session-label (sut/page state []))
+          editor (find-first :input.session-label (sut/page (assoc state :title-editing? true :title-draft "Beacon") []))]
+      (should= "hello" (last label))
+      (should= "button" (get-in label [1 :role]))
+      (should= "Beacon" (get-in editor [1 :value]))
+      (should= [[:title/key]] (get-in editor [1 :on :keydown]))
+      (should-not (find-first :span.session-label (sut/page (assoc state :current nil) [])))))
+
   (it "gives a crew the same palette color each time"
     (should= (sut/crew-color "cordelia") (sut/crew-color "cordelia"))
     (should= "var(--crew-5)" (sut/crew-color "cordelia"))

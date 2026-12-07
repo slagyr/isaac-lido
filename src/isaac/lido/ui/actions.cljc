@@ -88,14 +88,23 @@
     :settings/loaded (assoc state :text (:text value) :icon (:icon value) :colors (:colors value))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
+    :title/edit (if (:current state)
+                  (assoc state :title-editing? true :title-draft (or (:session-title state) "")) state)
+    :title/draft (assoc state :title-draft (or value ""))
+    :title/cancel (assoc state :title-editing? false)
+    :title/saved (if (= (:current state) (:id value))
+                   (-> state
+                       (assoc :title-editing? false :session-title (:title value) :session-label (:label value))
+                       (update :sessions (fn [sessions] (mapv #(if (= (:id %) (:id value)) (merge % value) %) sessions))))
+                   state)
     :search/set (assoc state :search (or value ""))
     :crews/loaded (assoc state :crews (:crews value) :host-crew (:default value)
                          :new-crew (if (some #{(:preferred-crew state)} (:crews value))
                                      (:preferred-crew state) (:default value)))
-    :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil
+    :session/open (assoc state :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil
                                :session/before nil :session/history-loading? false
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :current nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)
     :session/history-loading (assoc state :session/history-loading? true)
     :session/history-loaded (-> state
                                 (update :messages #(into (vec (:messages value)) %))
@@ -103,9 +112,9 @@
     :session/history-failed (assoc state :session/history-loading? false)
     :session/loaded (assoc state :messages (:messages value) :session/before (:before value)
                            :session/history-loading? false :transcript/pinned? true :transcript/new-messages? false
-                           :session-crew (:crew value))
+                           :session-crew (:crew value) :session-title (:title value) :session-label (:label value))
     :session/created (-> state (update :sessions #(into [value] %))
-                         (assoc :current (:id value) :session-crew (:crew value) :messages []
+                         (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :messages []
                                 :transcript/pinned? true :transcript/new-messages? false))
     :crew/picker (update state :picker? not)
     :crew/pick (assoc state :new-crew (or (first _args) value) :preferred-crew (or (first _args) value) :picker? false)

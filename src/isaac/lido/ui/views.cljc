@@ -197,7 +197,13 @@
        [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
        [:span.site-title (text-setting state :title)]
        (when (:current state)
-         [:div.session-crew-label (avatar (:session-crew state)) [:span.session-crew (:session-crew state)]])
+         [:div.session-crew-label (avatar (:session-crew state)) [:span.session-crew (:session-crew state)]
+          (if (:title-editing? state)
+            [:input.session-label {:type "text" :aria-label "Session name" :value (or (:title-draft state) "")
+                                   :on {:input [[:title/draft]] :keydown [[:title/key]] :blur [[:title/save]]}}]
+            [:span.session-label {:role "button" :tabindex 0
+                                  :on {:click [[:title/edit]] :keydown [[:title/activate]]}}
+             (or (:session-label state) "New session")])])
        [:div.account
         [:button.account-button {:type "button" :aria-label "Account"
                                  :aria-expanded (boolean (:user-menu-open? state))

@@ -19,7 +19,6 @@ Feature: Renaming a session
       | message | user         | hello           |
       | message | assistant    | Hello there.    |
 
-  @wip
   Scenario: renaming a session sets its title
     Given the Isaac server is started
     When the client sends POST "/lido/api/sessions/lido-beacon/title" with body:
@@ -33,7 +32,6 @@ Feature: Renaming a session
       | sessions.0.title | "Beacon maintenance" |
       | sessions.0.label | "Beacon maintenance" |
 
-  @wip
   Scenario: an empty name clears the title
     Given the Isaac server is started
     When the client sends POST "/lido/api/sessions/lido-beacon/title" with body:

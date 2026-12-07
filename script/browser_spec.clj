@@ -8,7 +8,8 @@
 ;; the run never finishes.
 ;;
 ;;   bb browser-spec              # CHROME=/path/to/chrome to pick a browser
-(require '[babashka.fs :as fs]
+(require '[cheshire.core]
+         '[babashka.fs :as fs]
          '[babashka.process :as p]
          '[clojure.string :as str]
          '[org.httpkit.server :as http])
@@ -58,6 +59,10 @@
     (= uri "/lido/api/sessions/lido-new/messages")
     (do (reset! observed-message-request (slurp body))
         {:status 202 :headers {"Content-Type" "application/json"} :body "{\"session\":\"lido-new\"}"})
+    (= uri "/lido/api/sessions/lido-beacon/title")
+    (let [title (:title (cheshire.core/parse-string (slurp body) true))]
+      {:status 200 :headers {"Content-Type" "application/json"}
+       :body (cheshire.core/generate-string {:id "lido-beacon" :crew "cordelia" :title title :label (or (not-empty title) "Is the beacon lit?")})})
     (= uri "/lido/api/sessions/lido-beacon/messages")
     (do (reset! observed-message-request (slurp body))
         {:status 202 :headers {"Content-Type" "application/json"}

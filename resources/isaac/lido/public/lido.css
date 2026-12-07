@@ -239,3 +239,10 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .session-controls .session-crew .avatar { width: 1.5rem; height: 1.5rem; }
 .settings-sheet select { display: block; width: 100%; padding: .5rem; margin: .25rem 0 1rem;
   border: 1px solid var(--line); border-radius: .4rem; background: var(--bg); color: var(--ink); }
+
+.session-crew-label { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.session-label { max-width: min(35vw, 30rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer; text-align: left; }
+span.session-label:hover, span.session-label:focus-visible { text-decoration: underline; }
+input.session-label { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--accent);
+  border-radius: 6px; padding: .25rem; width: min(35vw, 30rem); cursor: text; }

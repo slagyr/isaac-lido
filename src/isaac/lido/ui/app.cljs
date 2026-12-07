@@ -130,6 +130,14 @@
             (open-session! token (:id session)))
           (focus-composer!))))
 
+(defn- save-title! [token id title]
+  (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/title")
+        {:method "POST" :headers {"Content-Type" "application/json"}
+         :body (js/JSON.stringify (clj->js {:title title}))}
+        (fn [session]
+          (when (= id (:current @store))
+            (swap! store actions/apply-action [:title/saved] {:value session})))))
+
 (defn- send-message! [token id text]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
         {:method "POST" :headers {"Content-Type" "application/json"}
@@ -251,6 +259,7 @@
         key (some-> dom-event .-key)
         shift? (some-> dom-event .-shiftKey)
         composer-key? (= :composer/key action-name)
+        title-key? (#{:title/key :title/activate} action-name)
         event {:value (cond
                         (= :transcript/scrolled action-name) (distance-from-bottom (.-target dom-event))
                         (= "checkbox" (some-> dom-event .-target .-type)) (some-> dom-event .-target .-checked)
@@ -261,8 +270,16 @@
                                                   (dispatch! {} [[:message/send]]))
         (and (= key "ArrowUp") (empty? (:draft @store)))
         (do (.preventDefault dom-event) (dispatch! {} [[:draft/recall]]))))
+    (when (and title-key? dom-event)
+      (cond
+        (= key "Escape") (do (.preventDefault dom-event)
+                             (when (= :title/key action-name) (dispatch! {} [[:title/cancel]])))
+        (#{"Enter" " "} key) (do (.preventDefault dom-event)
+                                    (if (= :title/activate action-name)
+                                      (dispatch! {} [[:title/edit]])
+                                      (when (= key "Enter") (dispatch! {} [[:title/save]]))))))
     (when (and (= :settings/inside action-name) dom-event) (.stopPropagation dom-event))
-    (when-not composer-key?
+    (when-not (or composer-key? title-key?)
     (doseq [action handler-data]
       (let [before @store
             after (swap! store actions/apply-action action event)]
@@ -281,6 +298,13 @@
           (focus-composer!))
         (when (#{:tool-display/set :settings/crew} (first action))
           (persist-settings! after))
+        (when (= :title/edit (first action))
+          (some-> @mounted-el (.querySelector "input.session-label") (.focus)))
+        (when (and (= :title/save (first action)) (:title-editing? before) (:current before))
+          (swap! store actions/apply-action [:title/saved]
+                 {:value {:id (:current before) :title (not-empty (str/trim (:title-draft before)))
+                          :label (or (not-empty (str/trim (:title-draft before))) (:session-label before) "New session")}})
+          (save-title! (:token before) (:current before) (:title-draft before)))
         (when (= :settings/open (first action))
           (some-> @mounted-el (.querySelector ".settings-close") (.focus)))
         (when (= :settings/close (first action))

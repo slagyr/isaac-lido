@@ -171,6 +171,35 @@
     (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
     (should= false (:busy? @sut/store)))
 
+  (it "clicking the label edits it, Enter saves to the sidebar, Escape cancels and blur saves"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :session-label "Beacon" :session-title "Beacon"
+                             :session-crew "cordelia" :sessions [{:id "lido-beacon" :label "Beacon" :title "Beacon" :crew "cordelia"}]))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (.click (.querySelector el ".session-label"))
+      (should= "Beacon" (.-value (.querySelector el "input.session-label")))
+      (let [input (.querySelector el "input.session-label")]
+        (set! (.-value input) "New beacon")
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "Escape" :bubbles true})))
+      (should= "Beacon" (text-of el "span.session-label"))
+      (should= "Beacon" (text-of el ".sessions .session-title"))
+      (.click (.querySelector el ".session-label"))
+      (let [input (.querySelector el "input.session-label")]
+        (set! (.-value input) "Beacon watch")
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "Enter" :bubbles true})))
+      (should= "Beacon watch" (text-of el "span.session-label"))
+      (should= "Beacon watch" (text-of el ".sessions .session-title"))
+      (.click (.querySelector el ".session-label"))
+      (let [input (.querySelector el "input.session-label")]
+        (set! (.-value input) "After blur")
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (.dispatchEvent input (js/Event. "blur" #js {:bubbles false})))
+      (should= "After blur" (text-of el "span.session-label"))
+      (should= "After blur" (text-of el ".sessions .session-title"))))
+
   (it "shows the crew's italic ack instead of the playful line while the wave continues"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
                              :session-crew "cordelia" :busy? true))

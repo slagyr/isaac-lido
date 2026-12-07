@@ -81,6 +81,25 @@
                 {:role :note :text "Could not compact"}] (:messages state))
       (should= base (event base "compaction/failure" nil))))
 
+  (it "edits the selected session title and updates its sidebar label after saving"
+    (let [initial (assoc sut/initial-state :current "beacon" :sessions [{:id "beacon" :label "hello"}])
+          editing (sut/apply-action initial [:title/edit] {})
+          drafted (sut/apply-action editing [:title/draft] {:value "Beacon watch"})
+          saved (sut/apply-action drafted [:title/saved] {:value {:id "beacon" :title "Beacon watch" :label "Beacon watch"}})]
+      (should= "" (:title-draft editing))
+      (should= "Beacon watch" (:title-draft drafted))
+      (should= false (:title-editing? saved))
+      (should= "Beacon watch" (get-in saved [:sessions 0 :label]))
+      (should= "Beacon watch" (:session-label saved))
+      (should= "Beacon watch" (:session-title saved))))
+
+  (it "Escape cancels the edit without saving and a new session cannot edit"
+    (let [initial (assoc sut/initial-state :current "beacon" :session-title "Before")
+          editing (sut/apply-action initial [:title/edit] {})]
+      (should= "Before" (:title-draft editing))
+      (should= false (:title-editing? (sut/apply-action editing [:title/cancel] {})))
+      (should= nil (:title-editing? (sut/apply-action sut/initial-state [:title/edit] {})))))
+
   (it "starts with no sessions and an empty draft"
     (should= [] (:sessions sut/initial-state))
     (should= "" (:draft sut/initial-state)))

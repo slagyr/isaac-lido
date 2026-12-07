@@ -154,6 +154,28 @@
         (sut/open-session-handler {:route-params {:id "beacon"}})
         (should= ["beacon" {:limit 50}] (last @calls)))))
 
+  (it "trims a title and clears it with whitespace"
+    (let [session (atom {:id "beacon" :crew "cordelia"})]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ _] @session)
+                    store/update-session! (fn [_ _ changes] (swap! session merge changes))
+                    store/chronicle-transcript (fn [& _] [])]
+        (let [response (sut/rename-session-handler {:route-params {:id "beacon"} :body "{\"title\":\" Beacon watch  \"}"})]
+          (should= 200 (:status response))
+          (should= "Beacon watch" (get (json/parse-string (:body response)) "label"))
+          (should= "Beacon watch" (:title @session)))
+        (let [response (sut/rename-session-handler {:route-params {:id "beacon"} :body "{\"title\":\"   \"}"})]
+          (should= 200 (:status response))
+          (should= "New session" (get (json/parse-string (:body response)) "label"))
+          (should= nil (:title @session))))))
+
+  (it "returns 404 for a missing session and 400 for a non-string title"
+    (with-redefs [store/registered-store (fn [] :sessions)
+                  store/get-session (fn [_ _] nil)]
+      (should= 404 (:status (sut/rename-session-handler {:route-params {:id "missing"} :body "{\"title\":\"Hello\"}"})))
+      (doseq [body ["{}" "{\"title\":null}" "{\"title\":4}" "{" "[]"]]
+        (should= 400 (:status (sut/rename-session-handler {:route-params {:id "beacon"} :body body}))))))
+
   (it "rejects an unknown crew"
     (with-redefs [config/snapshot (fn [& _] {:crew {"cordelia" {}}})]
       (let [response (sut/create-session-handler {:body "{\"title\":\"Lost\",\"crew\":\"nobody\"}"})]

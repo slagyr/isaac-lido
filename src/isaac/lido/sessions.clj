@@ -92,6 +92,12 @@
       (merge (session-view session-store session)
              (message-page (store/chronicle-transcript session-store id) options))))))
 
+(defn rename-session! [session-store id title]
+  (when-let [session (store/get-session session-store id)]
+    (when (= id (:id session))
+      (store/update-session! session-store id {:title (not-empty (str/trim title))})
+      (session-view session-store (store/get-session session-store id)))))
+
 (defn crews [config]
   {:crews (->> (:crew config) keys (map name) sort vec)
    :default (some-> (get-in config [:defaults :frequencies :crew]) name)})
