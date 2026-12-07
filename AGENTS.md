@@ -56,7 +56,6 @@ bb browser-spec   # headless Chrome; the page as a browser runs it
 ```
 
 The browser specs load speclj's own sources from its jar (speclj runs in Scittle since 3.14); `spec-browser/index.html` lists them in speclj's documented load order.
-Don't edit those files except to re-sync them with a speclj release.
 
 Fixtures use the Marigold cast (`marigold/beacon`, Cordelia, …), never real
 people, accounts or deployments.
