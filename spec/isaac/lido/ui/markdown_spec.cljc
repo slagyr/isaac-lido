@@ -28,14 +28,17 @@
   (it "keeps HTML as text"
     (should= [[:p "<img src=x onerror=alert(1)>"]] (sut/render "<img src=x onerror=alert(1)>")))
   (it "keeps code from an unclosed fence"
-    (should= [[:pre [:code "(plant :beets)"]]] (sut/render "```\n(plant :beets)")))
+    (let [tree (sut/render "```\n(plant :beets)")]
+      (should (tag? :button.copy-code tree))
+      (should (tag? :pre tree))
+      (should (some #(= [:code "(plant :beets)"] %) (nodes tree)))))
   (it "colors recognized code tokens"
     (let [tree (sut/render "```clojure\n(def harvest {:lettuce 3}) ; today\n```")]
       (should (tag? :span.tok-keyword tree))
       (should (tag? :span.tok-number tree))
       (should (tag? :span.tok-comment tree))))
   (it "leaves unknown languages uncolored"
-    (should= [[:pre [:code "abc 123"]]] (sut/render "```unknown\nabc 123\n```")))
+    (should (some #(= [:code "abc 123"] %) (nodes (sut/render "```unknown\nabc 123\n```")))))
   (it "colors JavaScript strings"
     (should (tag? :span.tok-string (sut/render "```js\nconst veg = \"kale\";\n```")))))
 

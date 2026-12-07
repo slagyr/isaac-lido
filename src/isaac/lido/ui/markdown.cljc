@@ -89,7 +89,10 @@
                   [code tail] (split-with #(not (str/starts-with? % "```")) (rest lines))
                   tail (if (seq tail) (rest tail) tail)
                   content (str/join "\n" code)]
-              (recur tail (conj flush (into [:pre] [(into [:code] (highlight content language))])) []))
+              (recur tail (conj flush [:div.code-block
+                                 [:button.copy-code {:type "button" :aria-label "Copy code" :on {:click [[:code/copy]]}}
+                                  [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
+                                 (into [:pre] [(into [:code] (highlight content language))])]) []))
             heading (recur (rest lines) (conj flush (into [(keyword (str "h" (count (second heading))))]
                                                          (inline (nth heading 2)))) [])
             (re-matches #"^\s*[-*+]\s+.+" line)

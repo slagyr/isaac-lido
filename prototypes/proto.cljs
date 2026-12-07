@@ -34,13 +34,13 @@
     :proposal/crew-sidebar [:div.proto-sidebar (proposals/crew-sidebar state)]
     :page [:div.proto-frame {:style {:height (str (or height 640) "px")}} (views/page state [])]))
 
-(defn- specimen [page index {:keys [title meta state look height space]} widths states]
+(defn- specimen [page index {:keys [title meta state height space]} widths states]
   (let [id (str (:id page) "/" index)
         state (get states id state)
         sample (fn [width]
                  [:div.proto-sample {:class [(name width) (when (= :page (:view page)) "full")] :data-specimen id
                                      :style (when space {:padding-top (str space "px")})}
-                  [:div {:class (when look (str "look-" look))} (render-view (:view page) state height)]])]
+                  (render-view (:view page) state height)])]
     [:section.proto-section {:replicant/key id}
      [:h2.proto-section-title title]
      (when meta [:p.proto-section-meta meta])

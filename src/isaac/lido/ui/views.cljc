@@ -68,23 +68,24 @@
       "ok" [:span.tool-ok {:aria-label "Succeeded"} "✓"]
       "error" [:span.tool-error {:aria-label "Failed"} "✗"]
       [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
-   (when open? [:pre.tool-result (tool-output tool status result)])])
+   (when open? [:div.tool-result.code-block
+                [:button.copy-code {:type "button" :aria-label "Copy code" :on {:click [[:code/copy]]}}
+                 [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
+                [:pre (tool-output tool status result)]])])
 
-(defn- tool-run [run {:keys [tool-display open-runs]}]
+(defn- tool-run [run {:keys [open-runs]}]
   (let [id (:id (first run))
         count-tools (count run)
-        open? (or (= :expanded tool-display) (contains? open-runs id) (some #(= "error" (:status %)) run))
+        open? (or (contains? open-runs id) (some #(= "error" (:status %)) run))
         summaries (map #(or (:summary %) (:tool %)) run)
         preview (str/join ", " (take 2 summaries))
         label (str (if open? "▾ " "▸ ") count-tools " " (if (= 1 count-tools) "tool" "tools")
                    ": " preview (when (> count-tools 2) ", …"))]
-    (if (= :hidden tool-display)
-      [:span.tool-count (str "used " count-tools " " (if (= 1 count-tools) "tool" "tools"))]
-      [:div.tool-run-group
+    [:div.tool-run-group
        [:button.tool-run {:type "button" :on {:click [[:tool-run/toggle id]]} :aria-expanded (boolean open?)}
         label (when (some #(nil? (:status %)) run)
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
-       (when open? [:ul.tool-calls (map tool-row run)])])))
+       (when open? [:ul.tool-calls (map tool-row run)])]))
 
 (defn transcript [{:keys [messages session-crew] :as state}]
   [:section.transcript {:on {:scroll [[:transcript/scrolled]]}}
@@ -222,12 +223,6 @@
                                    :on {:click [[:settings/inside]]}}
           [:div.settings-heading [:h2 "Settings"]
            [:button.settings-close {:type "button" :aria-label "Close settings" :on {:click [[:settings/close]]}} "×"]]
-          [:label {:for "tool-display"} "Tool calls"]
-          [:select {:id "tool-display" :aria-label "Tool calls" :value (name (or (:tool-display state) :collapsed))
-                    :on {:change [[:tool-display/set]]}}
-           (for [mode [:hidden :collapsed :expanded]]
-             [:option {:replicant/key (name mode) :value (name mode)
-                       :selected (= mode (or (:tool-display state) :collapsed))} (str/capitalize (name mode))])]
           [:label {:for "preferred-crew"} "New sessions talk to"]
           [:select {:id "preferred-crew" :aria-label "New sessions talk to" :value (or (:preferred-crew state) "")
                     :on {:change [[:settings/crew]]}}

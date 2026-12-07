@@ -62,7 +62,7 @@
       state))))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :search "" :picker? false :menu? false :user-menu-open? false :settings-open? false :host-crew nil :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
+                    :crews [] :new-crew nil :search "" :picker? false :menu? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -80,7 +80,6 @@
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
-    :tool-display/set (assoc state :tool-display (keyword (or (first _args) value)))
     :settings/open (assoc state :settings-open? true :user-menu-open? false)
     :settings/close (assoc state :settings-open? false)
     :settings/crew (let [crew (not-empty (or (first _args) value))]

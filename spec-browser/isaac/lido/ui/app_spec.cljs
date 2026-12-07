@@ -8,7 +8,7 @@
             [isaac.lido.ui.app :as sut]
             [isaac.lido.ui.widgets :as widgets]
             [replicant.dom :as r]
-            [speclj.core :refer [describe context it before should= should-contain should]]))
+            [speclj.core :refer [describe context it before should= should-contain should should-not]]))
 
 (defn- mounted []
   (let [el (js/document.createElement "div")]
@@ -252,21 +252,19 @@
   (it "loads defaults when no cookie or legacy settings exist"
     (set! (.-cookie js/document) "lido_settings=; Path=/lido; Max-Age=0")
     (.removeItem js/localStorage sut/CREW-KEY)
-    (.removeItem js/localStorage sut/TOOL-DISPLAY-KEY)
     (sut/mount! (js/document.createElement "div"))
-    (should= :collapsed (:tool-display @sut/store))
+    (should= nil (:tool-display @sut/store))
     (should= nil (:new-crew @sut/store)))
 
-  (it "migrates both legacy settings to the cookie and removes their keys"
+  (it "migrates the legacy crew choice to the cookie and removes its key"
     (set! (.-cookie js/document) "lido_settings=; Path=/lido; Max-Age=0")
     (.setItem js/localStorage sut/CREW-KEY "atticus")
-    (.setItem js/localStorage sut/TOOL-DISPLAY-KEY "expanded")
     (sut/mount! (js/document.createElement "div"))
     (should= "atticus" (:new-crew @sut/store))
-    (should= :expanded (:tool-display @sut/store))
+    (should= nil (:tool-display @sut/store))
     (should= nil (.getItem js/localStorage sut/CREW-KEY))
-    (should= nil (.getItem js/localStorage sut/TOOL-DISPLAY-KEY))
-    (should-contain "lido_settings=" (.-cookie js/document)))
+    (should-contain "lido_settings=" (.-cookie js/document))
+    (should-not (re-find #"tool-display" (js/decodeURIComponent (.-cookie js/document)))))
 
   (it "opens and closes the account menu with click, Escape and an outside click"
     (let [el (js/document.createElement "div")]
@@ -312,20 +310,6 @@
         (should= gear (.-activeElement js/document)))
       (.remove el)))
 
-  (it "changes tool mode in the sheet and reloads it from the cookie"
-    (let [el (js/document.createElement "div")]
-      (sut/mount-transcript! el)
-      (swap! sut/store assoc :current "lido-beacon" :messages [{:role :tool :id "a" :summary "Read" :tool "read" :status "ok"}])
-      (.click (.querySelector el "[aria-label='Account']"))
-      (.click (.querySelector el ".user-menu-item"))
-      (set! (.-value (.querySelector el "#tool-display")) "hidden")
-      (.dispatchEvent (.querySelector el "#tool-display") (js/Event. "change" #js {:bubbles true}))
-      (should= "used 1 tool" (text-of el ".tool-count"))
-      (should-contain "lido_settings=" (.-cookie js/document))
-      (sut/mount! el)
-      (should= :hidden (:tool-display @sut/store))
-      (.remove el)))
-
   (it "changes the default crew in the dropdown and restores it after reload"
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
@@ -338,7 +322,8 @@
         (.dispatchEvent choice (js/Event. "change" #js {:bubbles true})))
       (should= "atticus" (:new-crew @sut/store))
       (sut/mount! el)
-      (should= "atticus" (:preferred-crew @sut/store))
+      (should= nil (:tool-display @sut/store))
+    (should= "atticus" (:preferred-crew @sut/store))
       (.remove el)))
 
   (it "loads cookie settings and selects a saved crew after the host's crew list arrives"
@@ -346,7 +331,7 @@
           (str "lido_settings=" (js/encodeURIComponent "{\"tool-display\":\"expanded\",\"crew\":\"atticus\"}")
                "; Path=/lido; SameSite=Lax"))
     (sut/mount! (js/document.createElement "div"))
-    (should= :expanded (:tool-display @sut/store))
+    (should= nil (:tool-display @sut/store))
     (should= "atticus" (:preferred-crew @sut/store))
     (swap! sut/store actions/apply-action [:crews/loaded]
            {:value {:crews ["atticus" "cordelia"] :default "cordelia"}})
@@ -380,7 +365,7 @@
       (sut/render! el @sut/store)
       (.dispatchEvent (.querySelector el ".tool-head") (js/Event. "click" #js {:bubbles true}))
       (sut/render! el @sut/store)
-      (should= "Found lettuce" (text-of el ".tool-result"))
+      (should= "Found lettuce" (text-of el ".tool-result pre"))
       (.dispatchEvent (.querySelector el ".tool-head") (js/Event. "click" #js {:bubbles true}))
       (sut/render! el @sut/store)
       (should= nil (.querySelector el ".tool-result")))
@@ -388,13 +373,45 @@
     (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
     (should= nil (.querySelector (mounted) ".thinking")))
 
+  (it "copies plain code from highlighted replies and confirms the copy"
+    (let [copied (atom nil)
+          clipboard (.-clipboard js/navigator)
+          original (.-writeText clipboard)]
+      (set! (.-writeText clipboard) (fn [text] (reset! copied text)  #js {:then (fn [done] (done))}))
+      (try
+        (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                                 :messages [{:role :assistant :text "```clojure\n(plant :beets)\n```"}]))
+        (let [el (mounted)]
+          (.click (.querySelector el ".reply-markdown .copy-code"))
+          (should= "(plant :beets)" @copied)
+          (should= "Copied" (.getAttribute (.querySelector el ".copy-code") "aria-label"))
+          (should= "Copied" (text-of el ".copy-code")))
+        (finally (set! (.-writeText clipboard) original)))))
+
+  (it "copies the plain text of a highlighted tool result"
+    (let [copied (atom nil)
+          clipboard (.-clipboard js/navigator)
+          original (.-writeText clipboard)]
+      (set! (.-writeText clipboard) (fn [text] (reset! copied text) #js {:then (fn [done] (done))}))
+      (try
+        (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                                 :messages [{:role :tool :id "t1" :tool "fs__read" :status "ok"
+                                             :result "(plant :beets)" :open? true}]))
+        (let [el (mounted)]
+          (.click (.querySelector el ".tool-run"))
+          (sut/render! el @sut/store)
+          (.click (.querySelector el ".tool-result .copy-code"))
+          (should= "(plant :beets)" @copied)
+          (should= "Copied" (.getAttribute (.querySelector el ".tool-result .copy-code") "aria-label")))
+        (finally (set! (.-writeText clipboard) original)))))
+
   (it "an errored tool opens its result by default and clicking it closes the result"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
     (sut/stream-event! {:type "tool-call" :session "lido-beacon" :id "call-2" :tool "exec__run" :summary "run ls"})
     (sut/stream-event! {:type "tool-result" :session "lido-beacon" :id "call-2" :status "error" :result "Permission denied"})
     (let [el (mounted)]
       (should= "✗" (text-of el ".tool-error"))
-      (should= "Permission denied" (text-of el ".tool-result"))
+      (should= "Permission denied" (text-of el ".tool-result pre"))
       (.dispatchEvent (.querySelector el ".tool-head") (js/Event. "click" #js {:bubbles true}))
       (sut/render! el @sut/store)
       (should= nil (.querySelector el ".tool-result"))))

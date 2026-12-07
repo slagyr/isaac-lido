@@ -12,7 +12,6 @@
 
 (def TOKEN-KEY "isaac.lido/token")
 (def CREW-KEY "isaac.lido/crew")
-(def TOOL-DISPLAY-KEY "isaac.lido/tool-display")
 
 (def SETTINGS-COOKIE "lido_settings")
 
@@ -25,7 +24,7 @@
     (catch :default _ nil)))
 
 (defn- persist-settings! [state]
-  (let [settings {:tool-display (name (:tool-display state)) :crew (:preferred-crew state)}]
+  (let [settings {:crew (:preferred-crew state)}]
     (set! (.-cookie js/document)
           (str SETTINGS-COOKIE "=" (js/encodeURIComponent (js/JSON.stringify (clj->js settings)))
                "; Path=/lido; Max-Age=31536000; SameSite=Lax"
@@ -34,21 +33,11 @@
 (defn- stored-settings []
   (let [cookie (cookie-settings)
         legacy (when-not cookie
-                 (try {:tool-display (.getItem js/localStorage TOOL-DISPLAY-KEY)
-                       :crew (.getItem js/localStorage CREW-KEY)}
-                      (catch :default _ {})))
-        settings (or cookie legacy {})
-        display (:tool-display settings)]
-    (when legacy
-      (when (or (:tool-display legacy) (:crew legacy))
-        (persist-settings! {:tool-display (if (#{"hidden" "collapsed" "expanded"} display)
-                                              (keyword display) :collapsed)
-                            :preferred-crew (:crew legacy)}))
-      (try (.removeItem js/localStorage TOOL-DISPLAY-KEY)
-           (.removeItem js/localStorage CREW-KEY)
-           (catch :default _ nil)))
-    {:tool-display (if (#{"hidden" "collapsed" "expanded"} display) (keyword display) :collapsed)
-     :preferred-crew (:crew settings) :new-crew (:crew settings)}))
+                 (try (.getItem js/localStorage CREW-KEY) (catch :default _ nil)))
+        crew (or (:crew cookie) legacy)]
+    (when legacy (persist-settings! {:preferred-crew legacy}))
+    (try (.removeItem js/localStorage CREW-KEY) (catch :default _ nil))
+    {:preferred-crew crew :new-crew crew}))
 
 (declare mounted-el)
 
@@ -279,7 +268,18 @@
                                       (dispatch! {} [[:title/edit]])
                                       (when (= key "Enter") (dispatch! {} [[:title/save]]))))))
     (when (and (= :settings/inside action-name) dom-event) (.stopPropagation dom-event))
-    (when-not (or composer-key? title-key?)
+    (when (= :code/copy action-name)
+      (let [button (.-currentTarget dom-event)
+            code (.querySelector (.-parentElement button) "pre code, pre")
+            text (.-textContent code)]
+        (-> (.writeText (.-clipboard js/navigator) text)
+            (.then (fn []
+                     (set! (.-innerHTML button) "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M4 12l5 5L20 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg><span class=\"sr-only\">Copied</span>")
+                     (.setAttribute button "aria-label" "Copied")
+                     (js/setTimeout (fn []
+                                      (set! (.-innerHTML button) "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M8 4h12v15H8zM4 8H2v13h14v-2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg><span class=\"sr-only\">Copy</span>")
+                                      (.setAttribute button "aria-label" "Copy code")) 1500))))))
+    (when-not (or composer-key? title-key? (= :code/copy action-name))
     (doseq [action handler-data]
       (let [before @store
             after (swap! store actions/apply-action action event)]
@@ -296,7 +296,7 @@
             (send-message! (:token after) (:current before) (:draft before))
             (create-session! (:token after) (:new-crew before) (:draft before)))
           (focus-composer!))
-        (when (#{:tool-display/set :settings/crew} (first action))
+        (when (= :settings/crew (first action))
           (persist-settings! after))
         (when (= :title/edit (first action))
           (some-> @mounted-el (.querySelector "input.session-label") (.focus)))

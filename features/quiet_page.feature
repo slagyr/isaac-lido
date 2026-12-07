@@ -80,7 +80,6 @@ Feature: A quieter page
       | element             | text               |
       | li.tool-call.failed | rm -rf /greenhouse |
 
-  @wip
   Scenario: an opened card shows its result with a copy button
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:

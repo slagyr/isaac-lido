@@ -130,15 +130,14 @@ arguments); `tool-result` pairs by id with status and a short output excerpt.
 Consecutive tool calls fold into one muted line; click it to list each call,
 then click a call to read its result. Errors open the run automatically and
 mark the failed call in coral. While a call is running, the line shows a spinner.
-The header's Settings gear opens a sheet with Tool calls: Hidden (a small
-used-N-tools count), Collapsed (default), or Expanded (all rows visible).
-The sheet also chooses the default crew for new sessions, including the host
-default. Close it with Escape, the close button, or a click outside. Both
-choices are stored as URL-encoded JSON in the `lido_settings` cookie (scoped to
-`/lido`, one-year lifetime, SameSite=Lax, Secure over HTTPS). Previous choices
-in `isaac.lido/tool-display` and `isaac.lido/crew` local storage move to the
-cookie on first load; the sign-in token remains in local storage and is never
-included in that cookie. Reopening the session restores
+The account menu opens a settings sheet choosing the default crew for new sessions,
+including the host default. Close it with Escape, the close button, or a click
+outside. That choice is stored as URL-encoded JSON in the `lido_settings` cookie
+(scoped to `/lido`, one-year lifetime, SameSite=Lax, Secure over HTTPS).
+The previous `isaac.lido/crew` local storage choice moves to the cookie on
+first load; old tool display choices in the cookie are ignored. The sign-in
+token remains in local storage and is never included in that cookie.
+Reopening the session restores
 these calls from the chronicle. Assistant replies render safe markdown (headings, lists,
 links, quotes, emphasis and code fences); code and opened read/grep results
 receive syntax colors (including Gherkin fences tagged `gherkin`, `feature`,

@@ -15,8 +15,6 @@
 (defn open-page [session crew]
   (g/assoc! :page (assoc actions/initial-state :token "feature-token" :current session :session-crew crew)))
 
-(defn tool-display [level]
-  (g/update! :page assoc :tool-display (keyword level)))
 
 (defn messages [table]
   (g/update! :page assoc :messages
@@ -102,7 +100,6 @@
 (defgiven "the page lists the sessions:" isaac.lido.page-steps/sessions)
 (defgiven "the page holds a reply from {crew:string}:" isaac.lido.page-steps/reply)
 (defgiven "the page has session {session:string} open with {crew:string}" isaac.lido.page-steps/open-page)
-(defgiven "the page's tool display is {level:string}" isaac.lido.page-steps/tool-display)
 (defgiven "the page holds the messages:" isaac.lido.page-steps/messages)
 (defwhen "the page renders the conversation" isaac.lido.page-steps/render-page)
 (defwhen #"the page applies the action (\[.+\])" isaac.lido.page-steps/apply-page-action)

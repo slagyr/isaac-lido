@@ -25,7 +25,7 @@
      {:title "An error" :state (f/open [f/question {:role :error :text "The model didn't answer: quota exceeded."}])}]}
 
    {:id "tool-calls" :group "Conversation" :label "Tool calls"
-    :lede "Consecutive tool calls fold into one line. The reader picks how much shows in settings: hidden, collapsed (the default) or expanded."
+    :lede "Consecutive tool calls fold into one line. Open the run to see its cards, then open a card to read and copy its result."
     :view :transcript
     :sections
     [{:title "One call, collapsed" :state (f/open [f/read-call])}
@@ -39,25 +39,16 @@
      {:title "A call still running" :state (f/open [f/read-call f/running-call])}
      {:title "A failed call" :meta "A failure opens its run and its result."
       :state (f/open [f/read-call (assoc f/failed-call :open? true)] {:open-runs #{"t1"}})}
-     {:title "A long result" :meta "Results scroll past 18rem."
-      :state (f/open [(assoc f/grep-call :id "t1" :open? true :result f/long-result)] {:open-runs #{"t1"}})}
-     {:title "Setting: hidden" :state (f/open f/tools {:tool-display :hidden})}
-     {:title "Setting: expanded" :state (f/open f/tools {:tool-display :expanded})}
-     {:title "Candidate look: card" :look "card"
-      :meta "Proposal. An opened run is one bordered card; a line between calls; results in a code panel."
-      :state (f/open [f/read-call (assoc f/edit-call :open? true) (assoc f/failed-call :open? true)] {:open-runs #{"t1"}})}
-     {:title "Candidate look: timeline" :look "timeline"
-      :meta "Proposal. No box; calls hang off a thin line with a dot each; results in a rounded panel."
-      :state (f/open [f/read-call (assoc f/edit-call :open? true) (assoc f/failed-call :open? true)] {:open-runs #{"t1"}})}
-     {:title "Candidate look: chips" :look "chips"
-      :meta "Proposal. The folded run is a pill; each call is its own small card; a result opens inside it."
-      :state (f/open [f/read-call (assoc f/edit-call :open? true) (assoc f/failed-call :open? true)] {:open-runs #{"t1"}})}]}
+     {:title "A long result" :meta "Results scroll past 16rem."
+      :state (f/open [(assoc f/grep-call :id "t1" :open? true :result f/long-result)] {:open-runs #{"t1"}})}]}
 
    {:id "replies" :group "Conversation" :label "Replies"
     :lede "Replies render Markdown, with code highlighted (Clojure, Gherkin and more)."
     :view :transcript
     :sections
     [{:title "Code" :state (f/open [{:role :assistant :text f/reply}])}
+     {:title "Copy button" :meta "Hover or focus the code to reveal the copy button."
+      :state (f/open [{:role :assistant :text f/reply}])}
      {:title "Gherkin and a list" :state (f/open [{:role :assistant :text f/gherkin-reply}])}
      {:title "Headings, links and quotes"
       :state (f/open [{:role :assistant :text "## Tonight\n\nThe [tide tables](https://example.com/tides) say high water at 21:40.\n\n> Keep the north lantern lit until the ferry docks.\n\n1. Refill the north lantern\n2. Log the fuel\n3. Check the fog horn"}])}]}

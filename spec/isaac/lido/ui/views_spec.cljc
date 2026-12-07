@@ -73,11 +73,17 @@
       (should-not (find-first :svg.ship tree))))
 
   (it "shows tool status and results in a card"
-    (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "call-1" :tool "fs__grep"
+    (let [tree (sut/transcript {:open-runs #{"call-1" "1"} :messages [{:role :tool :id "call-1" :tool "fs__grep"
                                             :summary "grep lettuce" :status "error" :result "No matches" :open? true}]})]
       (should-contain "grep lettuce" (texts tree))
       (should-contain "No matches" (texts tree))
       (should-contain "✗" (texts tree))))
+
+  (it "puts a copy control beside highlighted code, without adding text to the code"
+    (let [tree (sut/transcript {:messages [{:role :assistant :text "```clojure\n(plant :beets)\n```"}]})]
+      (should (find-first :div.code-block tree))
+      (should= "Copy code" (get-in (find-first :button.copy-code tree) [1 :aria-label]))
+      (should= "(plant :beets)" (apply str (texts (find-first :pre tree))))))
 
   (it "formats assistant replies without formatting the user's own words"
     (let [tree (sut/transcript {:messages [{:role :assistant :text "## Harvest"}
@@ -86,7 +92,7 @@
       (should-contain "## plain" (texts tree))))
 
   (it "colors opened read results but keeps errors coral"
-    (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "1" :tool "fs__read" :status "ok"
+    (let [tree (sut/transcript {:open-runs #{"call-1" "1"} :messages [{:role :tool :id "1" :tool "fs__read" :status "ok"
                                             :result "(plant :beets)" :open? true}
                                            {:role :tool :id "2" :tool "fs__read" :status "error"
                                             :result "Failed :beets" :open? true}]})]
@@ -94,7 +100,7 @@
       (should-contain "Failed :beets" (texts tree))))
 
   (it "marks added and removed lines in an opened edit diff"
-    (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "1" :tool "fs__edit" :status "ok"
+    (let [tree (sut/transcript {:open-runs #{"call-1" "1"} :messages [{:role :tool :id "1" :tool "fs__edit" :status "ok"
                                             :result "-old\n+new" :open? true}]})]
       (should (find-first :span.diff-removed tree))
       (should (find-first :span.diff-added tree))))

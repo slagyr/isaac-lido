@@ -84,7 +84,6 @@ Feature: Replies read like a page
       | p       | <img src=x onerror=alert(1)> is not a turnip |
     And the page shows no "img" element
 
-  @wip
   Scenario: a code block has a copy button
     Given the page holds a reply from "cordelia":
       """
