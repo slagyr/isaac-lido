@@ -111,10 +111,19 @@
        :body (java.io.ByteArrayInputStream. (fs/read-bytes fs* (.getCanonicalPath file) 0 (fs/size fs* (.getCanonicalPath file))))}
       not-found)))
 
+(declare nonnegative-integer)
+
 (defn list-sessions-handler [request]
-  (let [q (or (get-in request [:query-params "q"])
-              (get (codec/form-decode (or (:query-string request) "")) "q"))]
-    (json-response 200 {:sessions (sessions/list-sessions (store/registered-store) q)})))
+  (let [query (merge (when (seq (:query-string request)) (codec/form-decode (:query-string request)))
+                     (:query-params request))
+        crew (get query "crew")
+        raw-limit (get query "limit")
+        limit (if raw-limit (nonnegative-integer raw-limit) 5)]
+    (if crew
+      (if (or (nil? limit) (zero? limit))
+        (json-response 400 {:error "invalid pagination query"})
+        (json-response 200 (sessions/crew-sessions (store/registered-store) crew (min 200 limit))))
+      (json-response 200 {:sessions (sessions/list-sessions (store/registered-store) (get query "q"))}))))
 
 (defn create-session-handler [request]
   (let [{:strs [title crew]} (json/parse-string (if (string? (:body request)) (:body request) (slurp (:body request))))
@@ -154,7 +163,7 @@
         (json-response 404 {:error "session not found"})))))
 
 (defn crews-handler [request]
-  (json-response 200 (sessions/crews (or (:config request) (config/snapshot "Lido HTTP request entry")))))
+  (json-response 200 (sessions/crews (or (:config request) (config/snapshot "Lido HTTP request entry")) (store/registered-store))))
 
 (defonce ^:private turn-executor
   (Executors/newCachedThreadPool

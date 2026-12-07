@@ -15,7 +15,12 @@
 
 (def base
   {:token "proto" :now now :hour 10 :sessions sessions
-   :crews ["cordelia" "atticus" "bramble"] :host-crew "cordelia" :new-crew "cordelia"})
+   :crews ["cordelia" "atticus" "bramble"]
+   :crew-updated {"cordelia" (ago 2) "atticus" (ago 95)}
+   :crew-sessions {"cordelia" {:sessions (filterv #(= "cordelia" (:crew %)) sessions) :more true}
+                   "atticus" {:sessions (filterv #(= "atticus" (:crew %)) sessions) :more false}
+                   "bramble" {:sessions [] :more false}}
+   :host-crew "cordelia" :new-crew "cordelia"})
 
 (defn state
   "A page state: the page's initial state, the base mocks, then `overrides`."
@@ -28,7 +33,7 @@
   ([messages overrides]
    (state (merge {:current "lido-beacon" :session-crew "cordelia" :messages messages
                   ;; older messages exist, so no "Start of the session" line
-                  :session/before 1} overrides))))
+                  :session/before 1 :open-crew "cordelia"} overrides))))
 
 (def read-result
   "(ns marigold.beacon)\n\n(defn lit? [beacon]\n  (= :on (:state beacon)))\n\n;; fuel is checked at dusk\n(def dusk-check 18)")

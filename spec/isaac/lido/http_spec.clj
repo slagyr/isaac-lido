@@ -154,6 +154,18 @@
         (sut/open-session-handler {:route-params {:id "beacon"}})
         (should= ["beacon" {:limit 50}] (last @calls)))))
 
+  (it "validates crew pagination and caps it at 200"
+    (let [calls (atom [])]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    isaac.lido.sessions/crew-sessions (fn [_ crew limit]
+                                                        (swap! calls conj [crew limit]) {:sessions [] :more false})]
+        (doseq [query ["crew=cordelia&limit=0" "crew=cordelia&limit=hi" "crew=cordelia&limit=-1"]]
+          (should= 400 (:status (sut/list-sessions-handler {:query-string query}))))
+        (should= [] @calls)
+        (sut/list-sessions-handler {:query-string "crew=cordelia"})
+        (sut/list-sessions-handler {:query-string "crew=cordelia&limit=900"})
+        (should= [["cordelia" 5] ["cordelia" 200]] @calls))))
+
   (it "trims a title and clears it with whitespace"
     (let [session (atom {:id "beacon" :crew "cordelia"})]
       (with-redefs [store/registered-store (fn [] :sessions)

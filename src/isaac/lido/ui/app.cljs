@@ -88,10 +88,26 @@
           #(when (= generation @search-generation)
              (swap! store actions/apply-action [:sessions/loaded] {:value (:sessions %)})))))
 
+(defonce crew-generations (atom {}))
+
+(defn load-crew-sessions! [token crew limit]
+  (let [generation (get (swap! crew-generations update crew (fnil inc 0)) crew)]
+    (swap! store actions/apply-action [:crew-sessions/loading crew] {})
+    (api! token (str "/lido/api/sessions?crew=" (js/encodeURIComponent crew) "&limit=" limit) {}
+          #(when (= generation (get @crew-generations crew))
+             (swap! store actions/apply-action [:crew-sessions/loaded]
+                    {:value (assoc % :crew crew :limit limit)})))))
+
+(defn refresh-crews! [token]
+  (api! token "/lido/api/crews" {}
+        #(do (swap! store actions/apply-action [:crews/loaded] {:value %})
+             (when-let [crew (:open-crew @store)]
+               (load-crew-sessions! token crew (or (get-in @store [:crew-sessions crew :limit]) 5))))))
+
 (defn load-sessions! [token]
   (load-session-list! token)
   (api! token "/lido/api/settings" {} #(swap! store actions/apply-action [:settings/loaded] {:value %}))
-  (api! token "/lido/api/crews" {} #(swap! store actions/apply-action [:crews/loaded] {:value %})))
+  (refresh-crews! token))
 
 (defonce session-generation (atom 0))
 (defonce history-request (atom false))
@@ -102,7 +118,7 @@
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (= id (:current @store))
            (swap! store actions/apply-action [:session/loaded] {:value %})
-           (load-session-list! token)
+           (refresh-crews! token)
            (focus-composer!))))
 
 (declare send-message!)
@@ -117,6 +133,7 @@
             (do (swap! store update :messages conj {:role :user :text text})
                 (send-message! token (:id session) text))
             (open-session! token (:id session)))
+          (refresh-crews! token)
           (focus-composer!))))
 
 (defn- save-title! [token id title]
@@ -149,7 +166,7 @@
       (reload-current!))
     (when (and (= "turn-end" (:type event)) (= (:session event) (:current before)))
       (swap! store assoc :started? false)
-      (load-session-list! (:token @store)))))
+      (refresh-crews! (:token @store)))))
 
 (defn- read-stream! [reader generation pending]
   (when (= generation @stream-generation)
@@ -267,7 +284,7 @@
                                     (if (= :title/activate action-name)
                                       (dispatch! {} [[:title/edit]])
                                       (when (= key "Enter") (dispatch! {} [[:title/save]]))))))
-    (when (and (= :settings/inside action-name) dom-event) (.stopPropagation dom-event))
+    (when (and (#{:settings/inside :search/inside} action-name) dom-event) (.stopPropagation dom-event))
     (when (= :code/copy action-name)
       (let [button (.-currentTarget dom-event)
             code (.querySelector (.-parentElement button) "pre code, pre")
@@ -325,6 +342,15 @@
           (open-session! (:token after) (second action)))
         (when (= :session/open (first action)) (focus-composer!))
         (when (= :session/close (first action)) (focus-composer!))
+        (when (= :session/new (first action)) (focus-composer!))
+        (when (= :crew/open (first action))
+          (when-let [crew (:open-crew after)]
+            (load-crew-sessions! (:token after) crew 5)))
+        (when (= :crew-sessions/more (first action))
+          (let [crew (second action)]
+            (load-crew-sessions! (:token after) crew (+ 10 (or (get-in after [:crew-sessions crew :limit]) 5)))))
+        (when (= :search/open (first action))
+          (some-> @mounted-el (.querySelector ".session-search") (.focus)))
         (when (= :search/set (first action))
           (when @search-timer (js/clearTimeout @search-timer))
           (swap! search-generation inc)
@@ -345,7 +371,8 @@
                      (fn [event]
                        (when (= "Escape" (.-key event))
                          (cond (:settings-open? @store) (dispatch! {} [[:settings/close]])
-                               (:user-menu-open? @store) (dispatch! {} [[:user-menu/close]])))))
+                               (:user-menu-open? @store) (dispatch! {} [[:user-menu/close]])
+                               (:search-open? @store) (dispatch! {} [[:search/close]])))))
   (.addEventListener js/document "click"
                      (fn [event]
                        (when (and (:user-menu-open? @store)

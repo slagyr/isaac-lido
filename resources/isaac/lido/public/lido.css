@@ -265,3 +265,42 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .copy-code svg { width: 1rem; height: 1rem; }
 .code-block:hover .copy-code, .copy-code:focus-visible { opacity: 1; }
 @media (hover: none) { .copy-code { opacity: 1; } }
+
+/* Crew navigation and search */
+.crew-list, .crew-sessions, .search-results { list-style: none; padding: 0; margin: 0; }
+.crew-list { flex: 1; display: block; }
+.crew-list > .crew { display: block; padding: 0; cursor: default; }
+.crew-head { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; background: transparent; padding: .4rem .5rem; }
+.crew-head:hover, .crew.open > .crew-head { background: var(--panel); }
+.crew-name { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chevron { color: var(--muted); }
+.crew-body { margin: 0 0 .6rem 1.35rem; padding-left: .65rem; border-left: 2px solid var(--line); }
+.crew-body button { background: transparent; color: var(--accent); font-size: .8rem; padding: .25rem .5rem; min-height: 2rem; }
+.crew-sessions li { padding: .45rem .55rem; cursor: pointer; }
+.crew-sessions .session-origin { display: block; color: var(--muted); font-size: .75rem; }
+.crew-sessions .session-title { display: block; }
+.crew-body .empty { margin: .4rem; font-size: .85rem; }
+.sessions-head { gap: .35rem; }
+.sessions-head .site-title { flex: 1; }
+.sessions-head .host-icon { width: 1.6rem; height: 1.6rem; object-fit: contain; }
+.sessions-head button { min-width: 2rem; padding: 0; background: transparent; color: var(--accent); }
+.session-controls { position: absolute; top: .5rem; left: .75rem; right: .75rem; z-index: 3;
+  background: transparent; border: 0; min-height: 2.75rem; padding: 0; pointer-events: none; }
+.session-controls > * { pointer-events: auto; }
+.session-crew-label { background: color-mix(in srgb, var(--panel) 85%, transparent); padding: .35rem .7rem;
+  border-radius: 1rem; min-width: 0; }
+.conversation > .transcript, .conversation > .home { padding-top: 4.25rem; }
+.search-backdrop { position: fixed; inset: 0; z-index: 15; background: color-mix(in srgb, var(--ink) 45%, transparent);
+  display: flex; align-items: flex-start; justify-content: center; padding: 12vh 1rem 1rem; }
+.search-dialog { width: min(100%, 38rem); background: var(--panel); border-radius: 1rem; padding: 1rem;
+  box-shadow: 0 8px 28px var(--shadow-menu); }
+.search-label { font-weight: 700; display: inline-block; margin-bottom: .75rem; }
+.search-close { float: right; }
+.search-results { max-height: 55vh; overflow: auto; margin-top: .75rem; }
+.search-results > li { display: flex; gap: .6rem; align-items: center; padding: .4rem; cursor: pointer; }
+.search-results > li:hover { background: var(--sidebar); }
+@media (max-width: 760px) {
+  .sessions { top: 0; max-height: none; }
+  .session-controls { left: .5rem; }
+  .session-crew-label { margin-left: .4rem; }
+}

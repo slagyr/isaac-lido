@@ -16,19 +16,19 @@
 
 (describe "page views"
 
-  (context "session list"
-
-    (it "says there are no sessions yet"
-      (should-contain "No sessions yet." (texts (sut/session-list actions/initial-state))))
-
-    (it "lists sessions by title, marking the current one"
-      (let [tree (sut/session-list {:sessions [{:id "zc-1" :label "Star charts" :crew "cordelia"} {:id "zc-2" :label "New session" :crew "atticus"}] :current "zc-2"})]
-        (should-contain "Star charts" (texts tree))
-        (should-contain "New session" (texts tree))
+  (context "crew sidebar"
+    (it "shows crew names and a way to start a session"
+      (let [tree (sut/session-list {:crews ["cordelia" "atticus"]})]
+        (should-contain "cordelia" (texts tree))
         (should-contain "atticus" (texts tree))
-        (should= "current" (-> (filter #(and (vector? %) (= "zc-2" (:replicant/key (second %))))
-                                       (tree-seq #(or (vector? %) (seq? %)) seq tree))
-                               first second :class)))))
+        (should= [[:session/new]] (get-in (find-first :button.new-session tree) [1 :on :click]))))
+
+    (it "shows only the open crew's sessions with a show-more control"
+      (let [tree (sut/session-list {:crews ["cordelia" "atticus"] :open-crew "cordelia"
+                                    :crew-sessions {"cordelia" {:sessions [{:id "beacon" :label "Beacon"}] :more true}}})]
+        (should-contain "Beacon" (texts tree))
+        (should= "Show more" (last (find-first :button.show-more tree)))
+        (should (find-first :span.crew-name tree)))))
 
   (context "composer"
 
@@ -49,7 +49,7 @@
       (should= "button" (get-in label [1 :role]))
       (should= "Beacon" (get-in editor [1 :value]))
       (should= [[:title/key]] (get-in editor [1 :on :keydown]))
-      (should-not (find-first :span.session-label (sut/page (assoc state :current nil) [])))))
+      (should= "New session" (last (find-first :span.session-label (sut/page (assoc state :current nil) []))))))
 
   (it "gives a crew the same palette color each time"
     (should= (sut/crew-color "cordelia") (sut/crew-color "cordelia"))
@@ -134,20 +134,6 @@
     (it "lays out sessions, the conversation and the widgets"
       (let [tree (sut/page (assoc actions/initial-state :token "phone-secret") [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])]
         (should= :div.lido (first tree))
-        (should-contain "No sessions yet." (texts tree))
+        (should-contain "New session" (texts tree))
         (should-contain "Beacon" (texts tree))
-        (should= "Account" (get-in (find-first :button.account-button tree) [1 :aria-label])))))  (it "choosing a session is an event and New chat returns to the deck"
-    (let [tree (sut/session-list {:sessions [{:id "lido-one" :title "Beacon"}]})
-          item (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
-                    (filter #(and (vector? %) (= "lido-one" (:replicant/key (second %))))) first)
-          button (find-first :button tree)]
-      (should= [[:session/open "lido-one"]] (get-in item [1 :on :click]))
-      (should= [[:session/close]] (get-in button [1 :on :click]))))
-
-  (it "shows a search box and a crew picker in the composer, not a new-session form"
-    (let [tree (sut/composer {:new-crew "cordelia" :crews ["atticus" "cordelia"] :picker? true})]
-      (should-not (find-first :select tree))
-      (should-contain "cordelia" (texts tree))
-      (should (find-first :button tree))
-      (should= [[:search/set]] (get-in (find-first :input (sut/session-list {:sessions []})) [1 :on :input]))))
-)
+        (should= "Account" (get-in (find-first :button.account-button tree) [1 :aria-label]))))))

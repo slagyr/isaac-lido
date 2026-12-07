@@ -23,6 +23,32 @@
   (before (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
           (widgets/clear!))
 
+  (it "opens one crew at a time, pages it, and starts a session with its crew"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia" "atticus"]
+                             :host-crew "cordelia"))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (.click (.querySelector el ".crew-head"))
+      (should= "cordelia" (:open-crew @sut/store))
+      (swap! sut/store actions/apply-action [:crew-sessions/loaded]
+             {:value {:crew "cordelia" :sessions [{:id "lido-beacon" :label "Beacon"}] :more true :limit 5}})
+      (should= "Beacon" (text-of el ".crew-sessions .session-title"))
+      (.click (.querySelector el ".show-more"))
+      (should= "cordelia" (:open-crew @sut/store))
+      (.click (.querySelector el ".crew:nth-child(2) .crew-head"))
+      (should= "atticus" (:open-crew @sut/store))
+      (should= nil (.querySelector el ".show-more"))
+      (.click (.querySelector el ".crew-new"))
+      (should= "atticus" (:new-crew @sut/store))
+      (should= nil (:current @sut/store))))
+
+  (it "opens the active session's crew when the session loads"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia" "atticus"]
+                             :current "lido-beacon"))
+    (swap! sut/store actions/apply-action [:session/loaded]
+           {:value {:id "lido-beacon" :crew "cordelia" :messages []}})
+    (should= "cordelia" (:open-crew @sut/store)))
+
   (it "grows for a pasted draft, caps its height and shrinks after send"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
     (let [el (js/document.createElement "div")]
@@ -106,7 +132,7 @@
 
   (it "renders the session list, conversation and composer into the DOM"
     (let [el (mounted)]
-      (should= "No sessions yet." (text-of el ".sessions .empty"))
+      (should= "Isaac" (text-of el ".sessions .site-title"))
       (should (.querySelector el ".composer textarea"))
       (should= nil (.querySelector el ".composer button[type=submit]:not(.phone-send)"))
       (should= nil (.querySelector el ".widgets"))))
@@ -174,7 +200,8 @@
   (it "clicking the label edits it, Enter saves to the sidebar, Escape cancels and blur saves"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
                              :session-label "Beacon" :session-title "Beacon"
-                             :session-crew "cordelia" :sessions [{:id "lido-beacon" :label "Beacon" :title "Beacon" :crew "cordelia"}]))
+                             :session-crew "cordelia" :crews ["cordelia"] :open-crew "cordelia"
+                             :crew-sessions {"cordelia" {:sessions [{:id "lido-beacon" :label "Beacon" :title "Beacon" :crew "cordelia"}]}}))
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
       (.click (.querySelector el ".session-label"))

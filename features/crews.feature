@@ -27,7 +27,6 @@ Feature: The crew sidebar
       | model | echo            |
       | soul  | You are Bramble |
 
-  @wip
   Scenario: crews are ordered by their latest activity on any comm
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |
@@ -46,7 +45,6 @@ Feature: The crew sidebar
       | updated.cordelia | "2026-12-02T10:00:00Z" |
       | default          | "cordelia"             |
 
-  @wip
   Scenario: a crew's sessions come from every comm, newest first
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |
@@ -64,7 +62,6 @@ Feature: The crew sidebar
       | sessions.2.id   | "lido-beacon" |
       | sessions.0.crew | "cordelia"    |
 
-  @wip
   Scenario: a crew's list stops at five unless asked for more
     Given the following sessions exist:
       | name   | crew     | updated-at           |
@@ -88,7 +85,6 @@ Feature: The crew sidebar
       | sessions.5.id | "tide-1" |
       | more          | false    |
 
-  @wip
   Scenario: opening a crew lists its sessions under it
     Given the page applies the action [:crews/loaded] with:
       """
@@ -107,7 +103,6 @@ Feature: The crew sidebar
       | span.session-title | Is the beacon lit? |
       | span.session-title | Beacon maintenance |
 
-  @wip
   Scenario: a crew with more sessions offers Show more
     Given the page applies the action [:crews/loaded] with:
       """
@@ -122,7 +117,6 @@ Feature: The crew sidebar
       | element          | text      |
       | button.show-more | Show more |
 
-  @wip
   Scenario: opening an open crew closes it
     Given the page applies the action [:crews/loaded] with:
       """
@@ -136,7 +130,6 @@ Feature: The crew sidebar
     When the page applies the action [:crew/open "cordelia"]
     Then the page shows no "span.session-title" element
 
-  @wip
   Scenario: a crew's New session button starts a session with that crew
     Given the page applies the action [:crews/loaded] with:
       """
@@ -147,7 +140,6 @@ Feature: The crew sidebar
       | element           | text    |
       | span.session-crew | atticus |
 
-  @wip
   Scenario: the sidebar's New session button starts a session with the default crew
     Given the page applies the action [:crews/loaded] with:
       """
@@ -158,7 +150,6 @@ Feature: The crew sidebar
       | element           | text     |
       | span.session-crew | cordelia |
 
-  @wip
   Scenario: the search button opens a search over every session
     Given the page applies the action [:crews/loaded] with:
       """

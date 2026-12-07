@@ -71,6 +71,23 @@
     (dotimes [i 52] (store/open-session! @store* (str "ship-" i) {:crew "cordelia"}))
     (should= 50 (count (sut/list-sessions @store* "ship-"))))
 
+  (it "orders crews by latest session, breaking ties by name and leaving empty crews last"
+    (store/open-session! @store* "a" {:crew "atticus" :origin {:kind :discord}})
+    (store/open-session! @store* "c" {:crew "cordelia" :origin {:kind :cli}})
+    (let [result (sut/crews (assoc @config :crew {"bramble" {} "atticus" {} "cordelia" {}}) @store*)]
+      (should= ["atticus" "cordelia" "bramble"] (:crews result))
+      (should= #{"atticus" "cordelia"} (set (keys (:updated result))))))
+
+  (it "pages every comm for a crew and reports whether more exist"
+    (dotimes [i 7]
+      (store/open-session! @store* (str "tide-" i) {:crew "cordelia" :origin {:kind :discord}}))
+    (store/open-session! @store* "other" {:crew "atticus"})
+    (let [page (sut/crew-sessions @store* "cordelia" 5)]
+      (should= 5 (count (:sessions page)))
+      (should= true (:more page))
+      (should= "discord" (:comm (first (:sessions page)))))
+    (should= false (:more (sut/crew-sessions @store* "cordelia" 10))))
+
   (it "reads the full conversation and ignores tool messages"
     (store/open-session! @store* "lido-beacon" {:crew "cordelia"})
     (store/append-message! @store* "lido-beacon" {:role "user" :content "Is it lit?"})
@@ -139,4 +156,4 @@
              (:messages (sut/open-session @store* "beacon"))))
 
   (it "lists sorted crews and the configured default"
-    (should= {:crews ["atticus" "cordelia"] :default "cordelia"} (sut/crews @config))))
+    (should= {:crews ["atticus" "cordelia"] :updated {} :default "cordelia"} (sut/crews @config @store*))))

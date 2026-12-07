@@ -61,32 +61,42 @@
      {:title "With the ack" :state (f/open [f/question] {:busy? true :ack (:text f/ack)})}]}
 
    {:id "composer" :group "Page" :label "Composer"
-    :lede "Where the reader writes. In a new session it carries the crew to talk to."
+    :lede "Writing to the crew selected in the sidebar."
     :view :composer
     :sections
     [{:title "A new session" :state (f/state {})}
-     {:title "A new session, picking the crew" :space 190 :state (f/state {:picker? true})}
      {:title "An open session" :state (f/open [])}
-     {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel.\nThen check the fog horn."})}
-     {:title "While the crew works" :meta "Send is off until the turn ends."
-      :state (f/open [] {:draft "And the south pier?" :busy? true})}]}
+     {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel."})}
+     {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}]}
 
    {:id "sidebar" :group "Page" :label "Sidebar"
-    :lede "The sessions down the left. (The crew sidebar is coming; its states land here when it does.)"
+    :lede "Crews by latest activity; expand one to see sessions from every comm."
     :view :sessions
     :sections
-    [{:title "Sessions, one open" :state (f/state {:current "lido-beacon"})}
-     {:title "The open session working" :state (f/state {:current "lido-beacon" :busy? true})}
-     {:title "Searching" :state (f/state {:search "lantern" :sessions [(nth f/sessions 2)]})}
-     {:title "No sessions" :state (f/state {:sessions []})}]}
+    [{:title "A crew open, with more sessions" :state (f/state {:open-crew "cordelia" :current "lido-beacon"})}
+     {:title "The open session working" :state (f/state {:open-crew "cordelia" :current "lido-beacon" :busy? true})}
+     {:title "Loading sessions" :state (f/state {:open-crew "cordelia" :crew-sessions {"cordelia" {:loading? true}}})}
+     {:title "Show more loaded" :state (f/state {:open-crew "cordelia" :crew-sessions (assoc-in (:crew-sessions f/base) ["cordelia" :more] false)})}
+     {:title "A crew with one session" :state (f/state {:open-crew "atticus"})}
+     {:title "A crew with none" :state (f/state {:open-crew "bramble"})}
+     {:title "All closed" :state (f/state {})}]}
 
-   {:id "top-bar" :group "Page" :label "Top bar and settings"
-    :lede "The bar across the top, and the settings sheet it opens. Desktop only here: the page's layout follows the window, so phone width is on Screens."
+   {:id "top-bar" :group "Page" :label "Floating title and menu"
+    :lede "The title and account controls float over the conversation."
     :view :page
     :sections
-    [{:title "Top bar" :height 72 :state (f/open [f/question])}
-     {:title "User menu open" :height 200 :state (f/open [f/question] {:user-menu-open? true})}
+    [{:title "Floating title" :height 250 :state (f/open [f/question])}
+     {:title "User menu open" :height 250 :state (f/open [f/question] {:user-menu-open? true})}
      {:title "Settings open" :height 560 :state (f/open [f/question] {:settings-open? true})}]}
+
+   {:id "search" :group "Page" :label "Search"
+    :lede "Search every session on the host."
+    :view :page
+    :sections
+    [{:title "Empty" :state (f/state {:search-open? true :sessions []})}
+     {:title "Typing" :state (f/state {:search-open? true :search "beacon" :sessions []})}
+     {:title "Results" :state (f/state {:search-open? true :search "beacon"})}
+     {:title "No results" :state (f/state {:search-open? true :search "mermaid" :sessions []})}]}
 
    {:id "home" :group "Page" :label "Home"
     :lede "The empty screen of a new session: a greeting, starters, and the composer to start one by typing."
@@ -100,14 +110,4 @@
     :view :sign-in
     :sections
     [{:title "Sign in" :state (f/state {:token nil})}
-     {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}
-
-   {:id "crew-sidebar" :group "Proposals" :label "Crew sidebar"
-    :lede "Sketch of the crew sidebar (bean coming): crews by latest activity, one open at a time with its five newest sessions from every comm, Show more, and a New session button per crew. The top New session goes to the default crew."
-    :view :proposal/crew-sidebar
-    :sections
-    [{:title "A crew open, with more sessions" :state {:open "cordelia" :current "lido-beacon" :more? true}}
-     {:title "The open session working" :state {:open "cordelia" :current "lido-beacon" :more? true :busy? true}}
-     {:title "A crew with one session" :state {:open "atticus"}}
-     {:title "A crew with none" :state {:open "bramble"}}
-     {:title "All closed" :state {}}]}])
+     {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}])

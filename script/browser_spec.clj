@@ -75,6 +75,19 @@
     (do (reset! opened-harbor true)
         {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"})
     (= uri "/lido/api/sessions/lido-new") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"}
+    (and (= uri "/lido/api/sessions") (str/starts-with? (or query-string "") "crew="))
+    (let [crew (second (re-find #"crew=([^&]+)" query-string))
+          limit (or (some-> (re-find #"limit=(\d+)" query-string) second parse-long) 5)
+          sessions (if (= crew "cordelia")
+                     [{:id "lido-beacon" :label "Beacon" :crew crew :comm "lido"}
+                      {:id "discord-417" :label "Lantern" :crew crew :comm "discord"}
+                      {:id "extra" :label "Extra" :crew crew :comm "cli"}
+                      {:id "four" :label "Fourth" :crew crew :comm "cli"}
+                      {:id "five" :label "Fifth" :crew crew :comm "cli"}
+                      {:id "six" :label "Sixth" :crew crew :comm "cli"}]
+                     [{:id "harbor" :label "Harbor" :crew crew :comm "cli"}])]
+      {:status 200 :headers {"Content-Type" "application/json"}
+       :body (cheshire.core/generate-string {:sessions (vec (take limit sessions)) :more (> (count sessions) limit)})})
     (= uri "/lido/api/sessions")
     (if (= :post request-method)
       (do (reset! observed-session-request {:authorization (get headers "authorization") :body (slurp body)})

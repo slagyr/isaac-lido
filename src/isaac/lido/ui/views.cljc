@@ -21,23 +21,51 @@
   [:span.avatar {:style {:background-color (crew-color crew)} :aria-hidden "true"}
    (str/upper-case (subs (or (not-empty crew) "?") 0 1))])
 
-(defn session-list [{:keys [sessions current search now busy? menu?]}]
+(defn- session-row [{:keys [id label crew updated comm]} {:keys [current busy? now]}]
+  [:li {:replicant/key id :class (when (= id current) "current") :on {:click [[:session/open id]]}}
+   [:span.session-meta [:span.session-title (or label "New session")]
+    [:small.session-origin (str (or comm crew) " · " (relative-time updated (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))))]]
+   (when (and busy? (= id current)) [:span.row-spinner {:aria-label "Working"}])])
+
+(defn session-list [{:keys [sessions crews open-crew crew-sessions crew-updated search menu? now text icon] :as state}]
   [:nav.sessions {:class (when menu? "visible")}
    [:header.sessions-head
-    [:h2 "Sessions"]
-    [:button.new-session {:on {:click [[:session/close]]}} "New session"]]
-   [:input.session-search {:type "search" :placeholder "Search all sessions" :aria-label "Search sessions"
-                           :value (or search "") :on {:input [[:search/set]]}}]
-   (if (seq sessions)
-     [:ul
-      (for [{:keys [id label crew updated]} sessions]
-        [:li {:replicant/key id :class (when (= id current) "current") :on {:click [[:session/open id]]}}
-         (avatar crew)
-         [:span.session-meta [:span.session-title (or label "New session")]
-          [:small.session-crew crew]]
-         (when (and busy? (= id current)) [:span.row-spinner {:aria-label "Working"}])
-         [:time.session-time {:datetime updated} (relative-time updated (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date))))]])]
-     [:p.empty "No sessions yet."])])
+    [:span.site-title (get text :title "Isaac")]
+    (when icon [:img.host-icon {:src icon :alt ""}])
+    [:button.new-session {:type "button" :aria-label "New session" :on {:click [[:session/new]]}} "+"]
+    [:button.search-button {:type "button" :aria-label "Search" :on {:click [[:search/open]]}} "⌕"]]
+   [:ul.crew-list
+    (for [crew crews
+          :let [open? (= crew open-crew)
+                {:keys [sessions more loading?]} (get crew-sessions crew)]]
+      [:li.crew {:replicant/key crew :class (when open? "open")}
+       [:button.crew-head {:type "button" :aria-expanded open? :on {:click [[:crew/open crew]]}}
+        (avatar crew) [:span.crew-name crew]
+        [:time.session-time (relative-time (get crew-updated crew) (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date))))]
+        [:span.chevron {:aria-hidden "true"} (if open? "▾" "▸")]]
+       (when open?
+         [:div.crew-body
+          [:button.crew-new {:type "button" :aria-label (str "New session with " crew)
+                             :on {:click [[:session/new crew]]}} "+ New session with " crew]
+          (cond loading? [:p.empty "Loading sessions…"]
+                (seq sessions) [:ul.crew-sessions (map #(session-row % state) sessions)]
+                :else [:p.empty "No sessions yet."])
+          (when more [:button.show-more {:type "button" :on {:click [[:crew-sessions/more crew]]}} "Show more"])])])]])
+
+(defn search-dialog [{:keys [search sessions now] :as state}]
+  [:div.search-backdrop {:on {:click [[:search/close]]}}
+   [:section.search-dialog {:role "dialog" :aria-modal "true" :aria-label "Search every session"
+                            :on {:click [[:search/inside]]}}
+    [:label.search-label {:for "session-search"} "Search every session"]
+    [:button.search-close {:type "button" :aria-label "Close search" :on {:click [[:search/close]]}} "×"]
+    [:input.session-search {:id "session-search" :type "search" :value (or search "")
+                            :on {:input [[:search/set]]}}]
+    (when (seq search)
+      (if (seq sessions)
+        [:ul.search-results (for [{:keys [id crew] :as session} sessions]
+                              [:li {:replicant/key id :on {:click [[:session/open id]]}}
+                               (avatar crew) (session-row session state)])]
+        [:p.empty "No sessions found."]))]])
 
 (defn- tool-icon [tool]
   (cond (str/includes? (or tool "") "grep") "⌕"
@@ -123,7 +151,6 @@
 
 (defn composer [{:keys [draft busy?] :as state}]
   [:form.composer {:on {:submit [[:message/send]]}}
-   (when-not (:current state) (crew-pill state))
    [:textarea {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
                :placeholder (text-setting state :placeholder) :aria-label "Message"               :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
    [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]])
@@ -196,15 +223,18 @@
      [:main.conversation
       [:header.session-controls
        [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
-       [:span.site-title (text-setting state :title)]
-       (when (:current state)
-         [:div.session-crew-label (avatar (:session-crew state)) [:span.session-crew (:session-crew state)]
-          (if (:title-editing? state)
+
+       [:div.session-crew-label
+          (when (:current state) (avatar (:session-crew state)))
+          (when (:current state) (if (:title-editing? state)
             [:input.session-label {:type "text" :aria-label "Session name" :value (or (:title-draft state) "")
                                    :on {:input [[:title/draft]] :keydown [[:title/key]] :blur [[:title/save]]}}]
             [:span.session-label {:role "button" :tabindex 0
                                   :on {:click [[:title/edit]] :keydown [[:title/activate]]}}
-             (or (:session-label state) "New session")])])
+             (or (:session-label state) "New session")]))
+        (when-not (:current state) [:span.session-label "New session"])
+        (when-let [crew (or (:session-crew state) (:new-crew state))]
+          [:span.session-crew crew])]
        [:div.account
         [:button.account-button {:type "button" :aria-label "Account"
                                  :aria-expanded (boolean (:user-menu-open? state))
@@ -217,6 +247,7 @@
           [:div.user-menu
            [:button.user-menu-item {:type "button" :on {:click [[:settings/open]]}} "Settings"]
            [:button.user-menu-item {:type "button" :on {:click [[:sign-out]]}} "Sign out"]])]]
+      (when (:search-open? state) (search-dialog state))
       (when (:settings-open? state)
         [:div.settings-backdrop {:on {:click [[:settings/close]]}}
          [:section.settings-sheet {:role "dialog" :aria-modal "true" :aria-label "Settings"

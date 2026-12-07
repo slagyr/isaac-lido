@@ -108,6 +108,7 @@
 (declare open-session!)
 
 (defn- search-sessions! [el]
+  (.click (.querySelector el ".search-button"))
   (let [search (.querySelector el ".session-search")]
     (set! (.-value search) "harbor")
     (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
@@ -125,19 +126,22 @@
             (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
           (when-state! ::search-again #(= "harbor" (get-in % [:sessions 0 :id]))
             (fn [_]
-              (.dispatchEvent (.querySelector el ".sessions li") (js/Event. "click" #js {:bubbles true}))
+              (.dispatchEvent (.querySelector el ".search-results li") (js/Event. "click" #js {:bubbles true}))
               (when-state! ::search-opened #(and (= "harbor" (:current %))
                                                 (= "harbor" (get-in % [:sessions 0 :id])))
                 (fn [state]
                   (reset! search-opened-state state)
+                  (.click (.querySelector el ".search-button"))
                   (let [search (.querySelector el ".session-search")]
                     (set! (.-value search) "")
                     (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
                   (create-session! el))))))))))
 
 (defn- open-session! [el]
-  (.dispatchEvent (.querySelector el ".sessions li")
-                  (js/Event. "click" #js {:bubbles true}))
+  (.click (.querySelector el ".crew-head"))
+  (when-state! ::crew-loaded #(seq (get-in % [:crew-sessions "cordelia" :sessions]))
+    (fn [_] (.dispatchEvent (.querySelector el ".crew-sessions li")
+                  (js/Event. "click" #js {:bubbles true}))))
   (when-state! ::opened #(seq (:messages %))
     (fn [state]
       (reset! opened-state state)
@@ -159,7 +163,7 @@
                    (reset! widget-authorization authorization)
                    (.setItem js/localStorage "isaac.lido/token" "phone-secret")
                    (let [el (js/document.createElement "div")]
-                     (when-state! ::loaded #(seq (:sessions %))
+                     (when-state! ::loaded #(seq (:crews %))
                        (fn [state]
                          (reset! loaded-state state)
                          (js/setTimeout

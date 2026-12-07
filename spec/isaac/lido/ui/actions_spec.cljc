@@ -151,6 +151,23 @@
       (should= "new" (:current state))
       (should= "new" (get-in state [:sessions 0 :id]))))
 
+  (it "opens one crew, stores its sessions and closes it on a second click"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:crew/open "cordelia"] {})
+                    (sut/apply-action [:crew-sessions/loaded] {:value {:crew "cordelia" :sessions [{:id "beacon"}] :more true}})
+                    (sut/apply-action [:crew/open "atticus"] {}))]
+      (should= "atticus" (:open-crew state))
+      (should= "beacon" (get-in state [:crew-sessions "cordelia" :sessions 0 :id]))
+      (should= nil (:open-crew (sut/apply-action state [:crew/open "atticus"] {})))))
+
+  (it "starts with the chosen crew or the reader default, falling back to the host"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:crews/loaded] {:value {:crews ["cordelia" "atticus"] :default "cordelia"}})
+                    (sut/apply-action [:session/new "atticus"] {}))]
+      (should= "atticus" (:new-crew state))
+      (should= "cordelia" (:new-crew (sut/apply-action state [:session/new] {})))
+      (should= "atticus" (:new-crew (sut/apply-action (assoc state :preferred-crew "atticus") [:session/new] {})))))
+
   (it "searching replaces results and clearing restores Lido sessions"
     (let [state (-> sut/initial-state
                     (sut/apply-action [:sessions/loaded] {:value [{:id "beacon"}]})

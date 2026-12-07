@@ -1,5 +1,6 @@
 (ns isaac.lido.page-steps
   (:require [clojure.string :as str]
+            [clojure.edn :as edn]
             [gherclj.core :as g :refer [defgiven defwhen defthen helper!]]
             [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as views]))
@@ -56,12 +57,18 @@
 (defn render-page []
   (g/assoc! :page-tree (views/page (g/get :page) [])))
 
-(defn apply-page-action [action]
-  (g/update! :page actions/apply-action (read-string action) {})
-  (render-page))
+(defn apply-page-action
+  ([action] (apply-page-action action nil))
+  ([action value]
+   (when-not (g/get :page)
+     (g/assoc! :page (assoc actions/initial-state :token "feature-token")))
+   (g/update! :page actions/apply-action (edn/read-string action)
+              (cond-> {} value (assoc :value (edn/read-string value))))
+   (render-page)))
 (defn sessions [table]
   (g/assoc! :page (assoc actions/initial-state :token "feature-token"
-                         :sessions (mapv #(zipmap (map keyword (:headers table)) %) (:rows table)))))
+                         :sessions (mapv #(zipmap (map keyword (:headers table)) %) (:rows table))
+                         :crews (vec (distinct (map #(nth % 2) (:rows table)))))))
 
 
 (defn- elements [selector]
@@ -103,6 +110,7 @@
 (defgiven "the page holds the messages:" isaac.lido.page-steps/messages)
 (defwhen "the page renders the conversation" isaac.lido.page-steps/render-page)
 (defwhen #"the page applies the action (\[.+\])" isaac.lido.page-steps/apply-page-action)
+(defwhen #"the page applies the action (\[.+\]) with:" isaac.lido.page-steps/apply-page-action)
 (defthen "the page shows:" isaac.lido.page-steps/page-shows)
 (defthen "the page shows no {selector:string} element" isaac.lido.page-steps/page-shows-no)
 

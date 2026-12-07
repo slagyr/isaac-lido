@@ -37,7 +37,8 @@
 (defn- session-view [session-store session]
   (cond-> {:id (:id session) :crew (:crew session) :updated (:updated-at session)
            :label (label session-store session)}
-    (:title session) (assoc :title (:title session))))
+    (:title session) (assoc :title (:title session))
+    (get-in session [:origin :kind]) (assoc :comm (name (get-in session [:origin :kind])))))
 
 (defn list-sessions
   ([session-store] (list-sessions session-store nil))
@@ -52,6 +53,14 @@
           (sort-by :updated-at #(compare %2 %1))
           ((fn [items] (if q (take 50 items) items)))
           (mapv #(session-view session-store %))))))
+
+(defn crew-sessions [session-store crew limit]
+  (let [items (->> (store/list-sessions session-store)
+                   (filter #(= crew (some-> (:crew %) name)))
+                   (sort-by (juxt :updated-at :id) #(compare %2 %1))
+                   (take (inc limit)) vec)]
+    {:sessions (mapv #(session-view session-store %) (take limit items))
+     :more (> (count items) limit)}))
 
 (defn- tool-results [entries]
   (->> entries
@@ -98,9 +107,21 @@
       (store/update-session! session-store id {:title (not-empty (str/trim title))})
       (session-view session-store (store/get-session session-store id)))))
 
-(defn crews [config]
-  {:crews (->> (:crew config) keys (map name) sort vec)
-   :default (some-> (get-in config [:defaults :frequencies :crew]) name)})
+(defn crews
+  ([config] (crews config nil))
+  ([config session-store]
+   (let [updated (reduce (fn [result session]
+                           (let [crew (some-> (:crew session) name)
+                                 timestamp (:updated-at session)]
+                             (if (and crew timestamp (contains? (:crew config) crew))
+                               (update result crew #(if (pos? (compare timestamp (or % ""))) timestamp %))
+                               result))) {} (if session-store (store/list-sessions session-store) []))]
+     {:crews (->> (:crew config) keys (map name)
+                  (sort-by (fn [crew] [(if (get updated crew) 0 1)
+                                       (when-let [timestamp (get updated crew)]
+                                         (mapv - (map int timestamp))) crew])) vec)
+      :updated updated
+      :default (some-> (get-in config [:defaults :frequencies :crew]) name)})))
 
 (defn create-session! [session-store config title crew]
   (let [crew (or crew (get-in config [:defaults :frequencies :crew]))]
