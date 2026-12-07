@@ -1,0 +1,43 @@
+/* The prototypes page's own chrome (proto-*). Specimens use lido.css and the
+   skin untouched; these rules only frame them. */
+
+html, body { height: auto; }
+body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Nunito', system-ui, sans-serif; }
+.proto { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
+.proto-nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 1.25rem 1rem;
+  background: var(--sidebar); border-right: 1px solid var(--line); box-sizing: border-box; }
+.proto-brand { font: 600 1.05rem 'Fredoka', system-ui, sans-serif; margin: 0 0 1.25rem; }
+.proto-group h2 { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 .4rem; }
+.proto-group ul { list-style: none; margin: 0; padding: 0; }
+.proto-group a { display: block; padding: .3rem .6rem; border-radius: .45rem; color: var(--ink); text-decoration: none; font-size: .92rem; }
+.proto-group a:hover { background: var(--panel); }
+.proto-group a.current { background: var(--panel); color: var(--accent); font-weight: 700; }
+.proto-main { padding: 1.25rem 2rem 4rem; min-width: 0; }
+.proto-toolbar { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; color: var(--muted); font-size: .85rem; margin-bottom: 1.5rem; }
+.proto-toolbar select { min-height: 0; padding: .2rem .4rem; font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: .4rem; }
+.proto-page-header h1 { font: 600 1.6rem 'Fredoka', system-ui, sans-serif; margin: 0 0 .4rem; }
+.proto-lede { margin: 0 0 2rem; max-width: 44rem; color: var(--muted); font-size: 1.02rem; }
+.proto-section { margin: 0 0 2.5rem; }
+.proto-section-title { font-size: 1rem; margin: 0 0 .25rem; }
+.proto-section-title a { font-size: .8rem; font-weight: 400; color: var(--muted); }
+.proto-section-meta { margin: 0 0 .6rem; color: var(--muted); font-size: .85rem; max-width: 44rem; }
+.proto-samples { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
+.proto-sample { border: 1px dashed var(--line); border-radius: .75rem; background: var(--bg); overflow: hidden; }
+.proto-sample.desktop { width: min(100%, 42rem); }
+.proto-sample.phone { width: 390px; }
+.proto-sample.desktop.full { width: 100%; max-width: 1180px; }
+
+/* Let specimens size to their content instead of filling the viewport. */
+.proto-sample > div > .lido { height: auto; min-height: 0; display: block; }
+.proto-sample > div > .lido .conversation { height: auto; min-height: 0; }
+.proto-conversation { padding: 1rem 1.25rem; }
+.proto-conversation .transcript { overflow: visible; padding: 0; flex: none; }
+.proto-conversation .composer { position: static; margin: 0; }
+.proto-conversation .thinking { position: static; }
+.proto-sidebar .sessions { display: flex; position: static; width: 100%; max-height: none; height: auto; border: 0; }
+.proto-frame { position: relative; overflow: hidden; }
+.proto-frame > .lido { height: 100%; }
+.proto-screen { border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); }
+.proto-screen.desktop { width: 1180px; height: 720px; }
+.proto-screen.phone { width: 390px; height: 720px; }

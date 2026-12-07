@@ -1,15 +1,16 @@
-(ns lido.gallery.sample
-  "Renders one sample (?s=<key>) with Lido's real views. Clicks apply the
-   page's real actions to a local store; nothing goes over the network."
+(ns lido.proto.screen
+  "Renders one whole-page screen (?s=<key>) with Lido's real views. Clicks
+   apply the page's real actions to a local store; nothing goes over the
+   network."
   (:require [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as views]
-            [lido.gallery.samples :as samples]
+            [lido.proto.screens :as screens]
             [replicant.dom :as r]))
 
 (def store (atom nil))
 
-(defn- sample-key []
-  (or (.get (js/URLSearchParams. (.-search js/location)) "s") (:key (first samples/all))))
+(defn- screen-key []
+  (or (.get (js/URLSearchParams. (.-search js/location)) "s") (:key (first screens/all))))
 
 (defn- dispatch! [{:replicant/keys [dom-event]} handler-data]
   (when (= "submit" (some-> dom-event .-type)) (.preventDefault dom-event))
@@ -20,8 +21,8 @@
         (swap! store actions/apply-action action event)))))
 
 (let [el (js/document.getElementById "app")
-      sample (or (some #(when (= (sample-key) (:key %)) %) samples/all) (first samples/all))]
-  (set! (.-title js/document) (:title sample))
+      screen (or (some #(when (= (screen-key) (:key %)) %) screens/all) (first screens/all))]
+  (set! (.-title js/document) (:title screen))
   (r/set-dispatch! dispatch!)
   (add-watch store ::render (fn [_ _ _ state] (r/render el (views/page state []))))
-  (reset! store (samples/state sample)))
+  (reset! store (:state screen)))

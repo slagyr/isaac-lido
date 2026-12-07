@@ -2,25 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Sample</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lido prototypes</title>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/lido/public/skins/graphite-sage.css">
   <link rel="stylesheet" href="/lido/public/lido.css">
-  <link rel="stylesheet" href="/gallery/scratch.css">
-  <script>
-    const look = new URLSearchParams(location.search).get("look");
-    if (look && /^[a-z0-9-]+$/.test(look)) document.write(`<link rel="stylesheet" href="/gallery/looks/${look}.css">`);
-  </script>
+  <link rel="stylesheet" href="/prototypes/proto.css">
+  <link rel="stylesheet" href="/prototypes/looks.css">
+  <link rel="stylesheet" href="/prototypes/proposals.css">
+  <link rel="stylesheet" href="/prototypes/scratch.css">
 </head>
-<body>
+<body class="proto-body">
   <div id="app"></div>
   <script src="/lido/public/vendor/scittle.js"></script>
   <script src="/lido/public/vendor/scittle.replicant.js"></script>
   <script type="application/x-scittle" src="/lido/ui/actions.cljc"></script>
   <script type="application/x-scittle" src="/lido/ui/markdown.cljc"></script>
   <script type="application/x-scittle" src="/lido/ui/views.cljc"></script>
-  <script type="application/x-scittle" src="/gallery/samples.cljs"></script>
-  <script type="application/x-scittle" src="/gallery/sample.cljs"></script>
+  <script type="application/x-scittle" src="/prototypes/fixtures.cljs"></script>
+  <script type="application/x-scittle" src="/prototypes/proposals.cljs"></script>
+  <script type="application/x-scittle" src="/prototypes/pages.cljs"></script>
+  <script type="application/x-scittle" src="/prototypes/screens.cljs"></script>
+  <script type="application/x-scittle" src="/prototypes/proto.cljs"></script>
 </body>
 </html>

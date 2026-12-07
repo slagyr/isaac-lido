@@ -76,16 +76,25 @@ bb ci             # all of the above, plus the config-bypass lint
 `bb browser-spec` needs Chrome or Chromium; set `CHROME=/path/to/chrome` if it
 isn't found.
 
-### The gallery
+### Prototypes
 
-`bb gallery` serves the page in sample states at http://localhost:8791: a new
-session, a conversation with tools collapsed, opened and expanded, a turn in
-progress, a long reply, settings and sign-in, each at desktop and phone width.
-Every sample renders the real views with the real CSS and skin, and clicks
-apply the real actions locally (no server, no token). Edit `lido.css` or
-`views.cljc` and reload to see the change; try a look in `gallery/scratch.css`
-first if you like. The Look menu swaps in a candidate style from `gallery/looks/`.
-Add a sample in `gallery/samples.cljs`.
+`bb proto` serves Lido's prototypes at http://localhost:8791: a page per
+component (messages, tool calls, replies, the working line, composer,
+sidebar, top bar and settings, home, sign-in), each showing every state at
+desktop and phone width, plus whole-page screens.
+
+- **One tree.** Every specimen is the real view from `views.cljc` rendered
+  from mock state (`prototypes/fixtures.cljs`) with the real CSS and skin.
+  Change `lido.css` or `views.cljc` and reload; prototypes and product move
+  together. Clicks apply the real actions to that specimen alone.
+- **Keep the record.** When a component gains a state, add a section in
+  `prototypes/pages.cljs`; keep the old ones.
+- **Candidates** for a look sit side by side as sections, scoped in
+  `prototypes/looks.css`. The chosen one moves into `lido.css`; the others go.
+- **Proposals** sketch what isn't built yet (`prototypes/proposals.cljs`),
+  from the page's own pieces and skin variables. When the real component
+  lands, its section replaces the sketch.
+- `prototypes/scratch.css` is for trying a style quickly; keep it empty on main.
 
 ## License
 

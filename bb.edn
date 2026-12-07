@@ -69,8 +69,8 @@
                 :task (binding [tests/*jvm-features-cmd* ["clojure" "-M:features"]]
                         (apply tests/run-jvm-features! *command-line-args*))}
 
-  gallery {:doc  "Serve the page in sample states for refining the UI (http://localhost:8791)"
-           :task (apply shell "bb" "script/gallery.clj" *command-line-args*)}
+  proto {:doc  "Serve the prototypes: each part of the page in all its states (http://localhost:8791)"
+         :task (apply shell "bb" "script/proto.clj" *command-line-args*)}
 
   browser-spec {:doc  "Run the page's specs inside Scittle in headless Chrome (CHROME=<path> to choose a browser)"
                 :task (apply shell "bb" "script/browser_spec.clj" *command-line-args*)}
