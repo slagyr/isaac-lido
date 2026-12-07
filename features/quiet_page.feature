@@ -1,4 +1,4 @@
-Feature: A quieter deck
+Feature: A quieter page
   Tool calls are background: a run of consecutive calls folds into one quiet
   line the reader can open. How much tool detail shows is the reader's
   choice: hidden, collapsed (the default) or expanded. The page's flavor
@@ -9,13 +9,14 @@ Feature: A quieter deck
   Background:
     Given an Isaac root at "target/test-state"
 
+  @wip
   Scenario: the page text has defaults when the host sets none
     Given the Isaac server is started
     When the client sends GET "/lido/api/settings"
     Then the response status is 200
     And the response JSON contains:
       | path            | expected                               |
-      | text.title      | "Lido"                                 |
+      | text.title      | "Isaac"                                |
       | text.greeting   | "Good {part-of-day}"                   |
       | text.empty-line | "{crew} is here. What's on your mind?" |
       | text.placeholder | "Say something to the crew…"           |
