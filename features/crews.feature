@@ -3,11 +3,12 @@ Feature: The crew sidebar
   recent session activity on any comm (Lido, Discord, chat, cron…); a crew
   with no sessions follows, alphabetically. Opening a crew lists its five
   newest sessions from every comm, with "Show more" when it has more;
-  only one crew is open at a time, and opening an open crew closes it. Each crew has its own "New session"
-  button; the sidebar's "New session" button starts a session with the
-  default crew (the reader's setting, else the host's). Search still finds
-  any session on the host. Page scenarios render Lido's views directly (the
-  same .cljc the browser runs).
+  only one crew is open at a time, and opening an open crew closes it.
+  Each crew has its own "New session" button; the sidebar's + button
+  starts a session with the default crew (the reader's setting, else the
+  host's). The sidebar's search button opens a search over every session
+  on the host. Page scenarios render Lido's views directly (the same .cljc
+  the browser runs).
 
   Background:
     Given an Isaac root at "target/test-state"
@@ -156,3 +157,14 @@ Feature: The crew sidebar
     Then the page shows:
       | element           | text     |
       | span.session-crew | cordelia |
+
+  @wip
+  Scenario: the search button opens a search over every session
+    Given the page applies the action [:crews/loaded] with:
+      """
+      {:crews ["cordelia" "atticus"] :default "cordelia"}
+      """
+    When the page applies the action [:search/open]
+    Then the page shows:
+      | element            | text                 |
+      | label.search-label | Search every session |
