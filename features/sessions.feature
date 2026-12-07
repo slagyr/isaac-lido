@@ -175,3 +175,24 @@ Feature: Lido's sessions
       | crews.0 | "atticus"  |
       | crews.1 | "cordelia" |
       | default | "cordelia" |
+
+  @wip
+  Scenario: reopening a session shows the acks saved with it
+    Given the following sessions exist:
+      | name        | crew     |
+      | lido-beacon | cordelia |
+    And session "lido-beacon" has transcript:
+      | type    | message.role | message.content                     | text                             |
+      | message | user         | Check the beacon logs               |                                  |
+      | ack     |              |                                     | On it, checking the beacon logs. |
+      | message | assistant    | The beacon has been lit since dusk. |                                  |
+    And the Isaac server is started
+    When the client sends GET "/lido/api/sessions/lido-beacon"
+    Then the response status is 200
+    And the response JSON contains:
+      | path            | expected                              |
+      | messages.0.role | "user"                                |
+      | messages.1.role | "ack"                                 |
+      | messages.1.text | "On it, checking the beacon logs."    |
+      | messages.2.role | "assistant"                           |
+      | messages.2.text | "The beacon has been lit since dusk." |
