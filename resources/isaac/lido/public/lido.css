@@ -304,3 +304,8 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
   .session-controls { left: .5rem; }
   .session-crew-label { margin-left: .4rem; }
 }
+
+.day-divider { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0 .9rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.day-divider::before, .day-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.time-label { text-align: center; margin: 1rem 0 .6rem; color: var(--muted); font-size: .72rem; }
+.transcript > .day-divider:first-child { margin-top: 0; }

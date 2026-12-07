@@ -4,6 +4,11 @@
             [isaac.lido.comm :as sut]
             [speclj.core :refer :all]))
 
+(defn without-at [events]
+  (doseq [event events]
+    (should (re-matches #"\d{4}-\d\d-\d\dT.*Z" (:at event))))
+  (mapv #(dissoc % :at) events))
+
 (describe "Lido comm"
   (it "publishes the live turn's outward events with summarized tool results"
     (let [events (atom [])
@@ -19,23 +24,23 @@
                 {:type "tool-call" :session "beacon" :tool "fs__grep" :id "call-1" :summary "grep \"lettuce\" in src"}
                 {:type "tool-result" :session "beacon" :tool "fs__grep" :id "call-1" :status "ok" :result "found lettuce"}
                 {:type "reply" :session "beacon" :text "Lit and steady."}
-                {:type "turn-end" :session "beacon"}] @events)))
+                {:type "turn-end" :session "beacon"}] (without-at @events))))
   (it "names the answering model without inventing dispatch metadata"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (protocol/on-turn-end channel "beacon" {:model "echo"})
-      (should= [{:type "turn-end" :session "beacon" :model "echo"}] @events)))
+      (should= [{:type "turn-end" :session "beacon" :model "echo"}] (without-at @events))))
 
   (it "names the routed model and the dispatcher reason"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (protocol/on-turn-end channel "beacon" {:model "echo" :dispatch {:model "echo" :reason "a plain question"}})
       (should= [{:type "turn-end" :session "beacon" :model "echo"
-                 :dispatch "routed" :reason "a plain question"}] @events)))
+                 :dispatch "routed" :reason "a plain question"}] (without-at @events))))
 
   (it "names each dispatcher fallback without a routed reason"
     (doseq [fallback [:unreadable :ineligible :timeout :error]]
       (let [events (atom []) channel (sut/channel #(swap! events conj %))]
         (protocol/on-turn-end channel "beacon" {:model "echo" :dispatch {:fallback fallback}})
-        (should= [{:type "turn-end" :session "beacon" :model "echo" :dispatch (name fallback)}] @events))))
+        (should= [{:type "turn-end" :session "beacon" :model "echo" :dispatch (name fallback)}] (without-at @events)))))
 
   (it "streams bulletins with their plain kind and preserves textless bulletins"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
@@ -44,7 +49,7 @@
       (protocol/on-bulletin channel "beacon" {:kind :compaction/failure :message "Out of room"})
       (should= [{:type "bulletin" :session "beacon" :kind "dispatch/ack" :text "On it."}
                 {:type "bulletin" :session "beacon" :kind "compaction/start" :text nil}
-                {:type "bulletin" :session "beacon" :kind "compaction/failure" :text "Out of room"}] @events)))
+                {:type "bulletin" :session "beacon" :kind "compaction/failure" :text "Out of room"}] (without-at @events))))
 
   (it "summarizes familiar tools and keeps fallback summaries bounded"
     (should= "grep \"lettuce\" in src" (sut/tool-summary {:name "fs__grep" :arguments {:pattern "lettuce" :path "src"}}))
@@ -71,8 +76,8 @@
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (protocol/on-turn-end channel "beacon" {:error "No model"})
       (should= [{:type "error" :session "beacon" :text "No model"}
-                {:type "turn-end" :session "beacon"}] @events)))
+                {:type "turn-end" :session "beacon"}] (without-at @events))))
   (it "delivers queued records even when nobody listens"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (should= {:ok true} (protocol/send! channel {:session "beacon" :text "Notice"}))
-      (should= [{:type "reply" :session "beacon" :text "Notice"}] @events))))
+      (should= [{:type "reply" :session "beacon" :text "Notice"}] (without-at @events)))))

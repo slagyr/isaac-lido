@@ -27,7 +27,7 @@
     (cond-> (assoc state :messages messages)
       (and (= status "error") first-id) (update :open-runs (fnil conj #{}) first-id))))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch]}]
+(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at]}]
   (if (not= session (:current state))
     state
     (let [state (if (= false (:transcript/pinned? state))
@@ -36,22 +36,23 @@
       "turn-start" (assoc state :busy? true :ack nil)
       "bulletin" (case kind
                    "dispatch/ack" (if (seq text)
-                                    (-> state (assoc :ack text) (update :messages conj {:role :ack :text text})) state)
-                   "compaction/start" (update state :messages conj {:role :note :text "Tidying up my notes…"})
-                   "compaction/failure" (if (seq text) (update state :messages conj {:role :note :text text}) state)
+                                    (-> state (assoc :ack text) (update :messages conj (cond-> {:role :ack :text text} at (assoc :at at)))) state)
+                   "compaction/start" (update state :messages conj (cond-> {:role :note :text "Tidying up my notes…"} at (assoc :at at)))
+                   "compaction/failure" (if (seq text) (update state :messages conj (cond-> {:role :note :text text} at (assoc :at at))) state)
                    state)
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
-                    (update state :messages conj {:role :assistant :text text :pending? true}))
+                    (update state :messages conj (cond-> {:role :assistant :text text :pending? true} at (assoc :at at))))
       "tool-call" (update state :messages conj
                           (cond-> {:role :tool :text tool :tool tool :summary (or summary tool)}
                             id (assoc :id id)
-                            (:now state) (assoc :started-at (:now state))))
+                            (:now state) (assoc :started-at (:now state))
+                            at (assoc :at at)))
       "tool-result" (settle-run state id status result)
       "reply" (if (:pending? (last (:messages state)))
-                  (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) {:role :assistant :text text}))))
-                  (-> state (assoc :ack nil) (update :messages conj {:role :assistant :text text})))
-      "error" (update state :messages conj {:role :error :text text})
+                  (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) (cond-> {:role :assistant :text text} at (assoc :at at))))))
+                  (-> state (assoc :ack nil) (update :messages conj (cond-> {:role :assistant :text text} at (assoc :at at)))))
+      "error" (update state :messages conj (cond-> {:role :error :text text} at (assoc :at at)))
       "turn-end" (cond-> (assoc state :busy? false)
                    model (assoc :last-model model)
                    (and model (= :assistant (:role (last (:messages state)))))
@@ -76,7 +77,9 @@
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
                     (-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil
                                :transcript/pinned? true :transcript/new-messages? false)
-                        (update :messages conj {:role :user :text (:draft state)})) state)
+                        (update :messages conj (cond-> {:role :user :text (:draft state)}
+                                                 (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
+                                                                            :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z")))))) state)
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
@@ -135,6 +138,7 @@
     :user-menu/close (assoc state :user-menu-open? false)
     :menu/toggle (update state :menu? not)
     :time/tick (assoc state :now value)
+    :time-zone/set (assoc state :time-zone value)
     :token/draft (assoc state :token-draft (or value ""))
     :sign-in/submit (if (seq (:token-draft state))
                       (assoc state :token (:token-draft state) :auth-message nil :token-draft "")

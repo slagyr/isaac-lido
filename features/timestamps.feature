@@ -9,7 +9,6 @@ Feature: Timestamps in the conversation
   weekday, after that the date. Page scenarios render Lido's views
   directly (the same .cljc the browser runs).
 
-  @wip
   Scenario: each message carries its time in UTC
     Given an Isaac root at "target/test-state"
     And the isaac EDN file "config/crew/cordelia.edn" exists with:
@@ -31,7 +30,6 @@ Feature: Timestamps in the conversation
       | messages.0.at | "2026-12-07T19:58:00Z" |
       | messages.1.at | "2026-12-07T19:59:30Z" |
 
-  @wip
   Scenario: a day divider opens the day and a time label marks a gap
     Given the page has session "lido-beacon" open with "cordelia"
     And the page applies the action [:time-zone/set] with:
@@ -53,7 +51,6 @@ Feature: Timestamps in the conversation
       | div.day-divider | Today · 12:58 PM |
       | div.time-label  | 1:49 PM          |
 
-  @wip
   Scenario: the divider's day follows the clock without a reload
     Given the page has session "lido-beacon" open with "cordelia"
     And the page applies the action [:time-zone/set] with:

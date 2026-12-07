@@ -72,17 +72,22 @@
                                         :result (comm/result-excerpt content)}]))))
        (into {})))
 
+(defn utc-time [timestamp]
+  (when timestamp
+    (if (re-find #"(?:Z|[+-][0-9]{2}:[0-9]{2})$" timestamp) timestamp (str timestamp "Z"))))
+
 (defn- message-views [entry results]
-  (let [{:keys [role content] :as message} (:message entry)]
+  (let [{:keys [role content] :as message} (:message entry)
+        at (utc-time (:timestamp entry))]
     (if (= "ack" (:type entry))
-      (when-let [text (not-empty (:text entry))] [{:role "ack" :text text}])
+      (when-let [text (not-empty (:text entry))] [{:role "ack" :text text :at at}])
       (when (= "message" (:type entry))
         (concat
         (when (#{"user" "assistant"} role)
           (when-let [text (not-empty (transcript/content->text content))]
-            [{:role role :text text}]))
+            [{:role role :text text :at at}]))
         (for [call (transcript/tool-calls message)]
-          (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call)}
+          (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call) :at at}
                  (get results (:id call)))))))))
 
 (defn- message-page [entries {:keys [before limit] :or {limit 50}}]

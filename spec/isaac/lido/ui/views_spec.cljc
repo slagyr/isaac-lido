@@ -1,6 +1,7 @@
 (ns isaac.lido.ui.views-spec
   (:require [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as sut]
+            [isaac.lido.ui.timestamps :as timestamps]
             [speclj.core #?(:clj :refer :cljs :refer-macros) [describe context it should should= should-contain should-not]]))
 
 (defn- find-first
@@ -71,6 +72,38 @@
       (should (find-first :span.session-crew tree))
       (should-contain "Settings" (texts tree))
       (should-not (find-first :svg.ship tree))))
+
+  (it "opens loaded history with a divider and no label at exactly ten minutes"
+    (let [tree (sut/transcript {:messages [{:role :user :text "First" :at "2026-12-07T19:58:00Z"}
+                                          {:role :assistant :text "Second" :at "2026-12-07T20:08:00Z"}]
+                                :time-zone "America/Denver" :now 1796679000000})]
+      (should= "Today · 12:58 PM" (last (last (find-first :div.day-divider tree))))
+      (should-not (find-first :div.time-label tree))))
+
+  (it "names the weekday in a week and adds the year outside this year"
+    (let [at "2026-12-07T19:58:00Z" zone "America/Denver"]
+      (should= "Monday" (timestamps/day-text at 1797012000000 zone))
+      (should= "Dec 7, 2026" (timestamps/day-text at 1830873600000 zone))))
+
+  (it "labels a later reply, but not the ack or tool run between messages"
+    (let [tree (sut/transcript {:messages [{:role :user :text "First" :at "2026-12-07T19:58:00Z"}
+                                          {:role :ack :text "On it" :at "2026-12-07T20:20:00Z"}
+                                          {:role :tool :id "1" :tool "fs__read" :at "2026-12-07T20:21:00Z"}
+                                          {:role :assistant :text "Done" :at "2026-12-07T20:49:00Z"}]
+                                :time-zone "America/Denver" :now 1796679000000})]
+      (should= "1:49 PM" (last (find-first :div.time-label tree)))
+      (should= 1 (count (filter #(and (vector? %) (= :div.time-label (first %)))
+                                (tree-seq #(or (vector? %) (seq? %)) seq tree))))))
+
+  (it "shows a full hover time and appends the model note only to replies"
+    (let [tree (sut/transcript {:messages [{:role :user :text "Ahoy" :at "2026-12-07T19:58:00Z"}
+                                          {:role :assistant :text "Lit" :model "sprint" :reason "quick lookup"
+                                           :at "2026-12-07T19:59:00Z"}]
+                                :time-zone "America/Denver" :now 1796679000000})
+          messages (filter #(and (vector? %) (= :div.message (first %)))
+                           (tree-seq #(or (vector? %) (seq? %)) seq tree))]
+      (should= "Dec 7, 12:58 PM" (get-in (first messages) [1 :title]))
+      (should= "Dec 7, 12:59 PM · Answered by sprint · quick lookup" (get-in (second messages) [1 :title]))))
 
   (it "shows tool status and results in a card"
     (let [tree (sut/transcript {:open-runs #{"call-1" "1"} :messages [{:role :tool :id "call-1" :tool "fs__grep"

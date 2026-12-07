@@ -1,6 +1,0 @@
-/* Styles for the sketches in proposals.cljs (prop-*). Skin variables only,
-   so a chosen sketch can move into lido.css as is. */
-.prop-day { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0 .9rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
-.prop-day::before, .prop-day::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-.prop-time { text-align: center; margin: 1rem 0 .6rem; color: var(--muted); font-size: .72rem; }
-.transcript > .prop-day:first-child { margin-top: 0; }

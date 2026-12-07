@@ -6,11 +6,19 @@
             [isaac.lido.sessions :as sut]
             [speclj.core :refer :all]))
 
+(defn without-at [messages]
+  (doseq [message messages] (should (re-matches #"\d{4}-\d\d-\d\dT.*Z" (:at message))))
+  (mapv #(dissoc % :at) messages))
+
 (describe "Lido sessions"
   (with filesystem (fs/mem-fs))
   (with store* (nexus/-with-nested-nexus {:fs @filesystem} (store/create "/tmp/lido-spec" :memory)))
   (around [example] (nexus/-with-nested-nexus {:fs @filesystem} (example)))
   (with config {:crew {"cordelia" {} "atticus" {}} :defaults {:frequencies {:crew "cordelia"}}})
+
+  (it "adds Z to old zoneless timestamps but preserves a stored offset"
+    (should= "2026-12-07T19:58:00Z" (sut/utc-time "2026-12-07T19:58:00"))
+    (should= "2026-12-07T19:58:00+01:00" (sut/utc-time "2026-12-07T19:58:00+01:00")))
 
   (it "creates a titled Lido session with the chosen crew"
     (let [session (sut/create-session! @store* @config "Beacon" "atticus")]
@@ -94,7 +102,7 @@
     (store/append-message! @store* "lido-beacon" {:role "assistant" :content [{:type "text" :text "Steady."}]})
     (store/append-message! @store* "lido-beacon" {:role "toolResult" :content "hidden"})
     (should= [{:role "user" :text "Is it lit?"} {:role "assistant" :text "Steady."}]
-             (:messages (sut/open-session @store* "lido-beacon"))))
+             (without-at (:messages (sut/open-session @store* "lido-beacon")))))
 
   (it "reopens saved acks in transcript order without exposing their model"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
@@ -104,7 +112,7 @@
     (should= [{:role "user" :text "Check the logs"}
               {:role "ack" :text "On it."}
               {:role "assistant" :text "Lit since dusk."}]
-             (:messages (sut/open-session @store* "beacon"))))
+             (without-at (:messages (sut/open-session @store* "beacon")))))
 
   (it "counts saved acks as history positions"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
@@ -112,9 +120,9 @@
     (store/append-ack! @store* "beacon" {:text "On it." :model "echo"})
     (store/append-message! @store* "beacon" {:role "assistant" :content "Done"})
     (should= {:messages [{:role "assistant" :text "Done"}] :before 2}
-             (select-keys (sut/open-session @store* "beacon" {:limit 1}) [:messages :before]))
+             (update (select-keys (sut/open-session @store* "beacon" {:limit 1}) [:messages :before]) :messages without-at))
     (should= {:messages [{:role "ack" :text "On it."}] :before 1}
-             (select-keys (sut/open-session @store* "beacon" {:before 2 :limit 1}) [:messages :before])))
+             (update (select-keys (sut/open-session @store* "beacon" {:before 2 :limit 1}) [:messages :before]) :messages without-at)))
 
   (it "returns the last 50 message positions by default and pages backward from a stable position"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
@@ -153,7 +161,7 @@
               {:role "tool" :tool "fs__grep" :summary "grep \"lettuce\" in src" :status "ok" :result "found lettuce"}
               {:role "tool" :tool "fs__read" :summary "read garden.txt"}
               {:role "assistant" :text "Found it"}]
-             (:messages (sut/open-session @store* "beacon"))))
+             (without-at (:messages (sut/open-session @store* "beacon")))))
 
   (it "lists sorted crews and the configured default"
     (should= {:crews ["atticus" "cordelia"] :updated {} :default "cordelia"} (sut/crews @config @store*))))

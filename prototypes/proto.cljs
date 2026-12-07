@@ -7,7 +7,6 @@
             [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as views]
             [lido.proto.pages :as pages]
-            [lido.proto.proposals :as proposals]
             [lido.proto.screens :as screens]
             [replicant.dom :as r]))
 
@@ -31,7 +30,6 @@
     :home (conversation ((private-view :home) state) (views/composer state))
     :sessions [:div.lido.proto-sidebar (views/session-list state)]
     :sign-in [:div.lido (views/sign-in state)]
-    :proposal/timestamps (conversation (proposals/timestamped-transcript state))
     :page [:div.proto-frame {:style {:height (str (or height 640) "px")}} (views/page state [])]))
 
 (defn- specimen [page index {:keys [title meta state height space]} widths states]

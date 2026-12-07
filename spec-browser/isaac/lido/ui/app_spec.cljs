@@ -6,6 +6,7 @@
             [isaac.lido.browser-harness :as harness]
             [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.app :as sut]
+            [isaac.lido.ui.timestamps :as timestamps]
             [isaac.lido.ui.widgets :as widgets]
             [replicant.dom :as r]
             [speclj.core :refer [describe context it before should= should-contain should should-not]]))
@@ -22,6 +23,25 @@
 
   (before (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
           (widgets/clear!))
+
+  (it "reads the browser's IANA time zone when mounting"
+    (let [el (js/document.createElement "div")]
+      (sut/mount! el)
+      (should= (.. (js/Intl.DateTimeFormat.) (resolvedOptions) -timeZone) (:time-zone @sut/store))))
+
+  (it "changes Today to Yesterday at midnight without a reload"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :time-zone "America/Denver" :now 1796679000000
+                             :messages [{:role :user :text "Beacon" :at "2026-12-07T19:58:00Z"}]))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (should= "Today · 12:58 PM" (text-of el ".day-divider"))
+      (swap! sut/store actions/apply-action [:time/tick] {:value 1796742000000})
+      (should= "Yesterday · 12:58 PM" (text-of el ".day-divider"))))
+
+  (it "formats the same instant in the browser and JVM conventions"
+    (should= "Dec 7, 12:58 PM"
+             (timestamps/full-time "2026-12-07T19:58:00Z" "America/Denver")))
 
   (it "opens one crew at a time, pages it, and starts a session with its crew"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia" "atticus"]

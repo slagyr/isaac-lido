@@ -1,7 +1,8 @@
 (ns isaac.lido.ui.views
   "Page state to Replicant hiccup."
   (:require [clojure.string :as str]
-            [isaac.lido.ui.markdown :as markdown]))
+            [isaac.lido.ui.markdown :as markdown]
+            [isaac.lido.ui.timestamps :as timestamps]))
 
 (defn crew-color [crew]
   (str "var(--crew-" (reduce (fn [n i] (mod (+ (* 31 n) #?(:clj (int (.charAt (or crew "") i))
@@ -88,8 +89,9 @@
       (into [:code] (markdown/highlight result "clojure"))
       :else result)))
 
-(defn- tool-row [{:keys [id tool summary status result open?]}]
-  [:li.tool-call {:replicant/key (or id summary) :class (when (= status "error") "failed")}
+(defn- tool-row [{:keys [id tool summary status result open? at]} zone]
+  [:li.tool-call (cond-> {:replicant/key (or id summary) :class (when (= status "error") "failed")}
+                   at (assoc :title (timestamps/full-time at zone)))
    [:button.tool-head {:type "button" :on {:click [[:tool/toggle id]]} :aria-expanded (boolean open?)}
     [:span.tool-summary (or summary tool)]
     (case status
@@ -101,7 +103,7 @@
                  [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
                 [:pre (tool-output tool status result)]])])
 
-(defn- tool-run [run {:keys [open-runs]}]
+(defn- tool-run [run {:keys [open-runs time-zone]}]
   (let [id (:id (first run))
         count-tools (count run)
         open? (or (contains? open-runs id) (some #(= "error" (:status %)) run))
@@ -109,32 +111,57 @@
         preview (str/join ", " (take 2 summaries))
         label (str (if open? "▾ " "▸ ") count-tools " " (if (= 1 count-tools) "tool" "tools")
                    ": " preview (when (> count-tools 2) ", …"))]
-    [:div.tool-run-group
+    [:div.tool-run-group (cond-> {} (:at (first run)) (assoc :title (timestamps/full-time (:at (first run)) (or time-zone "UTC"))))
        [:button.tool-run {:type "button" :on {:click [[:tool-run/toggle id]]} :aria-expanded (boolean open?)}
         label (when (some #(nil? (:status %)) run)
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
-       (when open? [:ul.tool-calls (map tool-row run)])]))
+       (when open? [:ul.tool-calls (map #(tool-row % (or time-zone "UTC")) run)])]))
 
-(defn transcript [{:keys [messages session-crew] :as state}]
-  [:section.transcript {:on {:scroll [[:transcript/scrolled]]}}
-   (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
-   (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
-     [:div.session-start "Start of the session"])
-   (for [run (partition-by #(= :tool (keyword (:role %))) messages)
-         :let [{:keys [role text pending?] :as message} (first run)]]
-     (if (= :tool (keyword role))
-       (tool-run run state)
-       (for [{:keys [role text pending?] :as message} run]
-         (cond
-           (= :ack (keyword role))
-           [:div.message.ack {:style {:color (crew-color session-crew)}} (avatar session-crew) [:em text]]
-           (= :note (keyword role)) [:div.message.note text]
-           :else [:div.message (cond-> {:class (name role)}
-                           (and (= :assistant (keyword role)) (:model message))
-                           (assoc :title (str "Answered by " (:model message)
-                                              (when-let [reason (:reason message)] (str " · " reason)))))
-                  (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
-                  (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))))])
+(defn- message-node [{:keys [role text pending? at model reason] :as message} session-crew zone]
+  (let [title (when at (timestamps/full-time at zone))]
+    (cond
+      (= :ack (keyword role))
+      [:div.message.ack (cond-> {:style {:color (crew-color session-crew)}} title (assoc :title title))
+       (avatar session-crew) [:em text]]
+      (= :note (keyword role)) [:div.message.note (cond-> {} title (assoc :title title)) text]
+      :else [:div.message (cond-> {:class (name role)}
+                            title (assoc :title (str title (when (and (= :assistant (keyword role)) model)
+                                                           (str " · Answered by " model
+                                                                (when reason (str " · " reason))))))
+                            (and (not title) (= :assistant (keyword role)) model)
+                            (assoc :title (str "Answered by " model (when reason (str " · " reason)))))
+             (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
+             (when pending? [:span.caret {:aria-hidden "true"} "▍"])])))
+
+(defn- transcript-units [messages]
+  (mapcat (fn [run] (if (= :tool (keyword (:role (first run)))) [run] (map vector run)))
+          (partition-by #(= :tool (keyword (:role %))) messages)))
+
+(defn transcript [{:keys [messages session-crew time-zone now] :as state}]
+  (let [zone (or time-zone "UTC")
+        now (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))]
+    (into [:section.transcript {:on {:scroll [[:transcript/scrolled]]}}
+     (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
+     (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
+       [:div.session-start "Start of the session"]) ]
+     (loop [units (seq (transcript-units messages)) previous nil out []]
+       (if-let [unit (first units)]
+         (let [message (first unit)
+               at (:at message)
+               previous-at (:at previous)
+               day (when at (timestamps/local-day at zone))
+               new-day? (and at (not= day (when previous-at (timestamps/local-day previous-at zone))))
+               gap? (and at previous-at (> (- (timestamps/millis at) (timestamps/millis previous-at)) 600000))
+               label? (#{:user :assistant :error} (keyword (:role message)))
+               marks (cond new-day? [[:div.day-divider [:span (str (timestamps/day-text at now zone)
+                                                                     " · " (timestamps/time-label at zone))]]]
+                           (and gap? label?) [[:div.time-label (timestamps/time-label at zone)]]
+                           :else [])
+               node (if (= :tool (keyword (:role message)))
+                      (tool-run unit state)
+                      (message-node message session-crew zone))]
+           (recur (next units) (last unit) (into out (conj (vec marks) node))))
+         out)))))
 
 (defn- crew-pill [{:keys [new-crew crews picker?]}]
   [:div.crew-choice

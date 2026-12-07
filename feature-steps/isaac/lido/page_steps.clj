@@ -26,7 +26,8 @@
                          (seq (:tool m)) (assoc :tool (:tool m))
                          (seq (:summary m)) (assoc :summary (:summary m))
                          (seq (:status m)) (assoc :status (:status m))
-                         (seq (:text m)) (assoc :text (:text m))))) (:rows table))))
+                         (seq (:text m)) (assoc :text (:text m))
+                         (seq (:at m)) (assoc :at (:at m))))) (:rows table))))
 
 (defn draft-lines [lines]
   (g/update! :page actions/apply-action [:draft/set] {:value (str/join "\n" (repeat lines "draft"))}))

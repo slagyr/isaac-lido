@@ -47,30 +47,33 @@
     (try (listener event)
          (catch Throwable _ (swap! listeners disj listener)))))
 
+(defn- emit! [publish event]
+  (publish (assoc event :at (str (java.time.Instant/now)))))
+
 (deftype LidoComm [publish])
 
 (extend LidoComm comm/Comm
   (merge comm/defaults
-         {:on-turn-start (fn [this session _] ((.-publish this) {:type "turn-start" :session session}))
+         {:on-turn-start (fn [this session _] (emit! (.-publish this) {:type "turn-start" :session session}))
           :on-chatter (fn [this session _ chunk]
-                        ((.-publish this) {:type "chatter" :session session :text (render/chunk-text chunk)}))
+                        (emit! (.-publish this) {:type "chatter" :session session :text (render/chunk-text chunk)}))
           :on-tool-call (fn [this session call]
-                          ((.-publish this) {:type "tool-call" :session session :tool (:name call)
+                          (emit! (.-publish this) {:type "tool-call" :session session :tool (:name call)
                                              :id (:id call) :summary (tool-summary call)}))
           :on-tool-result (fn [this session call result]
-                            ((.-publish this) {:type "tool-result" :session session :tool (:name call)
+                            (emit! (.-publish this) {:type "tool-result" :session session :tool (:name call)
                                                :id (:id call) :status (tool-status result)
                                                :result (result-excerpt result)}))
           :on-bulletin (fn [this session bulletin]
-                         ((.-publish this) {:type "bulletin" :session session
+                         (emit! (.-publish this) {:type "bulletin" :session session
                                             :kind (some-> (:kind bulletin) str (str/replace #"^:" ""))
                                             :text (or (:text bulletin) (:message bulletin))}))
           :on-reply (fn [this session text]
-                      ((.-publish this) {:type "reply" :session session :text (render/chunk-text text)}))
+                      (emit! (.-publish this) {:type "reply" :session session :text (render/chunk-text text)}))
           :on-turn-end (fn [this session result]
                          (when-let [error (:error result)]
-                           ((.-publish this) {:type "error" :session session :text (str (or (:message result) error))}))
-                         ((.-publish this)
+                           (emit! (.-publish this) {:type "error" :session session :text (str (or (:message result) error))}))
+                         (emit! (.-publish this)
                           (cond-> {:type "turn-end" :session session}
                             (:model result) (assoc :model (:model result))
                             (get-in result [:dispatch :model])
@@ -78,7 +81,7 @@
                             (get-in result [:dispatch :fallback])
                             (assoc :dispatch (name (get-in result [:dispatch :fallback]))))))
           :send! (fn [this record]
-                   ((.-publish this) {:type "reply" :session (:session record)
+                   (emit! (.-publish this) {:type "reply" :session (:session record)
                                       :text (or (:text record) (:content record) (:message record))})
                    {:ok true})}))
 

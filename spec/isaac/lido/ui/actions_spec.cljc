@@ -19,6 +19,24 @@
 
 (describe "page actions"
 
+  (it "dates the reader's message with the page clock"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:time/tick] {:value 1796673480000})
+                    (sut/apply-action [:draft/set] {:value "Ahoy"})
+                    (sut/apply-action [:session/open "beacon"] {})
+                    (sut/apply-action [:message/send] {}))]
+      (should= "2026-12-07T19:58:00Z" (get-in state [:messages 0 :at]))))
+
+  (it "dates messages from their own stream event, not a later turn-end"
+    (let [state (-> (assoc sut/initial-state :current "beacon")
+                    (sut/apply-action [:stream/event] {:value {:type "chatter" :session "beacon" :text "Lit"
+                                                                  :at "2026-12-07T19:58:00Z"}})
+                    (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"
+                                                                  :at "2026-12-07T19:59:00Z"}})
+                    (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"
+                                                                  :at "2026-12-07T20:00:00Z"}}))]
+      (should= "2026-12-07T19:59:00Z" (get-in state [:messages 0 :at]))))
+
   (it "sends into an open session and grows a pending reply until turn end"
     (let [state (-> sut/initial-state
                     (sut/apply-action [:session/open "beacon"] {})

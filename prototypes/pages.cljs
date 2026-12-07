@@ -4,10 +4,39 @@
    a mock page state (:state). Clicks apply the real actions to that
    section's own state. Add a section whenever a component gains a state,
    and keep old ones: the pages are the record of how each part looks."
-  (:require [lido.proto.fixtures :as f]
-            [lido.proto.proposals :as proposals]))
+  (:require [lido.proto.fixtures :as f]))
 
 (def tool-pair [f/read-call f/grep-call])
+
+
+(def ts-now (.getTime (js/Date. "2026-12-07T21:30:00Z")))
+(defn- at [minutes-ago] (.toISOString (js/Date. (- ts-now (* minutes-ago 60000)))))
+(defn- ts-state [messages & [overrides]]
+  (f/open messages (merge {:now ts-now :time-zone "America/Denver"} overrides)))
+(def today-messages
+  [(assoc f/question :at (at 92)) (assoc f/ack :at (at 92))
+   (assoc f/read-call :at (at 91)) (assoc f/grep-call :at (at 91))
+   {:role :assistant :text f/short-reply :model "sprint" :reason "quick lookup" :at (at 90)}
+   {:role :user :text "And the north pier lantern?" :at (at 88)}
+   {:role :assistant :text "Lit, but its fuel is at 20%. I'd refill it before dusk." :model "sprint" :at (at 87)}
+   {:role :user :text "Refill it, then log the fuel." :at (at 41)}
+   {:role :assistant :text "Done: north lantern refilled, fuel logged at 100%." :model "sprint" :at (at 40)}])
+(def across-days
+  [{:role :user :text "Is the fog horn working?" :at (at (+ 1440 230))}
+   {:role :assistant :text "Yes. Tested at 4:05, all three blasts clear." :model "sprint" :at (at (+ 1440 229))}
+   {:role :user :text "Morning! Any trouble overnight?" :at (at 400)}
+   {:role :assistant :text "Quiet night. The beacon stayed lit and the ferry docked on time." :model "sprint" :at (at 399)}])
+(def older
+  [{:role :user :text "Start the spring seed order." :at (at (* 1440 9))}
+   {:role :assistant :text "Started: 12 varieties, ready for your review." :model "scholar" :at (at (* 1440 9))}
+   {:role :user :text "Approve the seed order." :at (at (+ (* 1440 3) 300))}
+   {:role :assistant :text "Approved and sent." :model "sprint" :at (at (+ (* 1440 3) 299))}
+   {:role :user :text "Did the seeds arrive?" :at (at 15)}
+   {:role :assistant :text "Yes, this morning. All 12 packets." :model "sprint" :at (at 14)}])
+(def in-progress
+  [{:role :user :text "Check the south pier too." :at (at 1)}
+   (assoc f/ack :text "Heading to the south pier logs now." :at (at 1))
+   (assoc f/read-call :at (at 0)) (assoc f/running-call :at (at 0))])
 
 (def pages
   [{:id "messages" :group "Conversation" :label "Messages"
@@ -113,13 +142,13 @@
     [{:title "Sign in" :state (f/state {:token nil})}
      {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}
 
-   {:id "timestamps" :group "Proposals" :label "Timestamps"
-    :lede "Sketch: a day divider when the day changes, a time label after a gap of more than 10 minutes, and the full time on hover (with the model note on replies). Times show in the reader's time zone. Tool runs, acks and notes get no label of their own."
-    :view :proposal/timestamps
+   {:id "timestamps" :group "Conversation" :label "Timestamps"
+    :lede "A day divider when the day changes, a time label after a gap of more than 10 minutes, and the full time on hover (with the model note on replies). Times show in the reader's time zone. Tool runs, acks and notes get no label of their own."
+    :view :transcript
     :sections
     [{:title "A conversation today" :meta "Messages a minute or two apart share a label; the one 46 minutes later gets its own. Hover any message for its full time."
-      :state (proposals/ts-state proposals/today-messages)}
-     {:title "Across two days" :state (proposals/ts-state proposals/across-days)}
+      :state (ts-state today-messages)}
+     {:title "Across two days" :state (ts-state across-days)}
      {:title "Older history" :meta "Within the last week the divider names the weekday; older days show the date."
-      :state (proposals/ts-state proposals/older)}
-     {:title "A turn in progress" :state (proposals/ts-state proposals/in-progress {:busy? true})}]}])
+      :state (ts-state older)}
+     {:title "A turn in progress" :state (ts-state in-progress {:busy? true})}]}])

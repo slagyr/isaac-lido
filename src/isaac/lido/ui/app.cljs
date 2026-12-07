@@ -366,6 +366,9 @@
   (reset! mounted-el el)
   (reset! store (merge actions/initial-state (stored-settings)
                        {:token (stored-token) :hour (.getHours (js/Date.))}))
+  (swap! store actions/apply-action [:time-zone/set]
+         {:value (.. (js/Intl.DateTimeFormat.) (resolvedOptions) -timeZone)})
+  (swap! store actions/apply-action [:time/tick] {:value (.now js/Date)})
   (mount-transcript! el)  (focus-composer!)
   (.addEventListener js/document "keydown"
                      (fn [event]
