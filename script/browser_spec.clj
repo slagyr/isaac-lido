@@ -44,7 +44,7 @@
 
 (defn handler [{:keys [uri headers request-method body query-string]}]
   (cond
-    (= uri "/")                 (file-response "spec-browser/index.html")
+    (#{"/" "/lido"} uri)       (file-response "spec-browser/index.html")
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
     (= uri "/lido/api/settings") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"text\":{}}"}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}
@@ -114,7 +114,7 @@
       result (try
                (p/shell {:out :string :err :string :continue true}
                         (chrome) "--headless=new" "--disable-gpu" "--no-sandbox" "--no-first-run"
-                        "--virtual-time-budget=30000" "--dump-dom" (str "http://127.0.0.1:" port "/"))
+                        "--virtual-time-budget=30000" "--dump-dom" (str "http://127.0.0.1:" port "/lido"))
                (finally (stop)))
       out    (or (page-output (:out result)) "")
       [_ failures] (re-find #"LIDO-BROWSER-SPECS failures=(\d+)" out)]

@@ -62,7 +62,7 @@
       state))))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
+                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :settings-open? false :host-crew nil :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -81,12 +81,17 @@
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
     :tool-display/set (assoc state :tool-display (keyword (or (first _args) value)))
+    :settings/open (assoc state :settings-open? true)
+    :settings/close (assoc state :settings-open? false)
+    :settings/crew (let [crew (not-empty (or (first _args) value))]
+                     (assoc state :preferred-crew crew :new-crew (or crew (:host-crew state)) :picker? false))
     :settings/loaded (assoc state :text (:text value))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
     :search/set (assoc state :search (or value ""))
-    :crews/loaded (assoc state :crews (:crews value)
-                         :new-crew (if (some #{(:new-crew state)} (:crews value)) (:new-crew state) (:default value)))
+    :crews/loaded (assoc state :crews (:crews value) :host-crew (:default value)
+                         :new-crew (if (some #{(:preferred-crew state)} (:crews value))
+                                     (:preferred-crew state) (:default value)))
     :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil
                                :session/before nil :session/history-loading? false
                                :transcript/pinned? true :transcript/new-messages? false)
@@ -103,7 +108,7 @@
                          (assoc :current (:id value) :session-crew (:crew value) :messages []
                                 :transcript/pinned? true :transcript/new-messages? false))
     :crew/picker (update state :picker? not)
-    :crew/pick (assoc state :new-crew (or (first _args) value) :picker? false)
+    :crew/pick (assoc state :new-crew (or (first _args) value) :preferred-crew (or (first _args) value) :picker? false)
     :crew/remember (assoc state :remember? (boolean value))
     :menu/toggle (update state :menu? not)
     :time/tick (assoc state :now value)

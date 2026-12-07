@@ -29,10 +29,37 @@
 (def ^:private token-pattern
   #"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|;[^\n]*|//[^\n]*|#[^\n]*|:[A-Za-z_][\w?!./-]*|\b\d+(?:\.\d+)?\b")
 
+(def ^:private gherkin-pattern
+  #"(?ms)\"\"\".*?\"\"\"|^[ \t]*#[^\n]*|^[ \t]*(?:Scenario Outline:|Scenario Template:|Feature:|Rule:|Background:|Scenario:|Example:|Examples:|Scenarios:|Given\b|When\b|Then\b|And\b|But\b|\*(?=\s|$))|\"(?:\\.|[^\"\\])*\"|@[\w-]+|<[^>\n]+>|\|")
+
+(defn- gherkin? [text language]
+  (or (contains? #{"gherkin" "feature" "cucumber"} language)
+      (and (empty? language)
+           (when-let [line (first (remove str/blank? (str/split-lines text)))]
+             (re-find #"^\s*(?:Feature:|Scenario:|Background:|Rule:|@[\w-]+)" line)))))
+
+(defn- gherkin-highlight [text]
+  (loop [remaining text nodes []]
+    (if-let [token (re-find gherkin-pattern remaining)]
+      (let [index (str/index-of remaining token)
+            prefix (subs remaining 0 index)
+            trimmed (str/triml token)
+            kind (cond (str/starts-with? trimmed "#") :span.tok-comment
+                       (= "|" token) :span.tok-comment
+                       (str/starts-with? token "\"") :span.tok-string
+                       (or (str/starts-with? token "@") (str/starts-with? token "<")) :span.tok-number
+                       :else :span.tok-keyword)]
+        (recur (subs remaining (+ index (count token)))
+               (cond-> nodes (seq prefix) (conj prefix) true (conj [kind token]))))
+      (cond-> nodes (seq remaining) (conj remaining)))))
+
 (defn highlight [text language]
-  (if-not (contains? #{"clojure" "clj" "cljs" "cljc" "js" "javascript" "json" "python" "py" "sh" "bash"} (str/lower-case (or language "")))
-    [text]
-    (loop [remaining text nodes []]
+  (let [language (str/lower-case (or language ""))]
+    (if (gherkin? text language)
+      (gherkin-highlight text)
+      (if-not (contains? #{"clojure" "clj" "cljs" "cljc" "js" "javascript" "json" "python" "py" "sh" "bash"} language)
+        [text]
+        (loop [remaining text nodes []]
       (if-let [token (re-find token-pattern remaining)]
         (let [index (str/index-of remaining token)
               prefix (subs remaining 0 index)
@@ -43,7 +70,7 @@
                          :else :span.tok-number)]
           (recur (subs remaining (+ index (count token)))
                  (cond-> nodes (seq prefix) (conj prefix) true (conj [kind token]))))
-        (cond-> nodes (seq remaining) (conj remaining))))))
+        (cond-> nodes (seq remaining) (conj remaining))))))))
 
 (defn- paragraph [lines]
   (into [:p] (inline (str/join " " lines))))

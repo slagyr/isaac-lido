@@ -38,3 +38,23 @@
     (should= [[:pre [:code "abc 123"]]] (sut/render "```unknown\nabc 123\n```")))
   (it "colors JavaScript strings"
     (should (tag? :span.tok-string (sut/render "```js\nconst veg = \"kale\";\n```")))))
+
+(describe "Gherkin fences"
+  (it "recognizes all three named fences and untagged feature text"
+    (doseq [language ["gherkin" "feature" "cucumber" ""]]
+      (should (tag? :span.tok-keyword (sut/render (str "```" language "\nFeature: Harbor\n```"))))))
+  (it "detects an untagged tag after blank lines and leaves unrelated code untouched"
+    (should (tag? :span.tok-number (sut/highlight "\n  @smoke\nScenario: Wake" "")))
+    (should= ["a = 2"] (sut/highlight "a = 2" "")))
+  (it "colors keywords, tags, strings, comments, placeholders and table pipes"
+    (let [source "Feature: Harbor\n  @smoke @night\n  Scenario Outline: Wake\n    Given a <crew> says \"hello\"\n    * a row\n    | <crew> | here |\n    # a comment"
+          result (sut/highlight source "gherkin")]
+      (doseq [tag [:span.tok-keyword :span.tok-number :span.tok-string :span.tok-comment]]
+        (should (tag? tag result)))
+      (should= source (apply str (map #(if (vector? %) (second %) %) result)))))
+  (it "colors the whole multiline doc string and preserves its exact text"
+    (let [source "Given a report\n  \"\"\"\n    first\n    second\n  \"\"\"\nThen done"
+          result (sut/highlight source "feature")]
+      (should (some #(and (vector? %) (= :span.tok-string (first %))
+                          (= "\"\"\"\n    first\n    second\n  \"\"\"" (second %))) result))
+      (should= source (apply str (map #(if (vector? %) (second %) %) result))))))

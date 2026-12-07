@@ -204,13 +204,31 @@
       [:header.session-controls
        [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
        [:span.deck-title (text-setting state :title)]
-       [:label.tool-display-control "Tools "
-        [:select {:aria-label "Tool display" :value (name (or (:tool-display state) :collapsed))
-                  :on {:change [[:tool-display/set]]}}
-         [:option {:value "hidden"} "Hidden"]
-         [:option {:value "collapsed"} "Collapsed"]
-         [:option {:value "expanded"} "Expanded"]]]
+       [:button.settings-button {:type "button" :aria-label "Settings" :aria-expanded (boolean (:settings-open? state))
+                                 :on {:click [[:settings/open]]}}
+        [:svg {:width "20" :height "20" :viewBox "0 0 24 24" :aria-hidden "true" :fill "none"
+               :stroke "currentColor" :stroke-width "2"}
+         [:circle {:cx "12" :cy "12" :r "3"}]
+         [:path {:d "M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"}]]]
        [:button.sign-out {:on {:click [[:sign-out]]}} "Sign out"]]
+      (when (:settings-open? state)
+        [:div.settings-backdrop {:on {:click [[:settings/close]]}}
+         [:section.settings-sheet {:role "dialog" :aria-modal "true" :aria-label "Settings"
+                                   :on {:click [[:settings/inside]]}}
+          [:div.settings-heading [:h2 "Settings"]
+           [:button.settings-close {:type "button" :aria-label "Close settings" :on {:click [[:settings/close]]}} "×"]]
+          [:fieldset [:legend "Tool calls"]
+           (for [mode [:hidden :collapsed :expanded]]
+             [:label {:replicant/key (name mode)}
+              [:input {:type "radio" :name "tool-display" :value (name mode)
+                       :checked (= mode (:tool-display state)) :on {:change [[:tool-display/set]]}}]
+              (str/capitalize (name mode))])]
+          [:fieldset [:legend "New sessions talk to"]
+           (for [crew (cons nil (:crews state))]
+             [:label {:replicant/key (or crew "host")}
+              [:input {:type "radio" :name "preferred-crew" :value (or crew "")
+                       :checked (= crew (:preferred-crew state)) :on {:change [[:settings/crew]]}}]
+              (or crew (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")"))))])]]])
       (if (:current state) (transcript state) (empty-deck state))
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])

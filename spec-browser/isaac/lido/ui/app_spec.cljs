@@ -202,17 +202,77 @@
       (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "ArrowUp" :bubbles true :cancelable true}))
       (should= "Ahoy" (:draft @sut/store))))
 
-  (it "a crew pick persists and loads again, with the host default as fallback"
+  (it "loads defaults when no cookie or legacy settings exist"
+    (set! (.-cookie js/document) "lido_settings=; Path=/lido; Max-Age=0")
     (.removeItem js/localStorage sut/CREW-KEY)
-    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia" "atticus"]
-                             :new-crew "cordelia"))
-    (sut/dispatch! {} [[:crew/pick "atticus"]])
-    (should= "atticus" (.getItem js/localStorage sut/CREW-KEY))
+    (.removeItem js/localStorage sut/TOOL-DISPLAY-KEY)
+    (sut/mount! (js/document.createElement "div"))
+    (should= :collapsed (:tool-display @sut/store))
+    (should= nil (:new-crew @sut/store)))
+
+  (it "migrates both legacy settings to the cookie and removes their keys"
+    (set! (.-cookie js/document) "lido_settings=; Path=/lido; Max-Age=0")
+    (.setItem js/localStorage sut/CREW-KEY "atticus")
+    (.setItem js/localStorage sut/TOOL-DISPLAY-KEY "expanded")
     (sut/mount! (js/document.createElement "div"))
     (should= "atticus" (:new-crew @sut/store))
+    (should= :expanded (:tool-display @sut/store))
+    (should= nil (.getItem js/localStorage sut/CREW-KEY))
+    (should= nil (.getItem js/localStorage sut/TOOL-DISPLAY-KEY))
+    (should-contain "lido_settings=" (.-cookie js/document)))
+
+  (it "opens the settings sheet and restores focus on Escape"
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [gear (.querySelector el "[aria-label='Settings']")]
+        (should gear)
+        (should= nil (.querySelector el "[aria-label='Tool display']"))
+        (.focus gear)
+        (.click gear)
+        (should (.querySelector el ".settings-sheet"))
+        (should (.contains (.querySelector el ".settings-sheet") (.-activeElement js/document)))
+        (.dispatchEvent js/document (js/KeyboardEvent. "keydown" #js {:key "Escape" :bubbles true}))
+        (should= nil (.querySelector el ".settings-sheet"))
+        (should= gear (.-activeElement js/document)))
+      (.remove el)))
+
+  (it "changes tool mode in the sheet and reloads it from the cookie"
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (swap! sut/store assoc :current "lido-beacon" :messages [{:role :tool :id "a" :summary "Read" :tool "read" :status "ok"}])
+      (.click (.querySelector el "[aria-label='Settings']"))
+      (.dispatchEvent (.querySelector el "[value='hidden']") (js/Event. "change" #js {:bubbles true}))
+      (should= "used 1 tool" (text-of el ".tool-count"))
+      (should-contain "lido_settings=" (.-cookie js/document))
+      (sut/mount! el)
+      (should= :hidden (:tool-display @sut/store))
+      (.remove el)))
+
+  (it "loads cookie settings and selects a saved crew after the host's crew list arrives"
+    (set! (.-cookie js/document)
+          (str "lido_settings=" (js/encodeURIComponent "{\"tool-display\":\"expanded\",\"crew\":\"atticus\"}")
+               "; Path=/lido; SameSite=Lax"))
+    (sut/mount! (js/document.createElement "div"))
+    (should= :expanded (:tool-display @sut/store))
+    (should= "atticus" (:preferred-crew @sut/store))
     (swap! sut/store actions/apply-action [:crews/loaded]
-           {:value {:crews ["cordelia"] :default "cordelia"}})
-    (should= "cordelia" (:new-crew @sut/store)))
+           {:value {:crews ["atticus" "cordelia"] :default "cordelia"}})
+    (should= "atticus" (:new-crew @sut/store)))
+
+  (it "closes the settings sheet on outside click but not an inside click"
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (.click (.querySelector el ".settings-button"))
+      (.click (.querySelector el ".settings-sheet"))
+      (should (.querySelector el ".settings-sheet"))
+      (.click (.querySelector el ".settings-backdrop"))
+      (should= nil (.querySelector el ".settings-sheet"))))
+
+  (it "highlights Gherkin in the rendered conversation"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :messages
+                             [{:role :assistant :text "```gherkin\nFeature: Harbor\n```"}]))
+    (should= "Feature:" (text-of (mounted) ".reply-markdown .tok-keyword")))
 
   (it "a running tool settles to success and clicking its card opens and closes the result"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :busy? true))

@@ -1,7 +1,8 @@
 (ns isaac.lido.ui.app
   "Browser entry point: one state atom, one dispatch function, re-render on
    every change. Mounts itself when the page has an #app element."
-  (:require [isaac.lido.ui.actions :as actions]
+  (:require [clojure.string :as str]
+            [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as views]
             [isaac.lido.ui.widgets :as widgets]
             [replicant.dom :as r]))
@@ -12,16 +13,41 @@
 (def CREW-KEY "isaac.lido/crew")
 (def TOOL-DISPLAY-KEY "isaac.lido/tool-display")
 
-(defn- stored-tool-display []
-  (try (let [value (.getItem js/localStorage TOOL-DISPLAY-KEY)]
-         (if (#{"hidden" "collapsed" "expanded"} value) (keyword value) :collapsed))
-       (catch :default _ :collapsed)))
+(def SETTINGS-COOKIE "lido_settings")
 
-(defn- stored-crew []
-  (try (.getItem js/localStorage CREW-KEY) (catch :default _ nil)))
+(defn- cookie-settings []
+  (try
+    (when-let [encoded (some->> (str/split (.-cookie js/document) #";\s*")
+                           (some #(when (str/starts-with? % (str SETTINGS-COOKIE "="))
+                                    (subs % (inc (count SETTINGS-COOKIE))))))]
+      (js->clj (js/JSON.parse (js/decodeURIComponent encoded)) :keywordize-keys true))
+    (catch :default _ nil)))
 
-(defn- persist-crew! [crew]
-  (try (.setItem js/localStorage CREW-KEY crew) (catch :default _ nil)))
+(defn- persist-settings! [state]
+  (let [settings {:tool-display (name (:tool-display state)) :crew (:preferred-crew state)}]
+    (set! (.-cookie js/document)
+          (str SETTINGS-COOKIE "=" (js/encodeURIComponent (js/JSON.stringify (clj->js settings)))
+               "; Path=/lido; Max-Age=31536000; SameSite=Lax"
+               (when (= "https:" (.-protocol js/location)) "; Secure")))))
+
+(defn- stored-settings []
+  (let [cookie (cookie-settings)
+        legacy (when-not cookie
+                 (try {:tool-display (.getItem js/localStorage TOOL-DISPLAY-KEY)
+                       :crew (.getItem js/localStorage CREW-KEY)}
+                      (catch :default _ {})))
+        settings (or cookie legacy {})
+        display (:tool-display settings)]
+    (when legacy
+      (when (or (:tool-display legacy) (:crew legacy))
+        (persist-settings! {:tool-display (if (#{"hidden" "collapsed" "expanded"} display)
+                                              (keyword display) :collapsed)
+                            :preferred-crew (:crew legacy)}))
+      (try (.removeItem js/localStorage TOOL-DISPLAY-KEY)
+           (.removeItem js/localStorage CREW-KEY)
+           (catch :default _ nil)))
+    {:tool-display (if (#{"hidden" "collapsed" "expanded"} display) (keyword display) :collapsed)
+     :preferred-crew (:crew settings) :new-crew (:crew settings)}))
 
 (declare mounted-el)
 
@@ -220,6 +246,7 @@
                                                   (dispatch! {} [[:message/send]]))
         (and (= key "ArrowUp") (empty? (:draft @store)))
         (do (.preventDefault dom-event) (dispatch! {} [[:draft/recall]]))))
+    (when (and (= :settings/inside action-name) dom-event) (.stopPropagation dom-event))
     (when-not composer-key?
     (doseq [action handler-data]
       (let [before @store
@@ -237,18 +264,21 @@
             (send-message! (:token after) (:current before) (:draft before))
             (create-session! (:token after) (:new-crew before) (:draft before)))
           (focus-composer!))
-        (when (= :tool-display/set (first action))
-          (try (.setItem js/localStorage TOOL-DISPLAY-KEY (name (:tool-display after)))
-               (catch :default _ nil)))
+        (when (#{:tool-display/set :settings/crew} (first action))
+          (persist-settings! after))
+        (when (= :settings/open (first action))
+          (some-> @mounted-el (.querySelector ".settings-close") (.focus)))
+        (when (= :settings/close (first action))
+          (some-> @mounted-el (.querySelector ".settings-button") (.focus)))
         (when (= :starter/send (first action))
           (swap! store assoc :draft (second action))
           (dispatch! {} [[:message/send]]))
         (when (and (= :crew/pick (first action)) (not= false (:remember? before)))
-          (persist-crew! (:new-crew after)))
+          (swap! store assoc :preferred-crew (:new-crew after))
+          (persist-settings! @store))
         (when (= :crew/remember (first action))
-          (if (:remember? after)
-            (persist-crew! (:new-crew after))
-            (try (.removeItem js/localStorage CREW-KEY) (catch :default _ nil))))
+          (swap! store assoc :preferred-crew (when (:remember? after) (:new-crew after)))
+          (persist-settings! @store))
         (when (and (nil? (:token before)) (:token after))
           (connect-stream! (:token after) 1000))
         (when (and (:token before) (nil? (:token after)))
@@ -272,9 +302,13 @@
 
 (defn mount! [el]
   (reset! mounted-el el)
-  (reset! store (assoc actions/initial-state :token (stored-token) :new-crew (stored-crew)
-                       :hour (.getHours (js/Date.)) :tool-display (stored-tool-display)))
+  (reset! store (merge actions/initial-state (stored-settings)
+                       {:token (stored-token) :hour (.getHours (js/Date.))}))
   (mount-transcript! el)  (focus-composer!)
+  (.addEventListener js/document "keydown"
+                     (fn [event]
+                       (when (and (= "Escape" (.-key event)) (:settings-open? @store))
+                         (dispatch! {} [[:settings/close]]))))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))

@@ -50,7 +50,7 @@
     (let [tree (sut/page (assoc actions/initial-state :token "phone-secret" :new-crew "cordelia") [])]
       (should-contain "Surprise me" (texts tree))
       (should-contain "Anything waiting on me?" (texts tree))
-      (should= "Tool display" (get-in (find-first :select tree) [1 :aria-label]))
+      (should= "Settings" (get-in (find-first :button.settings-button tree) [1 :aria-label]))
       (should-not (some #{"Send"} (texts (sut/composer actions/initial-state))))))
 
   (it "shows tool status and results in a card"

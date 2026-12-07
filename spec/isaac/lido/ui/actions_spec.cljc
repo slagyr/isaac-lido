@@ -145,6 +145,14 @@
       (should= "cordelia" (:new-crew (sut/apply-action state [:crews/loaded]
                                       {:value {:crews ["cordelia"] :default "cordelia"}})))))
 
+  (it "selects the host default when a saved crew is cleared in settings"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:crews/loaded] {:value {:crews ["cordelia" "atticus"] :default "cordelia"}})
+                    (sut/apply-action [:settings/crew] {:value "atticus"})
+                    (sut/apply-action [:settings/crew] {:value ""}))]
+      (should= nil (:preferred-crew state))
+      (should= "cordelia" (:new-crew state))))
+
   (it "pairs running tools by id and opens errors by default"
     (let [state (-> sut/initial-state
                     (sut/apply-action [:session/open "beacon"] {})
