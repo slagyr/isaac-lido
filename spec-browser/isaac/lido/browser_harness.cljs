@@ -4,6 +4,11 @@
             [isaac.lido.ui.widgets :as widgets]
             [speclj.run.standard :as runner]))
 
+(defonce history-query (atom nil))
+(defonce history-state (atom nil))
+(defonce history-offset (atom nil))
+(defonce history-restored-offset (atom nil))
+(defonce history-start-label (atom nil))
 (defonce loaded-widget-ids (atom nil))
 (defonce widget-authorization (atom nil))
 (defonce rejected-state (atom nil))
@@ -14,6 +19,7 @@
 (defonce opened-state (atom nil))
 (defonce loaded-dom (atom nil))
 (defonce opened-dom (atom nil))
+(defonce opened-bottom (atom nil))
 (defonce reconnected-count (atom nil))
 (defonce reconnected-conversation (atom nil))
 (defonce search-state (atom nil))
@@ -34,6 +40,35 @@
       (when (pred state)
         (remove-watch app/store key)
         (callback state)))))
+
+(declare capture-rejection!)
+
+(defn- capture-history! []
+  (let [el (js/document.createElement "div")]
+    (set! (.. el -style -height) "300px")
+    (set! (.. el -style -width) "600px")
+    (.appendChild (.-body js/document) el)
+    (reset! app/store (assoc @app/store :current "lido-beacon" :messages
+                             (vec (repeat 50 {:role :user :text "Recent beacon report"}))
+                             :session/before 30))
+    (app/mount-transcript! el)
+    (let [transcript (.querySelector el ".transcript")]
+      (set! (.. transcript -style -height) "180px")
+      (set! (.. transcript -style -overflowY) "auto")
+      (set! (.-scrollTop transcript) 100)
+      (reset! history-offset (.-scrollTop transcript))
+      (let [height (.-scrollHeight transcript)]
+        (when-state! ::history #(and (nil? (:session/before %)) (= "Older beacon report" (get-in % [:messages 0 :text])))
+          (fn [state]
+            (reset! history-query "before=30")
+            (reset! history-state state)
+            (js/setTimeout
+              (fn []
+                (reset! history-restored-offset (- (.-scrollTop transcript) (- (.-scrollHeight transcript) height)))
+                (reset! history-start-label (some-> (.querySelector el ".session-start") .-textContent))
+                (.remove el)
+                (capture-rejection!)) 0)))
+        (.dispatchEvent transcript (js/Event. "scroll" #js {:bubbles false}))))))
 
 (defn- capture-rejection! []
   (.setItem js/localStorage "isaac.lido/token" "refused")
@@ -66,7 +101,7 @@
                                         (.then (fn [count]
                                                  (reset! reconnected-count (js/parseInt count))
                                                  (reset! reconnected-conversation (:messages @app/store))
-                                                 (capture-rejection!))))) 180)))))))))
+                                                 (capture-history!))))) 180)))))))))
   (reset! app/store (assoc @app/store :new-crew "atticus"))
   (.dispatchEvent (.querySelector el ".starters button:last-child") (js/Event. "click" #js {:bubbles true})))
 
@@ -109,6 +144,9 @@
       (js/setTimeout
         (fn []
           (reset! opened-dom (.-innerHTML el))
+          (let [transcript (.querySelector el ".transcript")]
+            (reset! opened-bottom (= (.-scrollTop transcript)
+                                     (- (.-scrollHeight transcript) (.-clientHeight transcript)))))
           (search-sessions! el)) 40))))
 
 (defn start! []

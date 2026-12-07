@@ -100,6 +100,17 @@
       (should= "lido-one" (:current state))
       (should= [{:role "user" :text "Lit?"}] (:messages state))))
 
+  (it "prepends older history without disturbing newer messages and resets history on reopen"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "beacon"] {})
+                    (sut/apply-action [:session/loaded] {:value {:messages [{:role "user" :text "new"}] :before 3}})
+                    (sut/apply-action [:session/history-loading] {})
+                    (sut/apply-action [:session/history-loaded] {:value {:messages [{:role "user" :text "old"}] :before nil}}))]
+      (should= ["old" "new"] (mapv :text (:messages state)))
+      (should= nil (:session/before state))
+      (should= false (:session/history-loading? state))
+      (should= [] (:messages (sut/apply-action state [:session/open "beacon"] {})))))
+
   (it "new session is added to the top and opened"
     (let [state (sut/apply-action (assoc sut/initial-state :sessions [{:id "old"}])
                                   [:session/created] {:value {:id "new" :title "Beacon"}})]

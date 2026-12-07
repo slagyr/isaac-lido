@@ -75,14 +75,21 @@
           (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call)}
                  (get results (:id call))))))))
 
-(defn open-session [session-store id]
+(defn- message-page [entries {:keys [before limit] :or {limit 50}}]
+  (let [results (tool-results entries)
+        messages (vec (mapcat #(message-views % results) entries))
+        end (min (or before (count messages)) (count messages))
+        start (max 0 (- end limit))]
+    {:messages (subvec messages start end) :before (when (pos? start) start)}))
+
+(defn open-session
+  ([session-store id] (open-session session-store id {}))
+  ([session-store id options]
   (when-let [session (store/get-session session-store id)]
     (when (= id (:id session))
       (remember-opened! id)
-      (assoc (session-view session-store session)
-             :messages (let [entries (store/chronicle-transcript session-store id)
-                             results (tool-results entries)]
-                         (vec (mapcat #(message-views % results) entries)))))))
+      (merge (session-view session-store session)
+             (message-page (store/chronicle-transcript session-store id) options))))))
 
 (defn crews [config]
   {:crews (->> (:crew config) keys (map name) sort vec)

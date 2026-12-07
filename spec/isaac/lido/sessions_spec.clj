@@ -70,6 +70,32 @@
     (should= [{:role "user" :text "Is it lit?"} {:role "assistant" :text "Steady."}]
              (:messages (sut/open-session @store* "lido-beacon"))))
 
+  (it "returns the last 50 message positions by default and pages backward from a stable position"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (dotimes [i 205] (store/append-message! @store* "beacon" {:role "user" :content (str i)}))
+    (let [latest (sut/open-session @store* "beacon")]
+      (should= 50 (count (:messages latest)))
+      (should= "155" (get-in latest [:messages 0 :text]))
+      (should= 155 (:before latest)))
+    (store/append-message! @store* "beacon" {:role "user" :content "205"})
+    (let [earlier (sut/open-session @store* "beacon" {:before 155 :limit 200})]
+      (should= 155 (count (:messages earlier)))
+      (should= "154" (get-in earlier [:messages 154 :text]))
+      (should= nil (:before earlier)))
+    (should= 6 (:before (sut/open-session @store* "beacon" {:before 206 :limit 200})))
+    (should= 6 (:before (sut/open-session @store* "beacon" {:before 999 :limit 200}))))
+
+  (it "counts tool calls, not tool results, as message positions"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "find it"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content [{:type "toolCall" :id "a" :name "fs__read" :arguments {:file_path "a"}}
+                                                                   {:type "toolCall" :id "b" :name "fs__read" :arguments {:file_path "b"}}]})
+    (store/append-message! @store* "beacon" {:role "toolResult" :id "a" :content "found"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "done"})
+    (should= ["tool" "assistant"] (mapv :role (:messages (sut/open-session @store* "beacon" {:limit 2}))))
+    (should= 2 (:before (sut/open-session @store* "beacon" {:limit 2})))
+    (should= ["user" "tool"] (mapv :role (:messages (sut/open-session @store* "beacon" {:before 2})))))
+
   (it "reopens tool calls in transcript order with paired results and unfinished calls"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
     (store/append-message! @store* "beacon" {:role "user" :content "Find lettuce"})

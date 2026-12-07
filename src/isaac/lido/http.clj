@@ -101,11 +101,26 @@
         result (sessions/create-session! (store/registered-store) cfg title crew)]
     (json-response (if (:error result) 400 201) result)))
 
+(defn- nonnegative-integer [value]
+  (when (and (string? value) (re-matches #"[0-9]+" value))
+    (try (Long/parseLong value) (catch NumberFormatException _ nil))))
+
 (defn open-session-handler [request]
-  (let [id (get-in request [:route-params :id])]
-    (if-let [session (sessions/open-session (store/registered-store) id)]
-      (json-response 200 session)
-      (json-response 404 {:error "session not found"}))))
+  (let [id (get-in request [:route-params :id])
+        query (merge (when (seq (:query-string request)) (codec/form-decode (:query-string request)))
+                     (:query-params request))
+        raw-limit (get query "limit")
+        raw-before (get query "before")
+        limit (if (nil? raw-limit) 50 (nonnegative-integer raw-limit))
+        before (when raw-before (nonnegative-integer raw-before))]
+    (cond
+      (or (nil? limit) (zero? limit) (and raw-before (nil? before)))
+      (json-response 400 {:error "invalid pagination query"})
+      :else
+      (if-let [session (sessions/open-session (store/registered-store) id
+                                             (cond-> {:limit (min 200 limit)} raw-before (assoc :before before)))]
+        (json-response 200 session)
+        (json-response 404 {:error "session not found"})))))
 
 (defn crews-handler [request]
   (json-response 200 (sessions/crews (or (:config request) (config/snapshot "Lido HTTP request entry")))))

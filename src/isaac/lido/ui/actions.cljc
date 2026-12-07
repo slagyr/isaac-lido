@@ -62,7 +62,7 @@
       state))))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false})
+                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -88,9 +88,16 @@
     :crews/loaded (assoc state :crews (:crews value)
                          :new-crew (if (some #{(:new-crew state)} (:crews value)) (:new-crew state) (:default value)))
     :session/open (assoc state :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil
+                               :session/before nil :session/history-loading? false
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :current nil :messages [] :busy? false :ack nil)
-    :session/loaded (assoc state :messages (:messages value) :transcript/pinned? true :transcript/new-messages? false
+    :session/close (assoc state :current nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/history-loading (assoc state :session/history-loading? true)
+    :session/history-loaded (-> state
+                                (update :messages #(into (vec (:messages value)) %))
+                                (assoc :session/before (:before value) :session/history-loading? false))
+    :session/history-failed (assoc state :session/history-loading? false)
+    :session/loaded (assoc state :messages (:messages value) :session/before (:before value)
+                           :session/history-loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value))
     :session/created (-> state (update :sessions #(into [value] %))
                          (assoc :current (:id value) :session-crew (:crew value) :messages []

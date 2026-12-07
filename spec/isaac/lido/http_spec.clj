@@ -112,6 +112,19 @@
         (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
         (should= ["HARBOR" "beacon"] @calls))))
 
+  (it "validates pagination query values and caps the requested limit at 200"
+    (let [calls (atom [])]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    isaac.lido.sessions/open-session (fn [_ id options]
+                                                       (swap! calls conj [id options]) {:id id :messages [] :before nil})]
+        (doseq [query ["limit=0" "limit=hi" "limit=-1" "before=-1" "before=hi" "before=1.5"]]
+          (should= 400 (:status (sut/open-session-handler {:route-params {:id "beacon"} :query-string query}))))
+        (should= [] @calls)
+        (should= 200 (:status (sut/open-session-handler {:route-params {:id "beacon"} :query-string "limit=900&before=2"})))
+        (should= ["beacon" {:limit 200 :before 2}] (last @calls))
+        (sut/open-session-handler {:route-params {:id "beacon"}})
+        (should= ["beacon" {:limit 50}] (last @calls)))))
+
   (it "rejects an unknown crew"
     (with-redefs [config/snapshot (fn [& _] {:crew {"cordelia" {}}})]
       (let [response (sut/create-session-handler {:body "{\"title\":\"Lost\",\"crew\":\"nobody\"}"})]

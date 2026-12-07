@@ -69,6 +69,16 @@
         (should= nil (.querySelector el ".new-messages")))
       (.remove el)))
 
+  (it "opens a conversation at the bottom"
+    (should= true @harness/opened-bottom))
+
+  (it "loads earlier messages near the top without jumping"
+    (should= "before=30" @harness/history-query)
+    (should= "Older beacon report" (get-in @harness/history-state [:messages 0 :text]))
+    (should= nil (:session/before @harness/history-state))
+    (should= @harness/history-offset @harness/history-restored-offset)
+    (should= "Start of the session" @harness/history-start-label))
+
   (it "shows sign-in when no token is stored"
     (reset! sut/store actions/initial-state)
     (should= "Sign in" (text-of (mounted) ".sign-in button")))

@@ -77,7 +77,12 @@
   (api! token "/lido/api/settings" {} #(swap! store actions/apply-action [:settings/loaded] {:value %}))
   (api! token "/lido/api/crews" {} #(swap! store actions/apply-action [:crews/loaded] {:value %})))
 
+(defonce session-generation (atom 0))
+(defonce history-request (atom false))
+
 (defn- open-session! [token id]
+  (swap! session-generation inc)
+  (reset! history-request false)
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (= id (:current @store))
            (swap! store actions/apply-action [:session/loaded] {:value %})
@@ -157,6 +162,21 @@
   (when-let [transcript (transcript-el el)]
     (set! (.-scrollTop transcript) (.-scrollHeight transcript))))
 
+(defn- load-history! [transcript]
+  (let [{:session/keys [before history-loading?] :keys [token current]} @store]
+    (when (and current token before (not history-loading?) (not @history-request))
+      (reset! history-request true)
+      (swap! store actions/apply-action [:session/history-loading] {})
+      (let [generation @session-generation
+            height (.-scrollHeight transcript)
+            offset (.-scrollTop transcript)]
+        (api! token (str "/lido/api/sessions/" (js/encodeURIComponent current) "?before=" before) {}
+              (fn [page]
+                (when (and (= generation @session-generation) (= current (:current @store)))
+                  (swap! store actions/apply-action [:session/history-loaded] {:value page})
+                  (set! (.-scrollTop transcript) (+ offset (- (.-scrollHeight transcript) height))))
+                (reset! history-request false)))))))
+
 (defn- resize-composer! [el]
   (when-let [textarea (.querySelector el ".composer textarea")]
     (set! (.. textarea -style -height) "auto")
@@ -209,6 +229,9 @@
           (scroll-bottom! @mounted-el))
         (when (not= (:token before) (:token after))
           (persist-token! (:token after)))
+        (when (and (= :transcript/scrolled (first action))
+                   (<= (.-scrollTop (.-target dom-event)) 200))
+          (load-history! (.-target dom-event)))
         (when (and (= :message/send (first action)) (not= before after) (:token after))
           (if (:current before)
             (send-message! (:token after) (:current before) (:draft before))

@@ -88,6 +88,9 @@
 
 (defn transcript [{:keys [messages session-crew] :as state}]
   [:section.transcript {:on {:scroll [[:transcript/scrolled]]}}
+   (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
+   (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
+     [:div.session-start "Start of the session"])
    (for [run (partition-by #(= :tool (keyword (:role %))) messages)
          :let [{:keys [role text pending?] :as message} (first run)]]
      (if (= :tool (keyword role))

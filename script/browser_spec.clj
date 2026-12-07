@@ -32,7 +32,7 @@
 (def event-stream-connections (atom 0))
 (def opened-harbor (atom false))
 (def session-list "{\"sessions\":[{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"crew\":\"cordelia\"}]}")
-(def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"}]}")
+(def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"before\":30,\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"}]}")
 
 (def content-types {"html" "text/html" "js" "text/javascript" "css" "text/css" "json" "application/json"})
 
@@ -62,6 +62,9 @@
     (do (reset! observed-message-request (slurp body))
         {:status 202 :headers {"Content-Type" "application/json"}
          :body "{\"session\":\"lido-beacon\"}"})
+    (and (= uri "/lido/api/sessions/lido-beacon") (= query-string "before=30"))
+    {:status 200 :headers {"Content-Type" "application/json"}
+     :body "{\"before\":null,\"messages\":[{\"role\":\"user\",\"text\":\"Older beacon report\"}]}"}
     (= uri "/lido/api/sessions/lido-beacon") {:status 200 :headers {"Content-Type" "application/json"} :body conversation}
     (= uri "/lido/api/sessions/harbor")
     (do (reset! opened-harbor true)

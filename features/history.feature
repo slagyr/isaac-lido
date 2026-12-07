@@ -24,7 +24,6 @@ Feature: Opening a long session shows its latest messages first
       | message | user         | Who keeps the rota? |
     And the Isaac server is started
 
-  @wip
   Scenario: opening a session returns its latest messages and where older ones begin
     When the client sends GET "/lido/api/sessions/lido-beacon?limit=2"
     Then the response status is 200
@@ -34,7 +33,6 @@ Feature: Opening a long session shows its latest messages first
       | messages.1.text | "Who keeps the rota?" |
       | before          | 3                     |
 
-  @wip
   Scenario: asking before a position returns the page above it, back to the start
     When the client sends GET "/lido/api/sessions/lido-beacon?before=3&limit=2"
     Then the response status is 200
