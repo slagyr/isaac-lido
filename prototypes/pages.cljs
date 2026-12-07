@@ -94,6 +94,7 @@
     :view :page
     :sections
     [{:title "Top bar" :height 72 :state (f/open [f/question])}
+     {:title "User menu open" :height 200 :state (f/open [f/question] {:user-menu-open? true})}
      {:title "Settings open" :height 560 :state (f/open [f/question] {:settings-open? true})}]}
 
    {:id "home" :group "Page" :label "Home"

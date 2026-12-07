@@ -122,7 +122,7 @@
 
 (defn composer [{:keys [draft busy?] :as state}]
   [:form.composer {:on {:submit [[:message/send]]}}
-   (crew-pill state)
+   (when-not (:current state) (crew-pill state))
    [:textarea {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
                :placeholder (text-setting state :placeholder) :aria-label "Message"               :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
    [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]])
@@ -201,7 +201,11 @@
        [:div.account
         [:button.account-button {:type "button" :aria-label "Account"
                                  :aria-expanded (boolean (:user-menu-open? state))
-                                 :on {:click [[:user-menu/toggle]]}} "♙"]
+                                 :on {:click [[:user-menu/toggle]]}}
+         [:svg {:width "18" :height "18" :viewBox "0 0 24 24" :aria-hidden "true" :fill "none"
+                :stroke "currentColor" :stroke-width "2" :stroke-linecap "round"}
+          [:circle {:cx "12" :cy "8" :r "4"}]
+          [:path {:d "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]]]
         (when (:user-menu-open? state)
           [:div.user-menu
            [:button.user-menu-item {:type "button" :on {:click [[:settings/open]]}} "Settings"]
@@ -216,12 +220,15 @@
           [:select {:id "tool-display" :aria-label "Tool calls" :value (name (or (:tool-display state) :collapsed))
                     :on {:change [[:tool-display/set]]}}
            (for [mode [:hidden :collapsed :expanded]]
-             [:option {:replicant/key (name mode) :value (name mode)} (str/capitalize (name mode))])]
+             [:option {:replicant/key (name mode) :value (name mode)
+                       :selected (= mode (or (:tool-display state) :collapsed))} (str/capitalize (name mode))])]
           [:label {:for "preferred-crew"} "New sessions talk to"]
           [:select {:id "preferred-crew" :aria-label "New sessions talk to" :value (or (:preferred-crew state) "")
                     :on {:change [[:settings/crew]]}}
-           [:option {:value ""} (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")")))]
-           (for [crew (:crews state)] [:option {:replicant/key crew :value crew} crew])]]])
+           [:option {:value "" :selected (nil? (:preferred-crew state))}
+            (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")")))]
+           (for [crew (:crews state)]
+             [:option {:replicant/key crew :value crew :selected (= crew (:preferred-crew state))} crew])]]])
       (if (:current state) (transcript state) (home state))
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])

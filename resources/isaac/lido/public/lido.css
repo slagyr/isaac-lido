@@ -96,6 +96,8 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .conversation { background: var(--bg); }
 .session-controls { display: flex; align-items: center; justify-content: space-between; min-height: 3.7rem; }
 .site-title { color: var(--accent); font-size: 1.35rem; }
+.session-crew-label { display: inline-flex; align-items: center; gap: .5rem; margin-left: 1rem; color: var(--muted); font-size: .9rem; }
+.session-crew-label .avatar { width: 1.6rem; height: 1.6rem; font-size: .75rem; }
 .new-session, .menu-button { background: transparent; color: var(--accent); border: 1px solid var(--line); }
 .new-session:hover, .menu-button:hover { background: var(--panel); }
 .menu-button { display: none; }
@@ -227,7 +229,7 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 }
 
 .account { position: relative; margin-left: auto; }
-.account-button { border: 1px solid var(--line); color: var(--accent); min-width: 2.5rem; padding: 0; }
+.account-button { display: inline-grid; place-items: center; border: 1px solid var(--line); color: var(--accent); min-width: 2.5rem; padding: 0; }
 .user-menu { position: absolute; right: 0; top: 100%; z-index: 9; min-width: 10rem; padding: .4rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: .6rem;
   box-shadow: 0 6px 20px var(--shadow-menu); }

@@ -18,7 +18,7 @@
 (def private-view
   ;; Views the page keeps private; the prototypes still show them.
   {:thinking #'isaac.lido.ui.views/thinking
-   :home #'isaac.lido.ui.views/empty-deck})
+   :home #'isaac.lido.ui.views/home})
 
 (defn- conversation [& children]
   [:div.lido [:main.conversation (into [:div.proto-conversation] children)]])
