@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lido gallery</title>
+  <link rel="stylesheet" href="/lido/public/skins/graphite-sage.css">
+  <style>
+    body { margin: 0; padding: 16px 24px 48px; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+    header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 16px; }
+    h1 { font-size: 18px; margin: 0; }
+    label { display: inline-flex; gap: 6px; align-items: center; }
+    .samples { display: flex; flex-direction: column; gap: 28px; }
+    figure { margin: 0; }
+    figcaption { margin: 0 0 6px; color: var(--muted); }
+    figcaption a { color: inherit; }
+    .frames { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; }
+    iframe { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); flex: none; }
+    .desktop { width: 1180px; height: 720px; }
+    .phone { width: 390px; height: 720px; }
+    body.only-desktop .phone, body.only-phone .desktop { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Lido gallery</h1>
+    <label>Show
+      <select id="widths">
+        <option value="">desktop and phone</option>
+        <option value="only-desktop">desktop</option>
+        <option value="only-phone">phone</option>
+      </select>
+    </label>
+    <span>Edit lido.css, views.cljc or gallery/scratch.css, then reload.</span>
+  </header>
+  <div class="samples" id="samples"></div>
+  <script>
+    const samples = [
+      ["home", "Home: a new session"],
+      ["conversation", "Conversation: tools collapsed"],
+      ["tools-open", "Tools: a run opened, one result shown"],
+      ["tools-expanded", "Tools: expanded, with a failure"],
+      ["working", "Working: ack, tool running"],
+      ["long-reply", "Reply: markdown and Gherkin"],
+      ["settings", "Settings open"],
+      ["sign-in", "Sign in"]
+    ];
+    const list = document.getElementById("samples");
+    for (const [key, title] of samples) {
+      const fig = document.createElement("figure");
+      fig.innerHTML = `<figcaption>${title} · <a href="/gallery/sample.html?s=${key}" target="_blank">open</a></figcaption>
+        <div class="frames">
+          <iframe class="desktop" loading="lazy" src="/gallery/sample.html?s=${key}" title="${title}, desktop"></iframe>
+          <iframe class="phone" loading="lazy" src="/gallery/sample.html?s=${key}" title="${title}, phone"></iframe>
+        </div>`;
+      list.appendChild(fig);
+    }
+    const widths = document.getElementById("widths");
+    widths.onchange = () => { document.body.className = widths.value; };
+  </script>
+</body>
+</html>

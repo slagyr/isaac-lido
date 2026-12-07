@@ -76,6 +76,16 @@ bb ci             # all of the above, plus the config-bypass lint
 `bb browser-spec` needs Chrome or Chromium; set `CHROME=/path/to/chrome` if it
 isn't found.
 
+### The gallery
+
+`bb gallery` serves the page in sample states at http://localhost:8791: a new
+session, a conversation with tools collapsed, opened and expanded, a turn in
+progress, a long reply, settings and sign-in, each at desktop and phone width.
+Every sample renders the real views with the real CSS and skin, and clicks
+apply the real actions locally (no server, no token). Edit `lido.css` or
+`views.cljc` and reload to see the change; try a look in `gallery/scratch.css`
+first if you like. Add a sample in `gallery/samples.cljs`.
+
 ## License
 
 MIT
