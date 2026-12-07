@@ -192,3 +192,18 @@ Feature: Talking in a session from Lido
       | type     | session     | model | dispatch | reason           |
       | reply    | lido-beacon |       |          |                  |
       | turn-end | lido-beacon | echo  | routed   | a plain question |
+
+  Scenario: the first message of a new session shows right away
+    Given the page applies the action [:crews/loaded] with:
+      """
+      {:crews ["cordelia"] :default "cordelia"}
+      """
+    And the composer holds the draft "Any beans waiting on me?"
+    When the page applies the action [:message/send]
+    And the page applies the action [:session/created] with:
+      """
+      {:id "lido-new" :crew "cordelia" :label "New session"}
+      """
+    Then the page shows:
+      | element          | text                     |
+      | div.message.user | Any beans waiting on me? |

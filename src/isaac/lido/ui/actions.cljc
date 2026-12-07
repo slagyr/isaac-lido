@@ -74,9 +74,9 @@
                                :transcript/new-messages? (and (> value 80) (:transcript/new-messages? state)))
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
-                    (cond-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil
-                                   :transcript/pinned? true :transcript/new-messages? false)
-                      (:current state) (update :messages conj {:role :user :text (:draft state)})) state)
+                    (-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil
+                               :transcript/pinned? true :transcript/new-messages? false)
+                        (update :messages conj {:role :user :text (:draft state)})) state)
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
@@ -124,7 +124,9 @@
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value)
                            :open-crew (:crew value))
     :session/created (-> state (assoc :open-crew (:crew value)) (update :sessions #(into [value] %))
-                         (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :messages []
+                         (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value)
+                                ;; keep the first message, sent before the session existed
+                                :messages (vec (filter #(= :user (:role %)) (:messages state)))
                                 :transcript/pinned? true :transcript/new-messages? false))
     :crew/picker (update state :picker? not)
     :crew/pick (assoc state :new-crew (or (first _args) value) :preferred-crew (or (first _args) value) :picker? false)
