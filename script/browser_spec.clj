@@ -32,7 +32,7 @@
 (def event-stream-connections (atom 0))
 (def opened-harbor (atom false))
 (def session-list "{\"sessions\":[{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"crew\":\"cordelia\"}]}")
-(def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"before\":30,\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"}]}")
+(def conversation "{\"id\":\"lido-beacon\",\"title\":\"Beacon\",\"before\":30,\"messages\":[{\"role\":\"user\",\"text\":\"Is the beacon lit?\"},{\"role\":\"ack\",\"text\":\"On it.\"}]}")
 
 (def content-types {"html" "text/html" "js" "text/javascript" "css" "text/css" "json" "application/json"})
 

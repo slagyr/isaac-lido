@@ -138,6 +138,24 @@
     (should= "Is the beacon lit?" (get-in @harness/opened-state [:messages 0 :text]))
     (should-contain "Is the beacon lit?" @harness/opened-dom))
 
+  (it "renders the saved ack in a reopened session with the crew's italic line"
+    (should= "On it." (get-in @harness/opened-state [:messages 1 :text]))
+    (should-contain "message ack" @harness/opened-dom)
+    (should-contain "<em>On it.</em>" @harness/opened-dom))
+
+  (it "shows a live ack once after reopening from the saved conversation"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :session-crew "cordelia" :busy? true))
+    (sut/stream-event! {:type "bulletin" :session "lido-beacon" :kind "dispatch/ack" :text "On it."})
+    (should= 1 (.-length (.querySelectorAll (mounted) ".message.ack")))
+    (swap! sut/store actions/apply-action [:session/open "lido-beacon"] {})
+    (swap! sut/store actions/apply-action [:session/loaded]
+           {:value {:crew "cordelia" :messages [{:role "user" :text "Check the beacon"}
+                                                  {:role "ack" :text "On it."}]}})
+    (let [el (mounted)]
+      (should= 1 (.-length (.querySelectorAll el ".message.ack")))
+      (should= "On it." (text-of el ".message.ack em"))))
+
   (it "sends the user's message and displays live chatter, a tool, and the settled reply"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :draft "Ahoy"))
     (sut/dispatch! {} [[:message/send]])

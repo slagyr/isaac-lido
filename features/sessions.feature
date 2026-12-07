@@ -176,7 +176,6 @@ Feature: Lido's sessions
       | crews.1 | "cordelia" |
       | default | "cordelia" |
 
-  @wip
   Scenario: reopening a session shows the acks saved with it
     Given the following sessions exist:
       | name        | crew     |

@@ -2,9 +2,27 @@
   "Loaded after isaac.**-steps. Drops colliding step templates so Lido
    features can share the foundation/session/server step surface without
    ambiguous matches (the isaac-hooks pattern)."
-  (:require [isaac.foundation.logger :as log]))
+  (:require [isaac.agent.session.session-steps :as session-steps]
+            [isaac.agent.session.store.spi :as store]
+            [isaac.foundation.fs :as fs]
+            [isaac.foundation.logger :as log]
+            [isaac.foundation.nexus :as nexus]
+            [gherclj.core :as g]))
 
 (log/set-output! :memory)
+
+;; Agent's shared transcript fixture does not yet seed ack entries. Extend it
+;; at the fixture boundary so the Lido scenario exercises the real sidecar store.
+(let [original session-steps/session-has-transcript]
+  (alter-var-root #'session-steps/session-has-transcript
+    (constantly
+      (fn [key-str table]
+        (doseq [row (:rows table)]
+          (let [entry (zipmap (:headers table) row)]
+            (if (= "ack" (get entry "type"))
+              (nexus/-with-nested-nexus {:fs (or (g/get :mem-fs) (nexus/get :fs) (fs/real-fs))}
+                (store/append-ack! (store/registered-store) key-str {:text (get entry "text")}))
+              (original key-str (assoc table :rows [row])))))))))
 
 (def ^:private session-ns 'isaac.agent.session.session-steps)
 (def ^:private configurator-ns 'isaac.http.configurator-steps)

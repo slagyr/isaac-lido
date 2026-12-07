@@ -70,6 +70,26 @@
     (should= [{:role "user" :text "Is it lit?"} {:role "assistant" :text "Steady."}]
              (:messages (sut/open-session @store* "lido-beacon"))))
 
+  (it "reopens saved acks in transcript order without exposing their model"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Check the logs"})
+    (store/append-ack! @store* "beacon" {:text "On it." :model "echo"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Lit since dusk."})
+    (should= [{:role "user" :text "Check the logs"}
+              {:role "ack" :text "On it."}
+              {:role "assistant" :text "Lit since dusk."}]
+             (:messages (sut/open-session @store* "beacon"))))
+
+  (it "counts saved acks as history positions"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Check"})
+    (store/append-ack! @store* "beacon" {:text "On it." :model "echo"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Done"})
+    (should= {:messages [{:role "assistant" :text "Done"}] :before 2}
+             (select-keys (sut/open-session @store* "beacon" {:limit 1}) [:messages :before]))
+    (should= {:messages [{:role "ack" :text "On it."}] :before 1}
+             (select-keys (sut/open-session @store* "beacon" {:before 2 :limit 1}) [:messages :before])))
+
   (it "returns the last 50 message positions by default and pages backward from a stable position"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
     (dotimes [i 205] (store/append-message! @store* "beacon" {:role "user" :content (str i)}))

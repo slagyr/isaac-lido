@@ -65,15 +65,16 @@
 
 (defn- message-views [entry results]
   (let [{:keys [role content] :as message} (:message entry)]
-    (if (not= "message" (:type entry))
-      []
-      (concat
+    (if (= "ack" (:type entry))
+      (when-let [text (not-empty (:text entry))] [{:role "ack" :text text}])
+      (when (= "message" (:type entry))
+        (concat
         (when (#{"user" "assistant"} role)
           (when-let [text (not-empty (transcript/content->text content))]
             [{:role role :text text}]))
         (for [call (transcript/tool-calls message)]
           (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call)}
-                 (get results (:id call))))))))
+                 (get results (:id call)))))))))
 
 (defn- message-page [entries {:keys [before limit] :or {limit 50}}]
   (let [results (tool-results entries)
