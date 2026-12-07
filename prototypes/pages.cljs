@@ -98,7 +98,7 @@
      {:title "Settings open" :height 560 :state (f/open [f/question] {:settings-open? true})}]}
 
    {:id "home" :group "Page" :label "Home"
-    :lede "The empty screen of a new session."
+    :lede "The empty screen of a new session: a greeting, starters, and the composer to start one by typing."
     :view :home
     :sections
     [{:title "Morning" :state (f/state {:hour 9})}

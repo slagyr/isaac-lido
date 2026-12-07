@@ -28,7 +28,7 @@
     :transcript (conversation (views/transcript state))
     :thinking (conversation ((private-view :thinking) state))
     :composer (conversation (views/composer state))
-    :home (conversation ((private-view :home) state))
+    :home (conversation ((private-view :home) state) (views/composer state))
     :sessions [:div.lido.proto-sidebar (views/session-list state)]
     :sign-in [:div.lido (views/sign-in state)]
     :proposal/crew-sidebar [:div.proto-sidebar (proposals/crew-sidebar state)]
