@@ -83,3 +83,17 @@ Feature: Replies read like a page
       | element | text                                         |
       | p       | <img src=x onerror=alert(1)> is not a turnip |
     And the page shows no "img" element
+
+  @wip
+  Scenario: a code block has a copy button
+    Given the page holds a reply from "cordelia":
+      """
+      ```clojure
+      (def harvest {:lettuce 3})
+      ```
+      """
+    When the page renders the conversation
+    Then the page shows:
+      | element          | text                       |
+      | pre              | (def harvest {:lettuce 3}) |
+      | button.copy-code | Copy                       |

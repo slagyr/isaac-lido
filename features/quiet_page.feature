@@ -1,7 +1,8 @@
 Feature: A quieter page
   Tool calls are background: a run of consecutive calls folds into one quiet
-  line the reader can open. How much tool detail shows is the reader's
-  choice: hidden, collapsed (the default) or expanded. The page's flavor
+  summary line the reader can open. Opened, each call is a card the reader
+  opens and closes on its own; an open card shows the call's result with a
+  copy button. A failed call opens its run and its card. The page's flavor
   text comes from the host's :lido :text config, with defaults for anything
   unset (isaac-mo8p). Page scenarios render Lido's views directly (the same
   .cljc the browser runs); the browser specs cover the DOM.
@@ -79,28 +80,17 @@ Feature: A quieter page
       | element             | text               |
       | li.tool-call.failed | rm -rf /greenhouse |
 
-  Scenario: with tools hidden, the page shows only how many were used
+  @wip
+  Scenario: an opened card shows its result with a copy button
     Given the page has session "lido-beacon" open with "cordelia"
-    And the page's tool display is "hidden"
     And the page holds the messages:
       | role | id | tool     | summary            | status |
       | tool | t1 | fs__read | read garden.txt    | ok     |
       | tool | t2 | fs__grep | grep "kale" in src | ok     |
-    When the page renders the conversation
+    When the page applies the action [:tool-run/toggle "t1"]
+    And the page applies the action [:tool/toggle "t2"]
     Then the page shows:
-      | element         | text         |
-      | span.tool-count | used 2 tools |
-    And the page shows no "button.tool-run" element
-
-  Scenario: with tools expanded, every call shows without opening
-    Given the page has session "lido-beacon" open with "cordelia"
-    And the page's tool display is "expanded"
-    And the page holds the messages:
-      | role | id | tool     | summary            | status |
-      | tool | t1 | fs__read | read garden.txt    | ok     |
-      | tool | t2 | fs__grep | grep "kale" in src | ok     |
-    When the page renders the conversation
-    Then the page shows:
-      | element      | text               |
-      | li.tool-call | read garden.txt    |
-      | li.tool-call | grep "kale" in src |
+      | element          | text               |
+      | li.tool-call     | read garden.txt    |
+      | li.tool-call     | grep "kale" in src |
+      | button.copy-code | Copy               |
