@@ -31,6 +31,14 @@
         <option value="only-phone">phone</option>
       </select>
     </label>
+    <label>Look
+      <select id="look">
+        <option value="">current</option>
+        <option value="card">card</option>
+        <option value="timeline">timeline</option>
+        <option value="chips">chips</option>
+      </select>
+    </label>
     <span>Edit lido.css, views.cljc or gallery/scratch.css, then reload.</span>
   </header>
   <div class="samples" id="samples"></div>
@@ -57,6 +65,14 @@
     }
     const widths = document.getElementById("widths");
     widths.onchange = () => { document.body.className = widths.value; };
+    const look = document.getElementById("look");
+    look.onchange = () => {
+      for (const frame of document.querySelectorAll("iframe")) {
+        const url = new URL(frame.src);
+        if (look.value) url.searchParams.set("look", look.value); else url.searchParams.delete("look");
+        frame.src = url.toString();
+      }
+    };
   </script>
 </body>
 </html>

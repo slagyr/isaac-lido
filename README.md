@@ -84,7 +84,8 @@ progress, a long reply, settings and sign-in, each at desktop and phone width.
 Every sample renders the real views with the real CSS and skin, and clicks
 apply the real actions locally (no server, no token). Edit `lido.css` or
 `views.cljc` and reload to see the change; try a look in `gallery/scratch.css`
-first if you like. Add a sample in `gallery/samples.cljs`.
+first if you like. The Look menu swaps in a candidate style from `gallery/looks/`.
+Add a sample in `gallery/samples.cljs`.
 
 ## License
 

@@ -8,6 +8,10 @@
   <link rel="stylesheet" href="/lido/public/skins/graphite-sage.css">
   <link rel="stylesheet" href="/lido/public/lido.css">
   <link rel="stylesheet" href="/gallery/scratch.css">
+  <script>
+    const look = new URLSearchParams(location.search).get("look");
+    if (look && /^[a-z0-9-]+$/.test(look)) document.write(`<link rel="stylesheet" href="/gallery/looks/${look}.css">`);
+  </script>
 </head>
 <body>
   <div id="app"></div>

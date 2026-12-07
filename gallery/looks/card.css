@@ -1,0 +1,12 @@
+/* Card: an opened run is one bordered card; rows split by hairlines; a result sits in a code panel. */
+.tool-run-group { margin: .4rem 0 1rem; }
+.tool-run, .tool-head { min-height: 0; }
+.tool-run { padding: .35rem .6rem; margin-left: -.6rem; border-radius: .5rem; }
+.tool-run:hover { background: var(--code-bg); }
+.tool-calls { margin: .3rem 0 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); overflow: hidden; }
+.tool-call { background: transparent; padding: 0; border-top: 1px solid var(--line); }
+.tool-call:first-child { border-top: 0; }
+.tool-head { display: flex; width: 100%; align-items: center; gap: .5rem; padding: .55rem .85rem; }
+.tool-head:hover { background: var(--code-bg); }
+.tool-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-result { margin: 0; padding: .65rem .85rem .75rem; background: var(--code-bg); border-top: 1px solid var(--line); max-height: 16rem; }
