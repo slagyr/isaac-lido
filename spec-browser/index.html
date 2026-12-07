@@ -7,23 +7,22 @@
 <script>(function(){var o=document.getElementById("out");function w(p,a){o.textContent+=p+Array.prototype.join.call(a," ")+String.fromCharCode(10)}var l=console.log,e=console.error;console.log=function(){w("",arguments);l.apply(console,arguments)};console.error=function(){w("ERROR: ",arguments);e.apply(console,arguments)};window.addEventListener("error",function(ev){w("UNCAUGHT: ",[ev.message])})})();</script>
 <script src="/lido/public/vendor/scittle.js"></script>
 <script src="/lido/public/vendor/scittle.replicant.js"></script>
-<!-- speclj 3.13.1, patched to run in Scittle (see vendor/README.md). -->
-<script type="application/x-scittle" src="/vendor/clojure/data.cljs"></script>
-<script type="application/x-scittle" src="/vendor/speclj/platform.cljs"></script>
-<script type="application/x-scittle" src="/vendor/speclj/components.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/results.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/error.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/stub.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/config.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/tags.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/reporting.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/line_filter.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/running.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/report/progress.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/report/documentation.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/report/silent.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/run/standard.cljc"></script>
-<script type="application/x-scittle" src="/vendor/speclj/core.cljc"></script>
+<!-- speclj's own sources, in its documented Scittle load order (served from the speclj jar). -->
+<script type="application/x-scittle" src="/speclj/platform.cljs"></script>
+<script type="application/x-scittle" src="/speclj/components.cljc"></script>
+<script type="application/x-scittle" src="/speclj/results.cljc"></script>
+<script type="application/x-scittle" src="/speclj/error.cljc"></script>
+<script type="application/x-scittle" src="/speclj/stub.cljc"></script>
+<script type="application/x-scittle" src="/speclj/config.cljc"></script>
+<script type="application/x-scittle" src="/speclj/tags.cljc"></script>
+<script type="application/x-scittle" src="/speclj/reporting.cljc"></script>
+<script type="application/x-scittle" src="/speclj/line_filter.cljc"></script>
+<script type="application/x-scittle" src="/speclj/running.cljc"></script>
+<script type="application/x-scittle" src="/speclj/report/progress.cljc"></script>
+<script type="application/x-scittle" src="/speclj/report/documentation.cljc"></script>
+<script type="application/x-scittle" src="/speclj/report/silent.cljc"></script>
+<script type="application/x-scittle" src="/speclj/run/standard.cljc"></script>
+<script type="application/x-scittle" src="/speclj/core.cljc"></script>
 <!-- Lido's page namespaces, exactly as the module serves them. -->
 <script type="application/x-scittle" src="/lido/ui/actions.cljc"></script>
 <script type="application/x-scittle" src="/lido/ui/markdown.cljc"></script>

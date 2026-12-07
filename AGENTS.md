@@ -55,7 +55,7 @@ bb features       # JVM; the HTTP doors in a real Isaac server
 bb browser-spec   # headless Chrome; the page as a browser runs it
 ```
 
-`spec-browser/vendor/` holds speclj patched for Scittle; see its README.
+The browser specs load speclj's own sources from its jar (speclj runs in Scittle since 3.14); `spec-browser/index.html` lists them in speclj's documented load order.
 Don't edit those files except to re-sync them with a speclj release.
 
 Fixtures use the Marigold cast (`marigold/beacon`, Cordelia, …), never real

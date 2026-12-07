@@ -52,7 +52,7 @@ interprets it, Replicant hiccup, and anything in `isaac.lido.ui.*`.
   run under both Babashka and Scittle; `.cljs` files are browser-only.
 - `resources/isaac/lido/public/` — the page shell, stylesheet and the vendored
   Scittle runtime.
-- `spec-browser/` — the browser spec harness and a Scittle-patched speclj.
+- `spec-browser/` — the browser spec harness (speclj 3.14+ runs in Scittle as is).
 
 ## Development
 

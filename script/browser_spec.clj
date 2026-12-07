@@ -2,7 +2,8 @@
 ;; Runs Lido's page specs inside Scittle in headless Chrome.
 ;;
 ;; Serves the module's real page files (resources/, src/isaac/lido/ui/), the
-;; specs and the Scittle-patched speclj on a free localhost port, opens
+;; specs and speclj's own sources (from the speclj jar on the classpath; speclj
+;; runs in Scittle since 3.14) on a free localhost port, opens
 ;; spec-browser/index.html in headless Chrome, and reads the results the page
 ;; mirrors into <pre id="out">. Exits 1 on any failure, Scittle error, or if
 ;; the run never finishes.
@@ -11,13 +12,13 @@
 (require '[cheshire.core]
          '[babashka.fs :as fs]
          '[babashka.process :as p]
+         '[clojure.java.io :as io]
          '[clojure.string :as str]
          '[org.httpkit.server :as http])
 
 (def mounts
   [["/lido/public/" "resources/isaac/lido/public/"]
    ["/lido/ui/"     "src/isaac/lido/ui/"]
-   ["/vendor/"      "spec-browser/vendor/"]
    ["/spec-browser/" "spec-browser/"]
    ["/spec/"        "spec/"]
    ["/fixtures/"    "spec-browser/fixtures/"]])
@@ -107,6 +108,10 @@
           (= "Bearer phone-secret" @observed-authorization)
           {:status 200 :headers {"Content-Type" "application/json"} :body widget-list}
           :else {:status 401 :body "Missing token"}))
+    (str/starts-with? uri "/speclj/")                       ; speclj's sources, straight from its jar
+    (if-let [r (and (not (str/includes? uri "..")) (io/resource (subs uri 1)))]
+      {:status 200 :headers {"Content-Type" "text/plain"} :body (slurp r)}
+      {:status 404 :body "Not found"})
     :else (if-let [[prefix dir] (first (filter #(str/starts-with? uri (first %)) mounts))]
             (file-response (str dir (subs uri (count prefix))))
             {:status 404 :body "Not found"})))

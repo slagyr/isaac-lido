@@ -30,7 +30,7 @@
                                                                        :deps/root "spec-support"}
                        io.github.slagyr/isaac-http                  {:git/url "https://github.com/slagyr/isaac-http.git"
                                                                        :git/sha "709d2f7d847ce95b0355dc48b54d1e6714ca1574"}
-                       speclj/speclj                                  {:mvn/version "3.13.0"}
+                       speclj/speclj                                  {:mvn/version "3.14.1"}
                        babashka/process                               {:mvn/version "0.5.22"}
                        io.github.slagyr/gherclj                       {:git/tag "v1.3.0" :git/sha "9c3bb1d"}
                        io.github.cleancoders/c3kit-wire               {:git/tag "2.5.1" :git/sha "1fae444"}
@@ -45,7 +45,7 @@
                                                                        :deps/root "spec-support"}
                        io.github.slagyr/isaac-http                  {:git/url "https://github.com/slagyr/isaac-http.git"
                                                                        :git/sha "709d2f7d847ce95b0355dc48b54d1e6714ca1574"}
-                       speclj/speclj                                  {:mvn/version "3.13.0"}
+                       speclj/speclj                                  {:mvn/version "3.14.1"}
                        babashka/process                               {:mvn/version "0.5.22"}
                        io.github.slagyr/gherclj                       {:git/tag "v1.3.0" :git/sha "9c3bb1d"}
                        io.github.cleancoders/c3kit-wire               {:git/tag "2.5.1" :git/sha "1fae444"}
@@ -76,7 +76,7 @@
                            io.github.slagyr/isaac-http-test-support     {:git/url "https://github.com/slagyr/isaac-http.git"
                                                                            :git/sha "709d2f7d847ce95b0355dc48b54d1e6714ca1574"
                                                                            :deps/root "spec-support"}
-                           speclj/speclj                                  {:mvn/version "3.13.0"}
+                           speclj/speclj                                  {:mvn/version "3.14.1"}
                            babashka/process                               {:mvn/version "0.5.22"}
                            io.github.slagyr/gherclj                       {:git/tag "v1.3.0" :git/sha "9c3bb1d"}
                            io.github.cleancoders/c3kit-wire               {:git/tag "2.5.1" :git/sha "1fae444"}
