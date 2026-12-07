@@ -29,8 +29,8 @@ body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-fami
 .proto-sample.desktop.full { width: 100%; max-width: 1180px; }
 
 /* Let specimens size to their content instead of filling the viewport. */
-.proto-sample > div > .lido { height: auto; min-height: 0; display: block; }
-.proto-sample > div > .lido .conversation { height: auto; min-height: 0; }
+.proto-sample > .lido { height: auto; min-height: 0; display: block; }
+.proto-sample > .lido .conversation { height: auto; min-height: 0; }
 .proto-conversation { padding: 1rem 1.25rem; }
 .proto-conversation .transcript { overflow: visible; padding: 0; flex: none; }
 .proto-conversation .composer { position: static; margin: 0; }

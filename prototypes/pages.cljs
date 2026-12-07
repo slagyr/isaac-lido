@@ -4,7 +4,8 @@
    a mock page state (:state). Clicks apply the real actions to that
    section's own state. Add a section whenever a component gains a state,
    and keep old ones: the pages are the record of how each part looks."
-  (:require [lido.proto.fixtures :as f]))
+  (:require [lido.proto.fixtures :as f]
+            [lido.proto.proposals :as proposals]))
 
 (def tool-pair [f/read-call f/grep-call])
 
@@ -110,4 +111,15 @@
     :view :sign-in
     :sections
     [{:title "Sign in" :state (f/state {:token nil})}
-     {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}])
+     {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}
+
+   {:id "timestamps" :group "Proposals" :label "Timestamps"
+    :lede "Sketch: a day divider when the day changes, a time label after a gap of more than 10 minutes, and the full time on hover (with the model note on replies). Times show in the reader's time zone. Tool runs, acks and notes get no label of their own."
+    :view :proposal/timestamps
+    :sections
+    [{:title "A conversation today" :meta "Messages a minute or two apart share a label; the one 46 minutes later gets its own. Hover any message for its full time."
+      :state (proposals/ts-state proposals/today-messages)}
+     {:title "Across two days" :state (proposals/ts-state proposals/across-days)}
+     {:title "Older history" :meta "Within the last week the divider names the weekday; older days show the date."
+      :state (proposals/ts-state proposals/older)}
+     {:title "A turn in progress" :state (proposals/ts-state proposals/in-progress {:busy? true})}]}])
