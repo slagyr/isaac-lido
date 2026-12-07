@@ -6,7 +6,6 @@ Feature: The user menu and settings
   next to its title. Page scenarios render Lido's views directly (the same
   .cljc the browser runs).
 
-  @wip
   Scenario: the user menu holds Settings and Sign out
     Given the page has session "lido-beacon" open with "cordelia"
     When the page applies the action [:user-menu/toggle]
@@ -15,7 +14,6 @@ Feature: The user menu and settings
       | button.user-menu-item | Settings |
       | button.user-menu-item | Sign out |
 
-  @wip
   Scenario: settings are two dropdowns
     Given the page has session "lido-beacon" open with "cordelia"
     When the page applies the action [:settings/open]
@@ -26,7 +24,6 @@ Feature: The user menu and settings
       | option  | Expanded     |
       | option  | Host default |
 
-  @wip
   Scenario: an open session names its crew in the top bar
     Given the page has session "lido-beacon" open with "cordelia"
     When the page renders the conversation

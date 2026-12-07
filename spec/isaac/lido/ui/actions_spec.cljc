@@ -2,6 +2,21 @@
   (:require [isaac.lido.ui.actions :as sut]
             [speclj.core #?(:clj :refer :cljs :refer-macros) [describe it should=]]))
 
+(describe "account menu"
+  (it "toggles and closes when settings opens or the user signs out"
+    (let [open (sut/apply-action sut/initial-state [:user-menu/toggle] {})]
+      (should= true (:user-menu-open? open))
+      (should= false (:user-menu-open? (sut/apply-action open [:user-menu/close] {})))
+      (should= false (:user-menu-open? (sut/apply-action open [:settings/open] {})))
+      (should= false (:user-menu-open? (sut/apply-action open [:sign-out] {})))))
+  (it "loads host branding and clears it when absent"
+    (let [branded (sut/apply-action sut/initial-state [:settings/loaded]
+                                    {:value {:text {:title "Beacon"} :icon "/lido/icon" :colors {"accent" "red"}}})]
+      (should= "/lido/icon" (:icon branded))
+      (should= {"accent" "red"} (:colors branded))
+      (should= nil (:icon (sut/apply-action branded [:settings/loaded] {:value {}})))))
+)
+
 (describe "page actions"
 
   (it "sends into an open session and grows a pending reply until turn end"

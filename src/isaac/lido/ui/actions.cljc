@@ -62,7 +62,7 @@
       state))))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :new-crew nil :search "" :picker? false :remember? true :menu? false :settings-open? false :host-crew nil :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
+                    :crews [] :new-crew nil :search "" :picker? false :menu? false :user-menu-open? false :settings-open? false :host-crew nil :tool-display :collapsed :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -81,11 +81,11 @@
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
     :tool-display/set (assoc state :tool-display (keyword (or (first _args) value)))
-    :settings/open (assoc state :settings-open? true)
+    :settings/open (assoc state :settings-open? true :user-menu-open? false)
     :settings/close (assoc state :settings-open? false)
     :settings/crew (let [crew (not-empty (or (first _args) value))]
                      (assoc state :preferred-crew crew :new-crew (or crew (:host-crew state)) :picker? false))
-    :settings/loaded (assoc state :text (:text value))
+    :settings/loaded (assoc state :text (:text value) :icon (:icon value) :colors (:colors value))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
     :search/set (assoc state :search (or value ""))
@@ -110,12 +110,14 @@
     :crew/picker (update state :picker? not)
     :crew/pick (assoc state :new-crew (or (first _args) value) :preferred-crew (or (first _args) value) :picker? false)
     :crew/remember (assoc state :remember? (boolean value))
+    :user-menu/toggle (update state :user-menu-open? not)
+    :user-menu/close (assoc state :user-menu-open? false)
     :menu/toggle (update state :menu? not)
     :time/tick (assoc state :now value)
     :token/draft (assoc state :token-draft (or value ""))
     :sign-in/submit (if (seq (:token-draft state))
                       (assoc state :token (:token-draft state) :auth-message nil :token-draft "")
                       state)
-    :sign-out (assoc state :token nil :token-draft "" :auth-message nil)
+    :sign-out (assoc state :token nil :token-draft "" :auth-message nil :user-menu-open? false)
     :auth/rejected (assoc state :token nil :token-draft "" :auth-message "That token was refused.")
     state))

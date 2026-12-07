@@ -9,7 +9,6 @@ Feature: A quieter page
   Background:
     Given an Isaac root at "target/test-state"
 
-  @wip
   Scenario: the page text has defaults when the host sets none
     Given the Isaac server is started
     When the client sends GET "/lido/api/settings"

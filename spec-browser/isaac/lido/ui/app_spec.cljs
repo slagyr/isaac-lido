@@ -182,7 +182,7 @@
       (should= "var(--crew-5)" (.. ack -style -color))
       (should= "On it." (text-of el ".thinking .ack-line"))
       (should= nil (.querySelector el ".thinking .playful"))
-      (should (.querySelector el ".thinking .wave")))
+      (should (.querySelector el ".thinking .dots")))
     (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Done."})
     (should= nil (.querySelector (mounted) ".thinking .ack-line"))
     (should= "On it." (text-of (mounted) ".message.ack em")))
@@ -239,15 +239,43 @@
     (should= nil (.getItem js/localStorage sut/TOOL-DISPLAY-KEY))
     (should-contain "lido_settings=" (.-cookie js/document)))
 
+  (it "opens and closes the account menu with click, Escape and an outside click"
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [button (.querySelector el ".account-button")]
+        (.click button)
+        (should= "Settings" (text-of el ".user-menu-item"))
+        (.click button)
+        (should= nil (.querySelector el ".user-menu"))
+        (.click button)
+        (.dispatchEvent js/document (js/KeyboardEvent. "keydown" #js {:key "Escape" :bubbles true}))
+        (should= nil (.querySelector el ".user-menu"))
+        (.click button)
+        (.click (.querySelector el ".sessions"))
+        (should= nil (.querySelector el ".user-menu")))
+      (.remove el)))
+
+  (it "sets the page title, icon and host colors from settings"
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (swap! sut/store actions/apply-action [:settings/loaded]
+             {:value {:text {:title "Beacon"} :icon "/lido/icon" :colors {"accent" "#2f6f8f"}}})
+      (should= "Beacon" (.-title js/document))
+      (should= "/lido/icon" (.getAttribute (.querySelector js/document "link[rel=icon]") "href"))
+      (should= "#2f6f8f" (.. js/document -documentElement -style (getPropertyValue "--accent")))
+      (should= "/lido/icon" (.getAttribute (.querySelector el ".host-icon") "src"))))
+
   (it "opens the settings sheet and restores focus on Escape"
     (let [el (js/document.createElement "div")]
       (.appendChild (.-body js/document) el)
       (sut/mount-transcript! el)
-      (let [gear (.querySelector el "[aria-label='Settings']")]
+      (let [gear (.querySelector el "[aria-label='Account']")]
         (should gear)
         (should= nil (.querySelector el "[aria-label='Tool display']"))
         (.focus gear)
         (.click gear)
+        (.click (.querySelector el ".user-menu-item"))
         (should (.querySelector el ".settings-sheet"))
         (should (.contains (.querySelector el ".settings-sheet") (.-activeElement js/document)))
         (.dispatchEvent js/document (js/KeyboardEvent. "keydown" #js {:key "Escape" :bubbles true}))
@@ -259,12 +287,29 @@
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
       (swap! sut/store assoc :current "lido-beacon" :messages [{:role :tool :id "a" :summary "Read" :tool "read" :status "ok"}])
-      (.click (.querySelector el "[aria-label='Settings']"))
-      (.dispatchEvent (.querySelector el "[value='hidden']") (js/Event. "change" #js {:bubbles true}))
+      (.click (.querySelector el "[aria-label='Account']"))
+      (.click (.querySelector el ".user-menu-item"))
+      (set! (.-value (.querySelector el "#tool-display")) "hidden")
+      (.dispatchEvent (.querySelector el "#tool-display") (js/Event. "change" #js {:bubbles true}))
       (should= "used 1 tool" (text-of el ".tool-count"))
       (should-contain "lido_settings=" (.-cookie js/document))
       (sut/mount! el)
       (should= :hidden (:tool-display @sut/store))
+      (.remove el)))
+
+  (it "changes the default crew in the dropdown and restores it after reload"
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (swap! sut/store actions/apply-action [:crews/loaded]
+             {:value {:crews ["atticus" "cordelia"] :default "cordelia"}})
+      (.click (.querySelector el ".account-button"))
+      (.click (.querySelector el ".user-menu-item"))
+      (let [choice (.querySelector el "#preferred-crew")]
+        (set! (.-value choice) "atticus")
+        (.dispatchEvent choice (js/Event. "change" #js {:bubbles true})))
+      (should= "atticus" (:new-crew @sut/store))
+      (sut/mount! el)
+      (should= "atticus" (:preferred-crew @sut/store))
       (.remove el)))
 
   (it "loads cookie settings and selects a saved crew after the host's crew list arrives"
@@ -281,7 +326,8 @@
   (it "closes the settings sheet on outside click but not an inside click"
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
-      (.click (.querySelector el ".settings-button"))
+      (.click (.querySelector el ".account-button"))
+      (.click (.querySelector el ".user-menu-item"))
       (.click (.querySelector el ".settings-sheet"))
       (should (.querySelector el ".settings-sheet"))
       (.click (.querySelector el ".settings-backdrop"))

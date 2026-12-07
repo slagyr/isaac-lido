@@ -1,5 +1,5 @@
 (ns isaac.lido.ui.views
-  "The Lido deck as data: state to Replicant hiccup."
+  "Page state to Replicant hiccup."
   (:require [clojure.string :as str]
             [isaac.lido.ui.markdown :as markdown]))
 
@@ -24,8 +24,8 @@
 (defn session-list [{:keys [sessions current search now busy? menu?]}]
   [:nav.sessions {:class (when menu? "visible")}
    [:header.sessions-head
-    [:h2 "The deck"]
-    [:button.new-session {:on {:click [[:session/close]]}} "New chat"]]
+    [:h2 "Sessions"]
+    [:button.new-session {:on {:click [[:session/close]]}} "New session"]]
    [:input.session-search {:type "search" :placeholder "Search all sessions" :aria-label "Search sessions"
                            :value (or search "") :on {:input [[:search/set]]}}]
    (if (seq sessions)
@@ -107,21 +107,16 @@
                   (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
                   (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))))])
 
-(defn- crew-pill [{:keys [current session-crew new-crew crews picker? remember?]}]
-  (let [crew (if current session-crew new-crew)]
-    [:div.crew-choice
-     [:button.crew-pill {:type "button" :style {:border-color (crew-color crew)}
-                         :on (when-not current {:click [[:crew/picker]]})
-                         :aria-expanded (boolean (and (not current) picker?))}
-      (avatar crew) "to " (or crew "crew") (when-not current " ▾")]
-     (when (and picker? (not current))
-       [:div.crew-picker
-        (for [candidate crews]
-          [:button {:replicant/key candidate :type "button" :on {:click [[:crew/pick candidate]]}}
-           (avatar candidate) candidate])
-        [:label [:input {:type "checkbox" :checked (not= false remember?)
-                         :on {:change [[:crew/remember]]}}]
-         "Make my pick the default on this device"]])]))
+(defn- crew-pill [{:keys [new-crew crews picker?]}]
+  [:div.crew-choice
+   [:button.crew-pill {:type "button" :style {:border-color (crew-color new-crew)}
+                       :on {:click [[:crew/picker]]} :aria-expanded (boolean picker?)}
+    (avatar new-crew) (or new-crew "crew") " ▾"]
+   (when picker?
+     [:div.crew-picker
+      (for [candidate crews]
+        [:button {:replicant/key candidate :type "button" :on {:click [[:crew/pick candidate]]}}
+         (avatar candidate) candidate])])])
 
 (declare text-setting)
 
@@ -140,7 +135,7 @@
 
 (defn sign-in [{:keys [token-draft auth-message]}]
   [:main.sign-in
-   [:h1 "Sign in to Lido"]
+   [:h1 "Sign in"]
    [:form {:on {:submit [[:sign-in/submit]]}}
     [:label {:for "lido-token"} "Token"]
     [:input {:id "lido-token" :type "password" :value (or token-draft "")
@@ -150,7 +145,7 @@
    (when auth-message [:p.auth-error {:role "alert"} auth-message])])
 
 (def DEFAULT-TEXT
-  {:title "Lido" :greeting "Good {part-of-day}"
+  {:title "Isaac" :greeting "Good {part-of-day}"
    :empty-line "{crew} is here. What's on your mind?"
    :placeholder "Say something to the crew…"
    :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
@@ -168,14 +163,11 @@
 
 (def starters (:starters DEFAULT-TEXT))
 
-(defn- empty-deck [state]
+(defn- home [state]
   (let [hour (or (:hour state) 12)
         crew (or (:new-crew state) "The crew")]
-    [:section.empty-deck
-     [:svg.ship {:viewBox "0 0 160 100" :aria-hidden "true"}
-      [:path {:d "M10 67 Q80 85 150 67 L132 90 H32Z" :fill "var(--accent)"}]
-      [:path {:d "M80 12 L80 66 L128 66Z" :fill "var(--muted)"}]
-      [:path {:d "M76 24 L76 66 L40 66Z" :fill "var(--panel)"}]]
+    [:section.home
+     (when (:icon state) [:img.host-icon {:src (:icon state) :alt ""}])
      [:h1 [:svg {:width "24" :height "24" :viewBox "0 0 24 24" :aria-hidden "true"}
            (if (or (< hour 6) (>= hour 18))
              [:path {:d "M20 16a8 8 0 0 1-12-12A8 8 0 1 0 20 16" :fill "currentColor"}]
@@ -191,7 +183,7 @@
         lines (text-setting state :thinking)
         index (mod (quot (or (:now state) 0) 4000) (count lines))]
     [:div.thinking {:style {:color (crew-color crew)} :role "status"}
-     [:span.wave {:aria-hidden "true"} [:i] [:i] [:i]]
+     [:span.dots {:aria-hidden "true"} [:i] [:i] [:i]]
      " " (if-let [ack (:ack state)] [:span.ack-line ack]
            [:span.playful (interpolate (nth lines index) {:crew (str/capitalize crew)})])]))
 
@@ -203,33 +195,34 @@
      [:main.conversation
       [:header.session-controls
        [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
-       [:span.deck-title (text-setting state :title)]
-       [:button.settings-button {:type "button" :aria-label "Settings" :aria-expanded (boolean (:settings-open? state))
-                                 :on {:click [[:settings/open]]}}
-        [:svg {:width "20" :height "20" :viewBox "0 0 24 24" :aria-hidden "true" :fill "none"
-               :stroke "currentColor" :stroke-width "2"}
-         [:circle {:cx "12" :cy "12" :r "3"}]
-         [:path {:d "M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"}]]]
-       [:button.sign-out {:on {:click [[:sign-out]]}} "Sign out"]]
+       [:span.site-title (text-setting state :title)]
+       (when (:current state)
+         [:div.session-crew-label (avatar (:session-crew state)) [:span.session-crew (:session-crew state)]])
+       [:div.account
+        [:button.account-button {:type "button" :aria-label "Account"
+                                 :aria-expanded (boolean (:user-menu-open? state))
+                                 :on {:click [[:user-menu/toggle]]}} "♙"]
+        (when (:user-menu-open? state)
+          [:div.user-menu
+           [:button.user-menu-item {:type "button" :on {:click [[:settings/open]]}} "Settings"]
+           [:button.user-menu-item {:type "button" :on {:click [[:sign-out]]}} "Sign out"]])]]
       (when (:settings-open? state)
         [:div.settings-backdrop {:on {:click [[:settings/close]]}}
          [:section.settings-sheet {:role "dialog" :aria-modal "true" :aria-label "Settings"
                                    :on {:click [[:settings/inside]]}}
           [:div.settings-heading [:h2 "Settings"]
            [:button.settings-close {:type "button" :aria-label "Close settings" :on {:click [[:settings/close]]}} "×"]]
-          [:fieldset [:legend "Tool calls"]
+          [:label {:for "tool-display"} "Tool calls"]
+          [:select {:id "tool-display" :aria-label "Tool calls" :value (name (or (:tool-display state) :collapsed))
+                    :on {:change [[:tool-display/set]]}}
            (for [mode [:hidden :collapsed :expanded]]
-             [:label {:replicant/key (name mode)}
-              [:input {:type "radio" :name "tool-display" :value (name mode)
-                       :checked (= mode (:tool-display state)) :on {:change [[:tool-display/set]]}}]
-              (str/capitalize (name mode))])]
-          [:fieldset [:legend "New sessions talk to"]
-           (for [crew (cons nil (:crews state))]
-             [:label {:replicant/key (or crew "host")}
-              [:input {:type "radio" :name "preferred-crew" :value (or crew "")
-                       :checked (= crew (:preferred-crew state)) :on {:change [[:settings/crew]]}}]
-              (or crew (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")"))))])]]])
-      (if (:current state) (transcript state) (empty-deck state))
+             [:option {:replicant/key (name mode) :value (name mode)} (str/capitalize (name mode))])]
+          [:label {:for "preferred-crew"} "New sessions talk to"]
+          [:select {:id "preferred-crew" :aria-label "New sessions talk to" :value (or (:preferred-crew state) "")
+                    :on {:change [[:settings/crew]]}}
+           [:option {:value ""} (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")")))]
+           (for [crew (:crews state)] [:option {:replicant/key crew :value crew} crew])]]])
+      (if (:current state) (transcript state) (home state))
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
       (when (:busy? state) (thinking state))

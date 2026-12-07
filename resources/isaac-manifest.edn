@@ -19,7 +19,9 @@
                                                  :validations [:present?]}}}}}}
 
  :isaac.config/schema
- {:lido {:schema {:type :map :schema {:text {:type :map
+ {:lido {:schema {:type :map :schema {:icon {:type :string}
+                                           :colors {:type :map :key-spec {:type :string} :value-spec {:type :string}}
+                                           :text {:type :map
                                            :schema {:title {:type :string} :greeting {:type :string}
                                                     :empty-line {:type :string} :placeholder {:type :string}
                                                     :starters {:type :seq :spec {:type :string}}
@@ -30,6 +32,7 @@
  ;; Doors on the HTTP host (data only; inert when no HTTP host is loaded).
  :isaac.http/route
  [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido :public true}
+  {:method :get :path "/lido/icon" :handler isaac.lido.http/icon-handler :scope :lido :public true}
   {:method :get :path "/lido/public/*" :handler isaac.lido.http/public-handler :scope :lido :public true}
   {:method :get :path "/lido/ui/*" :handler isaac.lido.http/ui-handler :scope :lido :public true}
   {:method :get :path "/lido/api/settings" :handler isaac.lido.http/settings-handler :scope :lido}

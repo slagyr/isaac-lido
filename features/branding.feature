@@ -12,7 +12,6 @@ Feature: A host brands its own page
   Background:
     Given an Isaac root at "target/test-state"
 
-  @wip
   Scenario: the host's icon is served and named in the settings
     Given the isaac file "config/lido/lantern.svg" exists with:
       """
@@ -30,7 +29,6 @@ Feature: A host brands its own page
     Then the response status is 200
     And the response header "Content-Type" matches "image/svg"
 
-  @wip
   Scenario: the host's colors override the skin's
     Given config:
       | lido.colors.accent | "#2f6f8f" |
@@ -43,7 +41,6 @@ Feature: A host brands its own page
       | colors.accent | "#2f6f8f" |
       | colors.panel  | "#f4efe6" |
 
-  @wip
   Scenario: with no title set, the top bar says Isaac
     Given the page has session "lido-beacon" open with "cordelia"
     When the page renders the conversation
@@ -51,7 +48,6 @@ Feature: A host brands its own page
       | element         | text  |
       | span.site-title | Isaac |
 
-  @wip
   Scenario: on a host with auth, the icon loads before sign-in
     Given the isaac file "config/lido/lantern.svg" exists with:
       """

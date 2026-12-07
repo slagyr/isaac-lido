@@ -8,6 +8,7 @@
             [replicant.dom :as r]))
 
 (defonce store (atom actions/initial-state))
+(defonce applied-colors (atom []))
 
 (def TOKEN-KEY "isaac.lido/token")
 (def CREW-KEY "isaac.lido/crew")
@@ -216,8 +217,22 @@
   (resize-composer! el)
   (when (and (:transcript/pinned? state) (transcript-el el))
     (scroll-bottom! el))
-  (when-let [title (js/document.querySelector "title")]
-    (set! (.-textContent title) (str (when (:busy? state) "● ") (get-in state [:text :title] "Lido")))))
+  (set! (.-title js/document)
+        (str (when (:busy? state) "● ") (get-in state [:text :title] (:title views/DEFAULT-TEXT))))
+  (let [icon (.querySelector js/document "link[rel=icon]")]
+    (cond
+      (:icon state) (let [link (or icon (.createElement js/document "link"))]
+                      (set! (.-rel link) "icon")
+                      (set! (.-href link) (:icon state))
+                      (when-not icon (.appendChild (.-head js/document) link)))
+      icon (.remove icon)))
+  (let [style (.. js/document -documentElement -style)]
+    (doseq [name @applied-colors]
+      (.removeProperty style (str "--" name)))
+    (doseq [[name color] (:colors state)]
+      (when (re-matches #"[a-z][a-z0-9-]*" name)
+        (.setProperty style (str "--" name) color)))
+    (reset! applied-colors (keys (:colors state)))))
 
 (defn mount-transcript! [el]
   "Mount an already-loaded page with its normal store watch, without network or timers."
@@ -269,15 +284,12 @@
         (when (= :settings/open (first action))
           (some-> @mounted-el (.querySelector ".settings-close") (.focus)))
         (when (= :settings/close (first action))
-          (some-> @mounted-el (.querySelector ".settings-button") (.focus)))
+          (some-> @mounted-el (.querySelector ".account-button") (.focus)))
         (when (= :starter/send (first action))
           (swap! store assoc :draft (second action))
           (dispatch! {} [[:message/send]]))
-        (when (and (= :crew/pick (first action)) (not= false (:remember? before)))
+        (when (= :crew/pick (first action))
           (swap! store assoc :preferred-crew (:new-crew after))
-          (persist-settings! @store))
-        (when (= :crew/remember (first action))
-          (swap! store assoc :preferred-crew (when (:remember? after) (:new-crew after)))
           (persist-settings! @store))
         (when (and (nil? (:token before)) (:token after))
           (connect-stream! (:token after) 1000))
@@ -307,8 +319,15 @@
   (mount-transcript! el)  (focus-composer!)
   (.addEventListener js/document "keydown"
                      (fn [event]
-                       (when (and (= "Escape" (.-key event)) (:settings-open? @store))
-                         (dispatch! {} [[:settings/close]]))))
+                       (when (= "Escape" (.-key event))
+                         (cond (:settings-open? @store) (dispatch! {} [[:settings/close]])
+                               (:user-menu-open? @store) (dispatch! {} [[:user-menu/close]])))))
+  (.addEventListener js/document "click"
+                     (fn [event]
+                       (when (and (:user-menu-open? @store)
+                                  (not (some-> @mounted-el (.querySelector ".account")
+                                               (.contains (.-target event)))))
+                         (dispatch! {} [[:user-menu/close]]))))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))

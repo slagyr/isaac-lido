@@ -7,6 +7,7 @@
             [isaac.agent.api :as agent]
             [isaac.agent.session.store.spi :as store]
             [isaac.foundation.config.loader :as config]
+            [isaac.foundation.fs :as fs]
             [isaac.lido.comm :as comm]
             [isaac.lido.sessions :as sessions]
             [isaac.lido.widgets :as widgets]
@@ -25,6 +26,9 @@
    "json" "application/json"
    "svg" "image/svg+xml"
    "png" "image/png"
+   "ico" "image/x-icon"
+   "jpg" "image/jpeg"
+   "webp" "image/webp"
    "webmanifest" "application/manifest+json"})
 
 (def ^:private not-found
@@ -79,16 +83,33 @@
   {:status status :headers {"Content-Type" "application/json"} :body (json/generate-string value)})
 
 (def DEFAULT-TEXT
-  {:title "Lido" :greeting "Good {part-of-day}"
+  {:title "Isaac" :greeting "Good {part-of-day}"
    :empty-line "{crew} is here. What's on your mind?"
    :placeholder "Say something to the crew…"
    :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
    :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
 
+(defn- branding-config [request]
+  (:lido (or (:config request) (config/snapshot "Lido HTTP request entry"))))
+
 (defn settings-handler [request]
-  (json-response 200 {:text (merge DEFAULT-TEXT
-                                   (get-in (or (:config request) (config/snapshot "Lido HTTP request entry"))
-                                           [:lido :text]))}))
+  (let [{:keys [text icon colors]} (branding-config request)]
+    (json-response 200 (cond-> {:text (merge DEFAULT-TEXT text)}
+                         icon (assoc :icon "/lido/icon")
+                         colors (assoc :colors colors)))))
+
+(defn icon-handler [request]
+  (let [path (:icon (branding-config request))
+        root (io/file (config/root))
+        file (when (safe-relative? path) (io/file root path))
+        fs* (or (and file (fs/instance)) (fs/real-fs))]
+    (if (and file
+             (.startsWith (.toPath (.getCanonicalFile file)) (.toPath (.getCanonicalFile root)))
+             (contains? (select-keys content-types ["svg" "png" "ico" "jpg" "webp"]) (extension path))
+             (fs/file? fs* (.getCanonicalPath file)))
+      {:status 200 :headers {"Content-Type" (get content-types (extension path)) "Cache-Control" "no-cache"}
+       :body (java.io.ByteArrayInputStream. (fs/read-bytes fs* (.getCanonicalPath file) 0 (fs/size fs* (.getCanonicalPath file))))}
+      not-found)))
 
 (defn list-sessions-handler [request]
   (let [q (or (get-in request [:query-params "q"])

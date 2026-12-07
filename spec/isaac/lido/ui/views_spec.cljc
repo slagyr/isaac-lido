@@ -50,8 +50,16 @@
     (let [tree (sut/page (assoc actions/initial-state :token "phone-secret" :new-crew "cordelia") [])]
       (should-contain "Surprise me" (texts tree))
       (should-contain "Anything waiting on me?" (texts tree))
-      (should= "Settings" (get-in (find-first :button.settings-button tree) [1 :aria-label]))
+      (should= "Account" (get-in (find-first :button.account-button tree) [1 :aria-label]))
       (should-not (some #{"Send"} (texts (sut/composer actions/initial-state))))))
+
+  (it "shows the account menu and host icon without a ship"
+    (let [tree (sut/page (assoc actions/initial-state :token "phone-secret" :icon "/lido/icon"
+                                :user-menu-open? true :current "beacon" :session-crew "cordelia") [])]
+      (should= "Account" (get-in (find-first :button.account-button tree) [1 :aria-label]))
+      (should (find-first :span.session-crew tree))
+      (should-contain "Settings" (texts tree))
+      (should-not (find-first :svg.ship tree))))
 
   (it "shows tool status and results in a card"
     (let [tree (sut/transcript {:tool-display :expanded :messages [{:role :tool :id "call-1" :tool "fs__grep"
@@ -111,7 +119,7 @@
         (should= :div.lido (first tree))
         (should-contain "No sessions yet." (texts tree))
         (should-contain "Beacon" (texts tree))
-        (should-contain "Sign out" (texts tree)))))  (it "choosing a session is an event and New chat returns to the deck"
+        (should= "Account" (get-in (find-first :button.account-button tree) [1 :aria-label])))))  (it "choosing a session is an event and New chat returns to the deck"
     (let [tree (sut/session-list {:sessions [{:id "lido-one" :title "Beacon"}]})
           item (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
                     (filter #(and (vector? %) (= "lido-one" (:replicant/key (second %))))) first)

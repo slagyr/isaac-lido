@@ -2,6 +2,7 @@
   (:require [cheshire.core :as json]
             [clojure.string :as str]
             [isaac.foundation.config.loader :as config]
+            [isaac.foundation.fs :as fs]
             [isaac.agent.api :as agent]
             [isaac.agent.session.store.spi :as store]
             [isaac.lido.http :as sut]
@@ -30,6 +31,34 @@
                                                "/lido/ui/views.cljc" "/lido/ui/app.cljs"])]
         (should (every? some? order))
         (should= order (sort order)))))
+
+  (context "host branding"
+    (it "omits branding when the host sets none"
+      (should= {"text" (json/parse-string (json/generate-string sut/DEFAULT-TEXT))}
+               (json/parse-string (:body (sut/settings-handler {:config {}}))))
+      (should= 404 (:status (sut/icon-handler {:config {}}))))
+
+    (it "reports colors and serves an SVG icon beneath the Isaac root"
+      (let [root "target/lido-branding-spec"
+            icon (java.io.File. root "config/lantern.svg")]
+        (.mkdirs (.getParentFile icon))
+        (spit icon "<svg/>")
+        (with-redefs [config/root (fn [] root) fs/instance (fn [] (fs/real-fs))]
+          (let [config {:lido {:icon "config/lantern.svg" :colors {"accent" "#2f6f8f"}}}]
+            (should= "/lido/icon" (get (json/parse-string (:body (sut/settings-handler {:config config}))) "icon"))
+            (should= {"accent" "#2f6f8f"} (get (json/parse-string (:body (sut/settings-handler {:config config}))) "colors"))
+            (should= "image/svg+xml" (content-type (sut/icon-handler {:config config})))
+            (should= 404 (:status (sut/icon-handler {:config {:lido {:icon "config/missing.svg"}}})))))))
+
+    (it "uses the image type from the configured icon extension"
+      (let [root "target/lido-branding-spec"]
+        (with-redefs [config/root (fn [] root) fs/instance (fn [] (fs/real-fs))]
+          (doseq [[extension expected] [["png" "image/png"] ["ico" "image/x-icon"]
+                                       ["jpg" "image/jpeg"] ["webp" "image/webp"]]]
+            (let [icon (java.io.File. root (str "config/lantern." extension))]
+              (.mkdirs (.getParentFile icon))
+              (spit icon "image")
+              (should= expected (content-type (sut/icon-handler {:config {:lido {:icon (str "config/lantern." extension)}}})))))))))
 
   (context "public files"
 
