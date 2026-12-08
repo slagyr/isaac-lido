@@ -178,6 +178,16 @@
       (should= "beacon" (get-in state [:crew-sessions "cordelia" :sessions 0 :id]))
       (should= nil (:open-crew (sut/apply-action state [:crew/open "atticus"] {})))))
 
+  (it "places the reader's preferred crew first, then the host default when cleared"
+    (let [loaded (sut/apply-action sut/initial-state [:crews/loaded]
+                                   {:value {:crews ["cordelia" "atticus" "bramble"] :default "cordelia"}})
+          preferred (sut/apply-action loaded [:settings/crew] {:value "atticus"})]
+      (should= ["atticus" "cordelia" "bramble"] (:crews preferred))
+      (should= ["cordelia" "atticus" "bramble"] (:crews (sut/apply-action preferred [:settings/crew] {:value ""})))
+      (should= ["atticus" "cordelia" "bramble"]
+               (:crews (sut/apply-action (assoc sut/initial-state :preferred-crew "atticus") [:crews/loaded]
+                                         {:value {:crews ["cordelia" "atticus" "bramble"] :default "cordelia"}})))))
+
   (it "starts with the chosen crew or the reader default, falling back to the host"
     (let [state (-> sut/initial-state
                     (sut/apply-action [:crews/loaded] {:value {:crews ["cordelia" "atticus"] :default "cordelia"}})

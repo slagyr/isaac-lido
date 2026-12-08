@@ -178,7 +178,7 @@
           (should= "Beacon watch" (:title @session)))
         (let [response (sut/rename-session-handler {:route-params {:id "beacon"} :body "{\"title\":\"   \"}"})]
           (should= 200 (:status response))
-          (should= "New session" (get (json/parse-string (:body response)) "label"))
+          (should= "Session" (get (json/parse-string (:body response)) "label"))
           (should= nil (:title @session))))))
 
   (it "returns 404 for a missing session and 400 for a non-string title"

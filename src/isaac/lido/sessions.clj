@@ -24,15 +24,30 @@
         (fs/spit fs* path (pr-str (conj ids id)))))))
 
 (defn- first-user-text [session-store id]
-  (->> (store/chronicle-transcript session-store id)
-       (filter #(and (= "message" (:type %)) (= "user" (get-in % [:message :role]))))
-       first :message :content transcript/content->text))
+  (when-let [entry (->> (store/chronicle-transcript session-store id)
+                        (filter #(and (= "message" (:type %)) (= "user" (get-in % [:message :role]))))
+                        first)]
+    (transcript/content->text (get-in entry [:message :content]))))
+
+(def COMM-NAMES {:imessage "iMessage" :discord "Discord" :gchat "Google Chat"
+                 :lido "Lido" :cron "Cron" :hail "Hail" :cli "CLI" :acp "ACP"})
+
+(defn- readable-line [text]
+  (some-> text str/split-lines first
+          (str/replace #"[\uFFFC\p{Cf}\p{Cc}]" "")
+          str/trim not-empty))
 
 (defn- label [session-store session]
-  (or (not-empty (:title session))
-      (when-let [text (some-> (first-user-text session-store (:id session)) str/split-lines first str/trim not-empty)]
-        (str (subs text 0 (min 80 (count text))) (when (> (count text) 80) "…")))
-      "New session"))
+  (let [text (first-user-text session-store (:id session))
+        kind (some-> (get-in session [:origin :kind]) name keyword)]
+    (or (not-empty (:title session))
+        (when-let [line (readable-line text)]
+          (str (subs line 0 (min 80 (count line))) (when (> (count line) 80) "…")))
+        (if (and (= :lido kind) (nil? text))
+          "New session"
+          (if kind
+            (str (or (get COMM-NAMES kind) (str/capitalize (name kind))) " session")
+            "Session")))))
 
 (declare utc-time)
 
@@ -124,7 +139,8 @@
                                (update result crew #(if (pos? (compare timestamp (or % ""))) timestamp %))
                                result))) {} (if session-store (store/list-sessions session-store) []))]
      {:crews (->> (:crew config) keys (map name)
-                  (sort-by (fn [crew] [(if (get updated crew) 0 1)
+                  (sort-by (fn [crew] [(if (= crew (some-> (get-in config [:defaults :frequencies :crew]) name)) -1
+                                         (if (get updated crew) 0 1))
                                        (when-let [timestamp (get updated crew)]
                                          (mapv - (map int timestamp))) crew])) vec)
       :updated (update-vals updated utc-time)

@@ -43,6 +43,21 @@
     (should= "Dec 7, 12:58 PM"
              (timestamps/full-time "2026-12-07T19:58:00Z" "America/Denver")))
 
+  (it "keeps the first crew close to the header and the first session close to New session"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia"]
+                             :open-crew "cordelia" :host-crew "cordelia"
+                             :crew-sessions {"cordelia" {:sessions [{:id "beacon" :label "Beacon"}]}}))
+    (let [el (mounted)
+          head (.querySelector el ".sessions-head")
+          crew (.querySelector el ".crew-head")
+          button (.querySelector el ".crew-new")
+          session (.querySelector el ".crew-sessions li")]
+      (.appendChild (.-body js/document) el)
+      (try
+        (should= true (<= (- (.. crew getBoundingClientRect -top) (.. head getBoundingClientRect -bottom)) 12))
+        (should= true (<= (- (.. session getBoundingClientRect -top) (.. button getBoundingClientRect -bottom)) 12))
+        (finally (.remove el)))))
+
   (it "opens one crew at a time, pages it, and starts a session with its crew"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia" "atticus"]
                              :host-crew "cordelia"))

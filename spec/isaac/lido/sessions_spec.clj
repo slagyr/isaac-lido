@@ -83,7 +83,7 @@
     (store/open-session! @store* "a" {:crew "atticus" :origin {:kind :discord}})
     (store/open-session! @store* "c" {:crew "cordelia" :origin {:kind :cli}})
     (let [result (sut/crews (assoc @config :crew {"bramble" {} "atticus" {} "cordelia" {}}) @store*)]
-      (should= ["atticus" "cordelia" "bramble"] (:crews result))
+      (should= ["cordelia" "atticus" "bramble"] (:crews result))
       (should= #{"atticus" "cordelia"} (set (keys (:updated result))))))
 
   (it "pages every comm for a crew and reports whether more exist"
@@ -163,5 +163,30 @@
               {:role "assistant" :text "Found it"}]
              (without-at (:messages (sut/open-session @store* "beacon")))))
 
+  (it "puts the host default before the most recently active crew"
+    (store/open-session! @store* "recent" {:crew "atticus" :origin {:kind :discord}})
+    (should= ["cordelia" "atticus"] (:crews (sut/crews @config @store*))))
+
+  (it "strips invisible characters before choosing the first line of the label"
+    (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
+    (store/append-message! @store* "beacon" {:role "user" :content " \uFFFC\u200B\u200C\u200D\u2060\uFEFF\u0000 Beacon \u200Bwatch\nOther"})
+    (should= "Beacon watch" (:label (sut/open-session @store* "beacon"))))
+
+  (it "names sessions with no readable first line after their comm"
+    (doseq [[kind expected] [[:imessage "iMessage session"] [:discord "Discord session"]
+                             [:gchat "Google Chat session"] [:lido "Lido session"]
+                             [:cron "Cron session"] [:hail "Hail session"]
+                             [:cli "CLI session"] [:acp "ACP session"]
+                             [:matrix "Matrix session"]]]
+      (let [id (str "session-" (if kind (name kind) "unknown"))]
+        (store/open-session! @store* id {:crew "cordelia" :origin (if kind {:kind kind} {})})
+        (store/append-message! @store* id {:role "user" :content "\uFFFC\u200B\uFEFF"})
+        (should= expected (:label (sut/open-session @store* id)))))
+    (let [session (store/get-session @store* "session-imessage")]
+      (with-redefs [store/list-sessions (fn [_] [(assoc session :origin nil)])]
+        (should= "Session" (:label (first (sut/list-sessions @store* "session-imessage"))))))
+    (store/open-session! @store* "empty-lido" {:crew "cordelia" :origin {:kind :lido}})
+    (should= "New session" (:label (sut/open-session @store* "empty-lido"))))
+
   (it "lists sorted crews and the configured default"
-    (should= {:crews ["atticus" "cordelia"] :updated {} :default "cordelia"} (sut/crews @config @store*))))
+    (should= {:crews ["cordelia" "atticus"] :updated {} :default "cordelia"} (sut/crews @config @store*))))

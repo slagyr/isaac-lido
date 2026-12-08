@@ -211,7 +211,6 @@ Feature: Lido's sessions
       | path             | expected               |
       | updated.cordelia | "2026-12-01T10:00:00Z" |
 
-  @wip
   Scenario: a session whose first message has no readable text is named after its comm
     Given the following sessions exist:
       | name            | crew     | origin.kind |

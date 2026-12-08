@@ -64,8 +64,9 @@
 (defn- nav [current]
   [:nav.proto-nav
    [:h1.proto-brand "Lido prototypes"]
-   (for [items (partition-by :group pages/pages)]
-     [:div.proto-group {:replicant/key (:group (first items))}
+   (for [group (distinct (map :group pages/pages))
+         :let [items (filter #(= group (:group %)) pages/pages)]]
+     [:div.proto-group {:replicant/key group}
       [:h2 (:group (first items))]
       [:ul (for [{:keys [id label]} items]
              [:li {:replicant/key id} [:a {:href (str "#" id) :class (when (= id current) "current")} label]])]])

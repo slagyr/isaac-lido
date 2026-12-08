@@ -74,6 +74,11 @@
                                                (and (= "routed" dispatch) reason) (assoc :reason reason))))))
       state))))
 
+(defn- preferred-first [crews preferred]
+  (if (some #{preferred} crews)
+    (into [preferred] (remove #{preferred} crews))
+    crews))
+
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
                     :crews [] :crew-updated {} :open-crew nil :crew-sessions {} :new-crew nil :search "" :search-open? false :picker? false :menu? false :commands {} :command-menu-index 0 :command-menu-closed? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false :command-turn? false})
 
@@ -107,7 +112,8 @@
     :settings/open (assoc state :settings-open? true :user-menu-open? false)
     :settings/close (assoc state :settings-open? false)
     :settings/crew (let [crew (not-empty (or (first _args) value))]
-                     (assoc state :preferred-crew crew :new-crew (or crew (:host-crew state)) :picker? false))
+                     (assoc state :preferred-crew crew :new-crew (or crew (:host-crew state)) :picker? false
+                            :crews (preferred-first (:crews state) (or crew (:host-crew state)))))
     :settings/loaded (assoc state :text (:text value) :icon (:icon value) :colors (:colors value))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))
@@ -131,7 +137,7 @@
     :session/new (assoc state :title-editing? false :session-title nil :session-label nil :session-crew nil
                         :current nil :messages [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
-    :crews/loaded (assoc state :crews (:crews value) :crew-updated (:updated value) :host-crew (:default value)
+    :crews/loaded (assoc state :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
                          :new-crew (if (some #{(:preferred-crew state)} (:crews value))
                                      (:preferred-crew state) (:default value)))
     :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :messages [] :menu? false :busy? false :command-turn? false :ack nil
@@ -153,7 +159,9 @@
                                 :messages (vec (filter #(= :user (:role %)) (:messages state)))
                                 :transcript/pinned? true :transcript/new-messages? false))
     :crew/picker (update state :picker? not)
-    :crew/pick (assoc state :new-crew (or (first _args) value) :preferred-crew (or (first _args) value) :picker? false)
+    :crew/pick (let [crew (or (first _args) value)]
+                 (assoc state :new-crew crew :preferred-crew crew :picker? false
+                              :crews (preferred-first (:crews state) crew)))
     :crew/remember (assoc state :remember? (boolean value))
     :user-menu/toggle (update state :user-menu-open? not)
     :user-menu/close (assoc state :user-menu-open? false)

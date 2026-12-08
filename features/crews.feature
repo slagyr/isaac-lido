@@ -28,7 +28,6 @@ Feature: The crew sidebar
       | model | echo            |
       | soul  | You are Bramble |
 
-  @wip
   Scenario: the default crew comes first, then crews by their latest activity on any comm
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |
