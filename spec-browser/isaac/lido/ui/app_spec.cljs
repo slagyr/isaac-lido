@@ -31,9 +31,13 @@
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
       (let [link (.querySelector el ".crew-sessions a")
-            modified (js/MouseEvent. "click" #js {:bubbles true :cancelable true :metaKey true})]
+            modified (js/MouseEvent. "click" #js {:bubbles true :cancelable true :metaKey true})
+            left-to-browser (atom nil)]
+        ;; Record what Lido did, then cancel it ourselves: a link click the page
+        ;; leaves alone really navigates, which would take the spec page away.
+        (.addEventListener el "click" (fn [e] (reset! left-to-browser (not (.-defaultPrevented e))) (.preventDefault e)))
         (.dispatchEvent link modified)
-        (should= false (.-defaultPrevented modified))
+        (should= true @left-to-browser)
         (should= nil (:current @sut/store))
         (let [plain (js/MouseEvent. "click" #js {:bubbles true :cancelable true})]
           (.dispatchEvent link plain)
