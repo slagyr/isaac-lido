@@ -41,3 +41,4 @@ body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-fami
 .proto-screen { border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); }
 .proto-screen.desktop { width: 1180px; height: 720px; }
 .proto-screen.phone { width: 390px; height: 720px; }
+.proto-screen.split { width: 100%; max-width: 1440px; aspect-ratio: 16 / 10; }
