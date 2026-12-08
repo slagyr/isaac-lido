@@ -1,7 +1,7 @@
 Feature: A page that opens mid-turn knows the crew is working
   Opening a session says whether a turn is running in it, so a page loaded
   or refreshed while the crew works shows the working indicator instead of
-  looking idle (isaac-v4fd).
+  looking idle (isaac-ikim).
 
   Background:
     Given an Isaac root at "target/test-state"
