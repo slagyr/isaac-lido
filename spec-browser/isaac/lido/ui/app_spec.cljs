@@ -305,6 +305,18 @@
       (should= "After blur" (text-of el "span.session-label"))
       (should= "After blur" (text-of el ".sessions .session-title"))))
 
+  (it "a space typed in the title editor is a space, not a key the editor swallows"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :session-label "Beacon" :session-title "Beacon" :session-crew "cordelia"))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (.click (.querySelector el ".session-label"))
+      (let [input (.querySelector el "input.session-label")
+            space (js/KeyboardEvent. "keydown" #js {:key " " :bubbles true :cancelable true})]
+        (.dispatchEvent input space)
+        (should= false (.-defaultPrevented space))
+        (should= true (:title-editing? @sut/store)))))
+
   (it "shows the crew's italic ack instead of the playful line while the wave continues"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
                              :session-crew "cordelia" :busy? true))

@@ -306,10 +306,11 @@
       (cond
         (= key "Escape") (do (.preventDefault dom-event)
                              (when (= :title/key action-name) (dispatch! {} [[:title/cancel]])))
-        (#{"Enter" " "} key) (do (.preventDefault dom-event)
-                                    (if (= :title/activate action-name)
-                                      (dispatch! {} [[:title/edit]])
-                                      (when (= key "Enter") (dispatch! {} [[:title/save]]))))))
+        ;; Space opens the editor from the label; inside the editor it's just a space.
+        (and (= :title/activate action-name) (#{"Enter" " "} key)) (do (.preventDefault dom-event)
+                                                                        (dispatch! {} [[:title/edit]]))
+        (and (= :title/key action-name) (= key "Enter")) (do (.preventDefault dom-event)
+                                                              (dispatch! {} [[:title/save]]))))
     (when (and (#{:settings/inside :search/inside} action-name) dom-event) (.stopPropagation dom-event))
     (when (= :code/copy action-name)
       (let [button (.-currentTarget dom-event)
