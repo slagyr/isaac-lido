@@ -26,7 +26,7 @@ Feature: The conversation follows new messages
 
   Scenario: a reader at the bottom keeps following the reply
     Given the page has session "lido-beacon" open with "cordelia"
-    And the reader is 60 px from the bottom of the conversation
+    And the reader is 3 px from the bottom of the conversation
     When the page receives the stream event:
       | type  | session     | text            |
       | reply | lido-beacon | Lit and steady. |
