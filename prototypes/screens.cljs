@@ -41,4 +41,4 @@
    {:key "not-found" :title "Session not found"
     :state (f/state {:session/not-found "lido-gone"})}
    {:key "sign-in" :title "Sign in"
-    :state (f/state {:token nil})}]))
+    :state (f/state {:token nil})}])))

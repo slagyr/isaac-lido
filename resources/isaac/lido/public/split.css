@@ -61,3 +61,19 @@
   .split-main { min-height: 0; }
   .pane-close { opacity: 1; }
 }
+
+/* The sidebar itself doesn't scroll (that would clip the layout menu); its crew list does. */
+.sessions { overflow: visible; min-height: 0; }
+.sessions .crew-list { overflow-y: auto; min-height: 0; }
+/* The composer stays a centered column on a wide page; in a pane it fills the pane. */
+.composer-wrap { width: min(100% - 2rem, 48rem); margin: 0 auto; }
+.composer-wrap .composer { margin: .5rem 0 1rem; }
+.pane .composer-wrap { width: auto; margin: 0 .5rem; }
+.pane .composer-wrap .composer { margin: .4rem 0 .5rem; }
+.pane .transcript { padding-top: 3.4rem; }
+.pane.compact .transcript { padding-top: 3.1rem; }
+/* Account at the sidebar foot: an outline icon like the others. */
+.sessions .account-button { width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: .5rem;
+  background: transparent; color: var(--muted); }
+.sessions .account-button:hover { background: var(--panel); color: var(--ink); }
+.sessions .account-button svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; }
