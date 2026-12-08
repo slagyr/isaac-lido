@@ -140,7 +140,11 @@
 (defn transcript [{:keys [messages session-crew time-zone now] :as state}]
   (let [zone (or time-zone "UTC")
         now (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))]
-    (into [:section.transcript {:on {:scroll [[:transcript/scrolled]]}}
+    (into [:section.transcript {:tabindex "0" :on {:scroll [[:transcript/scrolled]]
+                                              :wheel [[:transcript/wheel]]
+                                              :touchstart [[:transcript/touch-start]]
+                                              :touchmove [[:transcript/touch-move]]
+                                              :keydown [[:transcript/key]]}}
      (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
      (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
        [:div.session-start "Start of the session"]) ]

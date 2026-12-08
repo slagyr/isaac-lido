@@ -6,7 +6,6 @@ Feature: Scrolling up is the reader's word
   isaac-sefp). These scenarios drive Lido's page actions and views directly;
   the browser specs cover real wheel, touch and key input.
 
-  @wip
   Scenario: a small scroll up stops the following
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 0 px from the bottom of the conversation
@@ -19,7 +18,6 @@ Feature: Scrolling up is the reader's word
       | element             | text           |
       | button.new-messages | ↓ New messages |
 
-  @wip
   Scenario: 60 px up is no longer the bottom
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 60 px from the bottom of the conversation
@@ -28,7 +26,6 @@ Feature: Scrolling up is the reader's word
       | reply | lido-beacon | Lit and steady. |
     Then the conversation is not pinned to the bottom
 
-  @wip
   Scenario: scrolling back to the very bottom resumes the following
     Given the page has session "lido-beacon" open with "cordelia"
     And the reader is 400 px from the bottom of the conversation

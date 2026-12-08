@@ -199,9 +199,14 @@
 (defn- distance-from-bottom [transcript]
   (max 0 (- (.-scrollHeight transcript) (.-clientHeight transcript) (.-scrollTop transcript))))
 
+(defonce last-scroll-top (atom nil))
+(defonce returning-to-bottom? (atom false))
+(defonce touch-start-y (atom nil))
+
 (defn- scroll-bottom! [el]
   (when-let [transcript (transcript-el el)]
-    (set! (.-scrollTop transcript) (.-scrollHeight transcript))))
+    (set! (.-scrollTop transcript) (.-scrollHeight transcript))
+    (reset! last-scroll-top (.-scrollTop transcript))))
 
 (defn- load-history! [transcript]
   (let [{:session/keys [before history-loading?] :keys [token current]} @store]
@@ -215,7 +220,8 @@
               (fn [page]
                 (when (and (= generation @session-generation) (= current (:current @store)))
                   (swap! store actions/apply-action [:session/history-loaded] {:value page})
-                  (set! (.-scrollTop transcript) (+ offset (- (.-scrollHeight transcript) height))))
+                  (set! (.-scrollTop transcript) (+ offset (- (.-scrollHeight transcript) height)))
+                  (reset! last-scroll-top (.-scrollTop transcript)))
                 (reset! history-request false)))))))
 
 (defn- resize-composer! [el]
@@ -251,6 +257,8 @@
 (defn mount-transcript! [el]
   "Mount an already-loaded page with its normal store watch, without network or timers."
   (reset! mounted-el el)
+  (reset! last-scroll-top nil)
+  (reset! returning-to-bottom? false)
   (r/set-dispatch! dispatch!)
   (add-watch store ::render (fn [_ _ _ state] (render! el state)))
   (render! el @store))
@@ -270,6 +278,24 @@
                         (= :transcript/scrolled action-name) (distance-from-bottom (.-target dom-event))
                         (= "checkbox" (some-> dom-event .-target .-type)) (some-> dom-event .-target .-checked)
                         :else (some-> dom-event .-target .-value))}]
+    (when (or (and (= :transcript/wheel action-name) (pos? (.-deltaY dom-event)))
+              (and (= :transcript/key action-name) (#{"PageDown" "ArrowDown" "End"} key)))
+      (reset! returning-to-bottom? true))
+    (when (= :transcript/touch-start action-name)
+      (reset! touch-start-y (some-> dom-event .-touches (aget 0) .-clientY)))
+    (when (or (and (= :transcript/wheel action-name) (neg? (.-deltaY dom-event)))
+              (and (= :transcript/touch-move action-name)
+                   @touch-start-y
+                   (> (some-> dom-event .-touches (aget 0) .-clientY) @touch-start-y))
+              (and (= :transcript/key action-name)
+                   (#{"PageUp" "ArrowUp" "Home"} key)))
+      (reset! returning-to-bottom? false)
+      (swap! store actions/apply-action [:transcript/scrolled-up] {}))
+    (when (and (= :transcript/touch-move action-name) @touch-start-y
+               (< (some-> dom-event .-touches (aget 0) .-clientY) @touch-start-y))
+      (reset! returning-to-bottom? true))
+    (when (= :transcript/touch-move action-name)
+      (reset! touch-start-y (some-> dom-event .-touches (aget 0) .-clientY)))
     (when composer-key?
       (cond
         (and (= key "Enter") (not shift?)) (do (.preventDefault dom-event)
@@ -296,10 +322,25 @@
                      (js/setTimeout (fn []
                                       (set! (.-innerHTML button) "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M8 4h12v15H8zM4 8H2v13h14v-2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg><span class=\"sr-only\">Copy</span>")
                                       (.setAttribute button "aria-label" "Copy code")) 1500))))))
-    (when-not (or composer-key? title-key? (= :code/copy action-name))
+    (when-not (or composer-key? title-key? (= :code/copy action-name)
+                  (#{:transcript/wheel :transcript/touch-start :transcript/touch-move :transcript/key} action-name))
     (doseq [action handler-data]
       (let [before @store
-            after (swap! store actions/apply-action action event)]
+            scroll? (= :transcript/scrolled (first action))
+            top (when scroll? (.-scrollTop (.-target dom-event)))
+            moved? (and scroll? (not= top @last-scroll-top))
+            toward-bottom? (and moved? (or (nil? @last-scroll-top) (> top @last-scroll-top)))
+            allow-scroll? (and moved? (or (> (:value event) 4)
+                                         (and toward-bottom? @returning-to-bottom?)
+                                         (:transcript/pinned? before)))
+            after (if (and scroll? (not allow-scroll?))
+                    before
+                    (swap! store actions/apply-action action event))]
+        (when moved?
+          (reset! last-scroll-top top)
+          (when (> (:value event) 4) (reset! returning-to-bottom? true))
+          (when (and (<= (:value event) 4) (:transcript/pinned? after))
+            (reset! returning-to-bottom? false)))
         (when (and (#{:message/send :transcript/jump-to-bottom :session/open :session/loaded :session/created} (first action))
                    (:transcript/pinned? after))
           (scroll-bottom! @mounted-el))

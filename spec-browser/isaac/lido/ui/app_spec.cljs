@@ -115,6 +115,64 @@
         (should= nil (.querySelector el ".new-messages")))
       (.remove el)))
 
+  (it "a one-pixel wheel up stops following while streaming and scrolling down resumes it"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :messages (vec (repeat 50 {:role :assistant :text "Beacon lit. The horizon is clear."}))))
+    (let [el (js/document.createElement "div")]
+      (set! (.. el -style -height) "300px")
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [transcript (.querySelector el ".transcript")]
+        (set! (.. transcript -style -height) "180px")
+        (set! (.. transcript -style -overflowY) "auto")
+        (set! (.-scrollTop transcript) (.-scrollHeight transcript))
+        (.dispatchEvent transcript (js/WheelEvent. "wheel" #js {:deltaY -1 :bubbles true}))
+        (set! (.-scrollTop transcript) (dec (.-scrollTop transcript)))
+        (.dispatchEvent transcript (js/Event. "scroll"))
+        (let [reading-position (.-scrollTop transcript)]
+          (should= false (:transcript/pinned? @sut/store))
+          (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Still lit."})
+          (should= reading-position (.-scrollTop transcript)))
+        (should= "↓ New messages" (text-of el ".new-messages"))
+        (.dispatchEvent transcript (js/WheelEvent. "wheel" #js {:deltaY 200 :bubbles true}))
+        (set! (.-scrollTop transcript) (.-scrollHeight transcript))
+        (.dispatchEvent transcript (js/Event. "scroll"))
+        (should= true (:transcript/pinned? @sut/store)))
+      (.remove el)))
+
+  (it "a programmatic scroll event cannot undo a reader's scroll-up intent"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :messages (vec (repeat 50 {:role :assistant :text "Beacon lit. The horizon is clear."}))))
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [transcript (.querySelector el ".transcript")]
+        (set! (.. transcript -style -height) "180px")
+        (set! (.. transcript -style -overflowY) "auto")
+        (sut/render! el @sut/store)
+        (.dispatchEvent transcript (js/Event. "scroll"))
+        (should= true (:transcript/pinned? @sut/store))
+        (.dispatchEvent transcript (js/WheelEvent. "wheel" #js {:deltaY -1 :bubbles true}))
+        (.dispatchEvent transcript (js/Event. "scroll"))
+        (should= false (:transcript/pinned? @sut/store)))
+      (.remove el)))
+
+  (it "touch dragging down and scrolling keys stop following immediately"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [transcript (.querySelector el ".transcript")
+            touch (fn [y] (js/Touch. #js {:identifier 1 :target transcript :clientY y}))]
+        (.dispatchEvent transcript (js/TouchEvent. "touchstart" #js {:touches #js [(touch 100)] :bubbles true}))
+        (.dispatchEvent transcript (js/TouchEvent. "touchmove" #js {:touches #js [(touch 101)] :bubbles true}))
+        (should= false (:transcript/pinned? @sut/store))
+        (doseq [key ["PageUp" "ArrowUp" "Home"]]
+          (swap! sut/store assoc :transcript/pinned? true)
+          (.dispatchEvent transcript (js/KeyboardEvent. "keydown" #js {:key key :bubbles true}))
+          (should= false (:transcript/pinned? @sut/store))))
+      (.remove el)))
+
   (it "opens a conversation at the bottom"
     (should= true @harness/opened-bottom))
 

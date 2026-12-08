@@ -71,8 +71,9 @@
   [state [action & _args] {:keys [value]}]
   (case action
     :draft/set (assoc state :draft (or value ""))
-    :transcript/scrolled (assoc state :transcript/pinned? (<= value 80)
-                               :transcript/new-messages? (and (> value 80) (:transcript/new-messages? state)))
+    :transcript/scrolled (assoc state :transcript/pinned? (<= value 4)
+                               :transcript/new-messages? (and (> value 4) (:transcript/new-messages? state)))
+    :transcript/scrolled-up (assoc state :transcript/pinned? false)
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
                     (-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil
