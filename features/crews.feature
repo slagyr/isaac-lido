@@ -1,7 +1,8 @@
 Feature: The crew sidebar
-  The sidebar lists the crew, not sessions. Crews are ordered by their most
-  recent session activity on any comm (Lido, Discord, chat, cron…); a crew
-  with no sessions follows, alphabetically. Opening a crew lists its five
+  The sidebar lists the crew, not sessions. The default crew always comes
+  first; the rest are ordered by their most recent session activity on any
+  comm (Lido, Discord, chat, cron…); a crew with no sessions follows,
+  alphabetically. Opening a crew lists its five
   newest sessions from every comm, with "Show more" when it has more;
   only one crew is open at a time, and opening an open crew closes it.
   Each crew has its own "New session" button; the sidebar's + button
@@ -27,7 +28,8 @@ Feature: The crew sidebar
       | model | echo            |
       | soul  | You are Bramble |
 
-  Scenario: crews are ordered by their latest activity on any comm
+  @wip
+  Scenario: the default crew comes first, then crews by their latest activity on any comm
     Given the following sessions exist:
       | name        | crew     | origin.kind | updated-at           |
       | lido-beacon | cordelia | lido        | 2026-12-01T10:00:00Z |
@@ -38,8 +40,8 @@ Feature: The crew sidebar
     Then the response status is 200
     And the response JSON contains:
       | path             | expected               |
-      | crews.0          | "atticus"              |
-      | crews.1          | "cordelia"             |
+      | crews.0          | "cordelia"             |
+      | crews.1          | "atticus"              |
       | crews.2          | "bramble"              |
       | updated.atticus  | "2026-12-03T10:00:00Z" |
       | updated.cordelia | "2026-12-02T10:00:00Z" |

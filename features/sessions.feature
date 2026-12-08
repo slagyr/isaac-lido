@@ -210,3 +210,17 @@ Feature: Lido's sessions
     Then the response JSON contains:
       | path             | expected               |
       | updated.cordelia | "2026-12-01T10:00:00Z" |
+
+  @wip
+  Scenario: a session whose first message has no readable text is named after its comm
+    Given the following sessions exist:
+      | name            | crew     | origin.kind |
+      | imessage-harbor | cordelia | imessage    |
+    And session "imessage-harbor" has transcript:
+      | type    | message.role | message.content |
+      | message | user         | ￼          |
+    And the Isaac server is started
+    When the client sends GET "/lido/api/sessions?crew=cordelia"
+    Then the response JSON contains:
+      | path             | expected           |
+      | sessions.0.label | "iMessage session" |

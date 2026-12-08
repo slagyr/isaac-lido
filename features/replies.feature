@@ -96,3 +96,21 @@ Feature: Replies read like a page
       | element          | text                       |
       | pre              | (def harvest {:lettuce 3}) |
       | button.copy-code | Copy                       |
+
+  @wip
+  Scenario: a markdown table in a reply renders as a table
+    Given the page holds a reply from "cordelia":
+      """
+      | File | Lines |
+      |------|------:|
+      | `src/garden.clj` | 42 |
+      | src/seeds.clj | 7 |
+      """
+    When the page renders the conversation
+    Then the page shows:
+      | element | text           |
+      | th      | File           |
+      | th      | Lines          |
+      | code    | src/garden.clj |
+      | td      | src/seeds.clj  |
+      | td      | 7              |
