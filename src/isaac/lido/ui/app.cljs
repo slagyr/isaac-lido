@@ -247,6 +247,8 @@
     (set! (.. textarea -style -overflowY)
           (if (> (.-scrollHeight textarea) (.-clientHeight textarea)) "auto" "hidden"))))
 
+(def DEFAULT-ICON "/lido/public/icons/isaac-64.png")
+
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state)))
   (resize-composer! el)
@@ -254,13 +256,14 @@
     (scroll-bottom! el))
   (set! (.-title js/document)
         (str (when (:busy? state) "● ") (get-in state [:text :title] (:title views/DEFAULT-TEXT))))
-  (let [icon (.querySelector js/document "link[rel=icon]")]
-    (cond
-      (:icon state) (let [link (or icon (.createElement js/document "link"))]
-                      (set! (.-rel link) "icon")
-                      (set! (.-href link) (:icon state))
-                      (when-not icon (.appendChild (.-head js/document) link)))
-      icon (.remove icon)))
+  ;; The host's icon when it sets one; otherwise the Isaac logo Lido ships.
+  (let [icon (.querySelector js/document "link[rel=icon]")
+        link (or icon (.createElement js/document "link"))
+        href (or (:icon state) DEFAULT-ICON)]
+    (when (not= href (.getAttribute link "href"))
+      (.setAttribute link "rel" "icon")
+      (.setAttribute link "href" href))
+    (when-not icon (.appendChild (.-head js/document) link)))
   (let [style (.. js/document -documentElement -style)]
     (doseq [name @applied-colors]
       (.removeProperty style (str "--" name)))

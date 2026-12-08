@@ -400,6 +400,13 @@
         (should= nil (.querySelector el ".user-menu")))
       (.remove el)))
 
+  (it "uses the Isaac logo as the tab icon when the host sets none"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (swap! sut/store actions/apply-action [:settings/loaded] {:value {:text {}}})
+      (should= "/lido/public/icons/isaac-64.png" (.getAttribute (.querySelector js/document "link[rel=icon]") "href"))))
+
   (it "sets the page title, icon and host colors from settings"
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
