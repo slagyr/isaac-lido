@@ -195,3 +195,18 @@ Feature: Lido's sessions
       | messages.1.text | "On it, checking the beacon logs."    |
       | messages.2.role | "assistant"                           |
       | messages.2.text | "The beacon has been lit since dusk." |
+
+  Scenario: session times are UTC, even when stored without a zone
+    Given the following sessions exist:
+      | name        | crew     | origin.kind | updated-at          |
+      | lido-beacon | cordelia | lido        | 2026-12-01T10:00:00 |
+    And the Isaac server is started
+    When the client sends GET "/lido/api/sessions?crew=cordelia"
+    Then the response status is 200
+    And the response JSON contains:
+      | path               | expected               |
+      | sessions.0.updated | "2026-12-01T10:00:00Z" |
+    When the client sends GET "/lido/api/crews"
+    Then the response JSON contains:
+      | path             | expected               |
+      | updated.cordelia | "2026-12-01T10:00:00Z" |

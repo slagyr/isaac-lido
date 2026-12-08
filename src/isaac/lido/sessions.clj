@@ -34,8 +34,10 @@
         (str (subs text 0 (min 80 (count text))) (when (> (count text) 80) "…")))
       "New session"))
 
+(declare utc-time)
+
 (defn- session-view [session-store session]
-  (cond-> {:id (:id session) :crew (:crew session) :updated (:updated-at session)
+  (cond-> {:id (:id session) :crew (:crew session) :updated (utc-time (:updated-at session))
            :label (label session-store session)}
     (:title session) (assoc :title (:title session))
     (get-in session [:origin :kind]) (assoc :comm (name (get-in session [:origin :kind])))))
@@ -125,7 +127,7 @@
                   (sort-by (fn [crew] [(if (get updated crew) 0 1)
                                        (when-let [timestamp (get updated crew)]
                                          (mapv - (map int timestamp))) crew])) vec)
-      :updated updated
+      :updated (update-vals updated utc-time)
       :default (some-> (get-in config [:defaults :frequencies :crew]) name)})))
 
 (defn create-session! [session-store config title crew]
