@@ -37,6 +37,11 @@
            (sort-by (fn [{:keys [name]}] [(if (= name query) 0 1) name])) vec)
       [])))
 
+(defn- settle-chatter
+  "Ends every in-progress bubble: something else came after it, so it's done."
+  [state]
+  (update state :messages (fn [messages] (mapv #(dissoc % :pending?) messages))))
+
 (defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command]}]
   (if (not= session (:current state))
     state
@@ -55,7 +60,7 @@
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
                     (update state :messages conj (cond-> {:role :assistant :text text :pending? true} at (assoc :at at))))
-      "tool-call" (update state :messages conj
+      "tool-call" (update (settle-chatter state) :messages conj
                           (cond-> {:role :tool :text tool :tool tool :summary (or summary tool)}
                             id (assoc :id id)
                             (:now state) (assoc :started-at (:now state))
@@ -63,9 +68,9 @@
       "tool-result" (settle-run state id status result)
       "reply" (if (:pending? (last (:messages state)))
                   (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) (cond-> {:role :assistant :text text} at (assoc :at at))))))
-                  (-> state (assoc :ack nil) (update :messages conj (cond-> {:role :assistant :text text} at (assoc :at at)))))
-      "error" (update state :messages conj (cond-> {:role :error :text text} at (assoc :at at)))
-      "turn-end" (cond-> (assoc state :busy? false)
+                  (-> (settle-chatter state) (assoc :ack nil) (update :messages conj (cond-> {:role :assistant :text text} at (assoc :at at)))))
+      "error" (update (settle-chatter state) :messages conj (cond-> {:role :error :text text} at (assoc :at at)))
+      "turn-end" (cond-> (assoc (settle-chatter state) :busy? false)
                    model (assoc :last-model model)
                    (and model (= :assistant (:role (last (:messages state)))))
                    (update :messages (fn [messages]

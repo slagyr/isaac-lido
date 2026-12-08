@@ -1,6 +1,6 @@
 (ns isaac.lido.ui.actions-spec
   (:require [isaac.lido.ui.actions :as sut]
-            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe it should=]]))
+            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe it should= should-not]]))
 
 (describe "account menu"
   (it "toggles and closes when settings opens or the user signs out"
@@ -48,6 +48,20 @@
       (should= false (:busy? (-> state
                                  (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"}})
                                  (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"}}))))))
+
+  (it "settles chatter when a tool call follows it, so no finished bubble keeps a caret"
+    (let [event (fn [state value] (sut/apply-action state [:stream/event] {:value (assoc value :session "beacon")}))
+          state (-> (assoc sut/initial-state :current "beacon" :busy? true)
+                    (event {:type "chatter" :text "Checking the patch."})
+                    (event {:type "tool-call" :id "1" :tool "exec"})
+                    (event {:type "chatter" :text "Testing a three-way apply."}))
+          ended (-> state
+                    (event {:type "tool-call" :id "2" :tool "exec"})
+                    (event {:type "error" :text "Model refused"})
+                    (event {:type "turn-end"}))]
+      (should-not (get-in state [:messages 0 :pending?]))
+      (should= true (:pending? (last (:messages state))))
+      (should-not (some :pending? (:messages ended)))))
 
   (it "keeps the latest model on the page and marks the settled reply"
     (let [state (-> (assoc sut/initial-state :current "beacon")
