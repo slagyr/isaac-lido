@@ -12,6 +12,7 @@
 
 (def TOKEN-KEY "isaac.lido/token")
 (def CREW-KEY "isaac.lido/crew")
+(def SIDEBAR-KEY "isaac.lido/sidebar-collapsed")
 
 (def SETTINGS-COOKIE "lido_settings")
 
@@ -44,6 +45,9 @@
 (defn- focus-composer! []
   (when-let [textarea (some-> @mounted-el (.querySelector ".composer textarea"))]
     (js/setTimeout #(.focus textarea) 0)))
+
+(defn- stored-sidebar []
+  (try (= "true" (.getItem js/localStorage SIDEBAR-KEY)) (catch :default _ false)))
 
 (defn- stored-token []
   (try (.getItem js/localStorage TOKEN-KEY)
@@ -131,17 +135,17 @@
   (swap! session-generation inc)
   (reset! history-request false)
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
-        #(when (= id (:current @store))
+        #(when (some #{id} (map :current (or (:panes @store) [@store])))
            (if (:not-found %)
              (swap! store actions/apply-action [:session/not-found id] {})
-               (do (swap! store actions/apply-action [:session/loaded] {:value %})
+               (do (swap! store actions/apply-action [:session/pane-loaded id] {:value %})
                  (refresh-crews! token)
                  (load-commands! token id nil)
                  (focus-composer!))))
         :not-found))
 
 (defn- navigate! [path replace?]
-  (when (not= path (.-pathname js/location))
+  (when (not= path (str (.-pathname js/location) (.-search js/location)))
     (if replace?
       (.replaceState js/history nil "" path)
       (.pushState js/history nil "" path))))
@@ -154,7 +158,7 @@
          :body (js/JSON.stringify (clj->js {:crew crew}))}
         (fn [session]
           (swap! store actions/apply-action [:session/created] {:value session})
-          (navigate! (views/session-url (:id session)) true)
+          (navigate! (actions/page-url @store) true)
           (if text
             (do (swap! store update :messages conj {:role :user :text text})
                 (send-message! token (:id session) text))
@@ -168,7 +172,7 @@
         {:method "POST" :headers {"Content-Type" "application/json"}
          :body (js/JSON.stringify (clj->js {:title title}))}
         (fn [session]
-          (when (= id (:current @store))
+          (when (some #{id} (map :current (or (:panes @store) [@store])))
             (swap! store actions/apply-action [:title/saved] {:value session})))))
 
 (defn- send-message! [token id text]
@@ -182,16 +186,17 @@
 (defonce stream-reader (atom nil))
 
 (defn- reload-current! []
-  (when (and (:token @store) (:current @store))
-    (open-session! (:token @store) (:current @store))))
+  (when (:token @store)
+    (doseq [id (distinct (keep :current (or (:panes @store) [@store])))]
+      (open-session! (:token @store) id))))
 
 (defn stream-event! [event]
   (let [before @store]
     (swap! store actions/apply-action [:stream/event] {:value event})
-    (when (and (= "turn-end" (:type event)) (= (:session event) (:current before))
+    (when (and (= "turn-end" (:type event)) (some #{(:session event)} (map :current (or (:panes before) [before])))
                (not (:started? before)) (not (:command-turn? before)))
       (reload-current!))
-    (when (and (= "turn-end" (:type event)) (= (:session event) (:current before)))
+    (when (and (= "turn-end" (:type event)) (some #{(:session event)} (map :current (or (:panes before) [before]))))
       (swap! store assoc :started? false :command-turn? false)
       (refresh-crews! (:token @store)))))
 
@@ -367,7 +372,8 @@
                   composer-key? title-key? (= :code/copy action-name)
                   (#{:transcript/wheel :transcript/touch-start :transcript/touch-move :transcript/key} action-name))
     (doseq [action handler-data]
-      (let [route-action (if (= :route/changed (first action)) (actions/route (second action)) action)
+      (let [route-action (if (= :route/changed (first action))
+                           (actions/route (first (str/split (second action) #"\?"))) action)
             before @store
             scroll? (= :transcript/scrolled (first action))
             top (when scroll? (.-scrollTop (.-target dom-event)))
@@ -378,16 +384,18 @@
                                          (:transcript/pinned? before)))
             after (if (and scroll? (not allow-scroll?))
                     before
-                    (swap! store actions/apply-action route-action event))]
+                    (swap! store actions/apply-action action event))]
         (when (and dom-event (= :session/open (first action)) (= "click" (.-type dom-event)))
           (.preventDefault dom-event))
         (when (and (not= :route/changed (first action))
                    (#{:session/open :session/new :session/close} (first action)))
-          (navigate! (case (first action)
-                       :session/open (views/session-url (second action))
-                       :session/new (if-let [crew (second action)]
-                                      (str "/lido/crews/" (js/encodeURIComponent crew) "/new") "/lido")
-                       "/lido") false))
+          (navigate! (actions/page-url after) false))
+        (when (and (not= :route/changed (first action))
+                   (#{:layout/set :pane/focus :pane/close} (first action)))
+          (navigate! (actions/page-url after) true))
+        (when (= :sidebar/toggle (first action))
+          (try (.setItem js/localStorage SIDEBAR-KEY (str (boolean (:sidebar-collapsed? after))))
+               (catch :default _ nil)))
         (when moved?
           (reset! last-scroll-top top)
           (when (> (:value event) 4) (reset! returning-to-bottom? true))
@@ -422,7 +430,9 @@
         (when (= :settings/open (first action))
           (some-> @mounted-el (.querySelector ".settings-close") (.focus)))
         (when (= :settings/close (first action))
-          (some-> @mounted-el (.querySelector ".account-button") (.focus)))
+          (when-let [button (some-> @mounted-el (.querySelector ".account-button"))]
+            (.focus button)
+))
         (when (= :starter/send (first action))
           (swap! store assoc :draft (second action))
           (dispatch! {} [[:message/send]]))
@@ -435,7 +445,8 @@
           (swap! stream-generation inc)
           (when @stream-retry (js/clearTimeout @stream-retry))
           (when @stream-reader (.cancel @stream-reader)))
-        (when (and (= :session/open (first route-action)) (:token after))
+        (when (and (= :session/open (first route-action)) (:token after)
+                   (not (some #{(second route-action)} (map :current (remove #(= % (nth (or (:panes before) [before]) (or (:focused before) 0))) (or (:panes before) [before]))))))
           (open-session! (:token after) (second route-action)))
         (when (= :command/pick (first action)) (focus-composer!))
         (when (= :session/open (first action)) (focus-composer!))
@@ -463,18 +474,19 @@
 (defn mount! [el]
   (reset! mounted-el el)
   (reset! store (merge actions/initial-state (stored-settings)
-                       {:token (stored-token) :hour (.getHours (js/Date.))}))
+                       {:sidebar-collapsed? (stored-sidebar) :token (stored-token) :hour (.getHours (js/Date.))}))
   (swap! store actions/apply-action [:time-zone/set]
          {:value (.. (js/Intl.DateTimeFormat.) (resolvedOptions) -timeZone)})
   (swap! store actions/apply-action [:time/tick] {:value (.now js/Date)})
   (mount-transcript! el)
-  (dispatch! {} [[:route/changed (.-pathname js/location)]])
+  (dispatch! {} [[:route/changed (str (.-pathname js/location) (.-search js/location))]])
   (focus-composer!)
   (.addEventListener js/window "popstate"
-                     (fn [_] (dispatch! {} [[:route/changed (.-pathname js/location)]])))
+                     (fn [_] (dispatch! {} [[:route/changed (str (.-pathname js/location) (.-search js/location))]])))
   (.addEventListener js/document "keydown"
                      (fn [event]
                        (when (= "Escape" (.-key event))
+                         (.preventDefault event)
                          (cond (:settings-open? @store) (dispatch! {} [[:settings/close]])
                                (:user-menu-open? @store) (dispatch! {} [[:user-menu/close]])
                                (:search-open? @store) (dispatch! {} [[:search/close]])))))

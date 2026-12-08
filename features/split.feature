@@ -9,7 +9,6 @@ Feature: Several sessions on screen
   The sidebar folds to a rail. Page scenarios render Lido's views
   directly (the same .cljc the browser runs).
 
-  @wip
   Scenario: the layout menu offers one to six sessions
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -23,7 +22,6 @@ Feature: Several sessions on screen
       | button.layout-option | 4    |
       | button.layout-option | 6    |
 
-  @wip
   Scenario: a bigger layout fills new panes with recent sessions not on screen
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -38,7 +36,6 @@ Feature: Several sessions on screen
       | span.pane-title | Is the beacon lit? |
       | span.pane-title | Seed order         |
 
-  @wip
   Scenario: a pane with no session to fill it offers recent sessions and a new one
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -50,7 +47,6 @@ Feature: Several sessions on screen
       | element         | text                |
       | p.slot-heading  | Open a session here |
 
-  @wip
   Scenario: a sidebar click opens its session in the focused pane
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -66,7 +62,6 @@ Feature: Several sessions on screen
       | span.pane-title | Beacon maintenance |
       | span.pane-title | Seed order         |
 
-  @wip
   Scenario: closing a pane leaves a place to open another session
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -80,7 +75,6 @@ Feature: Several sessions on screen
       | span.pane-title | Beacon maintenance  |
       | p.slot-heading  | Open a session here |
 
-  @wip
   Scenario: a reply streams into its own session's pane
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -95,7 +89,6 @@ Feature: Several sessions on screen
       | element           | text            |
       | div.message       | Lit since dusk. |
 
-  @wip
   Scenario: the URL brings the panes back
     Given the page lists the sessions:
       | id          | label              | crew     |
@@ -107,7 +100,6 @@ Feature: Several sessions on screen
       | span.pane-title | Beacon maintenance |
       | span.pane-title | Seed order         |
 
-  @wip
   Scenario: the sidebar folds to a rail
     Given the page lists the sessions:
       | id          | label              | crew     |

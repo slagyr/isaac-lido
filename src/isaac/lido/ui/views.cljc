@@ -27,20 +27,57 @@
   (str "/lido/sessions/" #?(:cljs (js/encodeURIComponent id)
                               :clj (java.net.URLEncoder/encode id "UTF-8"))))
 
-(defn- session-row [{:keys [id label crew updated comm]} {:keys [current busy? now]}]
-  [:li {:replicant/key id :class (when (= id current) "current")}
+(defn- icon [kind]
+  (case kind
+    :plus [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:path {:d "M12 5v14M5 12h14"}]]
+    :search [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:circle {:cx "11" :cy "11" :r "6.5"}] [:path {:d "M16 16l4.5 4.5"}]]
+    :sidebar [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:rect {:x "3.5" :y "4.5" :width "17" :height "15" :rx "2.5"}] [:path {:d "M9.5 4.5v15"}]]
+    :grid [:svg {:viewBox "0 0 24 24" :aria-hidden "true"}
+           (for [[x y] [[4 4] [13 4] [4 13] [13 13]]]
+             [:rect {:replicant/key (str x "-" y) :x x :y y :width "7" :height "7" :rx "1.5"}])]
+    :account [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:circle {:cx "12" :cy "8" :r "4"}]
+              [:path {:d "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]]))
+
+(defn- layout-menu [state]
+  [:div.layout-menu
+   [:button.layout-button {:type "button" :aria-label "Layout" :aria-expanded (boolean (:layout-menu? state))
+                            :on {:click [[:layout-menu/toggle]]}} (icon :grid)]
+   (when (:layout-menu? state)
+     [:div.layout-popover [:p.layout-heading "Sessions on screen"]
+      [:div.layout-options
+       (for [[n cols rows] [[1 1 1] [2 2 1] [3 3 1] [4 2 2] [6 3 2]]]
+         [:button.layout-option {:replicant/key n :type "button" :class (when (= n (or (:layout state) 1)) "current")
+                                 :on {:click [[:layout/set n]]} :aria-label (str n " sessions")}
+          [:span.layout-thumb {:style {:grid-template-columns (str "repeat(" cols ", 1fr)")
+                                       :grid-template-rows (str "repeat(" rows ", 1fr)")}}
+           (for [i (range n)] [:span {:replicant/key i}])]
+          [:span.layout-label (str n)]])]])])
+
+(defn- account [state]
+  [:div.account
+   [:button.account-button {:type "button" :aria-label "Account" :aria-expanded (boolean (:user-menu-open? state))
+                            :on {:click [[:user-menu/toggle]]}} (icon :account)]
+   (when (:user-menu-open? state)
+     [:div.user-menu
+      [:button.user-menu-item {:type "button" :on {:click [[:settings/open]]}} "Settings"]
+      [:button.user-menu-item {:type "button" :on {:click [[:sign-out]]}} "Sign out"]])])
+
+(defn- session-row [{:keys [id label crew updated comm]} {:keys [current busy? now] :as state}]
+  [:li {:replicant/key id :class (when (some #{id} (map :current (or (:panes state) [{:current current}]))) "on-screen")}
    [:span.session-meta
     [:a {:href (session-url id) :on {:click [[:session/open id]]}} [:span.session-title (or label "New session")]]
     [:small.session-origin (str (or comm crew) " · " (relative-time updated (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))))]]
    (when (and busy? (= id current)) [:span.row-spinner {:aria-label "Working"}])])
 
-(defn session-list [{:keys [sessions crews open-crew crew-sessions crew-updated search menu? now text icon] :as state}]
+(defn session-list [{:keys [sessions crews open-crew crew-sessions crew-updated search menu? now text] :as state}]
   [:nav.sessions {:class (when menu? "visible")}
    [:header.sessions-head
     [:span.site-title (get text :title "Isaac")]
-    (when icon [:img.host-icon {:src icon :alt ""}])
-    [:button.new-session {:type "button" :aria-label "New session" :on {:click [[:session/new]]}} "+"]
-    [:button.search-button {:type "button" :aria-label "Search" :on {:click [[:search/open]]}} "⌕"]]
+    (when (:icon state) [:img.host-icon {:src (:icon state) :alt ""}])
+    [:button.new-session {:type "button" :aria-label "New session" :on {:click [[:session/new]]}} (icon :plus)]
+    [:button.search-button {:type "button" :aria-label "Search" :on {:click [[:search/open]]}} (icon :search)]
+    (layout-menu state)
+    [:button.collapse-sidebar {:type "button" :aria-label "Hide sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]]
    [:ul.crew-list
     (for [crew crews
           :let [open? (= crew open-crew)
@@ -57,7 +94,8 @@
           (cond loading? [:p.empty "Loading sessions…"]
                 (seq sessions) [:ul.crew-sessions (map #(session-row % state) sessions)]
                 :else [:p.empty "No sessions yet."])
-          (when more [:button.show-more {:type "button" :on {:click [[:crew-sessions/more crew]]}} "Show more"])])])]])
+          (when more [:button.show-more {:type "button" :on {:click [[:crew-sessions/more crew]]}} "Show more"])])])]
+   (account state)])
 
 (defn search-dialog [{:keys [search sessions now] :as state}]
   [:div.search-backdrop {:on {:click [[:search/close]]}}
@@ -270,38 +308,55 @@
      " " (if-let [ack (:ack state)] [:span.ack-line ack]
            [:span.playful (interpolate (nth lines index) {:crew (str/capitalize crew)})])]))
 
+(declare page)
+
+(defn- pane-view [state index pane widgets]
+  (let [pane-state (merge (apply dissoc state :panes :layout actions/PANE-KEYS) pane)]
+    [:section.pane {:replicant/key index :class (str (when (= index (:focused state)) "focused ")
+                                              (when (= 6 (:layout state)) "compact")
+                                              (when (nil? (:current pane)) "empty-pane"))
+                    :on {:click [[:pane/focus index]]}}
+     (if (:current pane)
+       [:div.pane-body (let [view (page pane-state (if (zero? index) widgets []))]
+                         ;; page returns the outer shell; render only its conversation
+                         (first (filter #(and (vector? %) (= :main.conversation (first %))) (drop 3 view))))]
+       [:div.slot-picker
+        [:p.slot-heading "Open a session here"]
+        [:ul.slot-recents
+         (for [{:keys [id label crew]} (take 3 (remove #(some #{(:id %)} (map :current (:panes state))) (:sessions state)))]
+           [:li {:replicant/key id} [:button {:type "button" :on {:click [[:pane/focus index] [:session/open id]]}}
+                                      [:span.pane-dot {:style {:background (crew-color crew)}}] (or label "New session")]])]
+        [:button.crew-new {:type "button" :on {:click [[:pane/focus index] [:session/new]]}}
+         "+ New session with " (or (:new-crew state) (:host-crew state) "crew")]])
+     [:button.pane-close {:type "button" :aria-label "Close pane" :on {:click [[:pane/close index]]}} "×"]]))
+
 (defn page [state widgets]
   (if-not (seq (:token state))
     [:div.lido (sign-in state)]
     [:div.lido {:class (when (seq widgets) "has-widgets")}
-     (session-list state)
-     [:main.conversation
-      [:header.session-controls
-       [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
-
-       [:div.session-crew-label
-          (when (:current state) (avatar (:session-crew state)))
-          (when (:current state) (if (:title-editing? state)
-            [:input.session-label {:type "text" :aria-label "Session name" :value (or (:title-draft state) "")
-                                   :on {:input [[:title/draft]] :keydown [[:title/key]] :blur [[:title/save]]}}]
-            [:span.session-label {:role "button" :tabindex 0
-                                  :on {:click [[:title/edit]] :keydown [[:title/activate]]}}
-             (or (:session-label state) "New session")]))
-        (when-not (:current state) [:span.session-label "New session"])
-        (when-let [crew (or (:session-crew state) (:new-crew state))]
-          [:span.session-crew crew])]
-       [:div.account
-        [:button.account-button {:type "button" :aria-label "Account"
-                                 :aria-expanded (boolean (:user-menu-open? state))
-                                 :on {:click [[:user-menu/toggle]]}}
-         [:svg {:width "18" :height "18" :viewBox "0 0 24 24" :aria-hidden "true" :fill "none"
-                :stroke "currentColor" :stroke-width "2" :stroke-linecap "round"}
-          [:circle {:cx "12" :cy "8" :r "4"}]
-          [:path {:d "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]]]
-        (when (:user-menu-open? state)
-          [:div.user-menu
-           [:button.user-menu-item {:type "button" :on {:click [[:settings/open]]}} "Settings"]
-           [:button.user-menu-item {:type "button" :on {:click [[:sign-out]]}} "Sign out"]])]]
+     (if (:sidebar-collapsed? state)
+       [:nav.sessions-rail
+        [:button {:type "button" :aria-label "Show sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]
+        [:button {:type "button" :aria-label "New session" :on {:click [[:session/new]]}} (icon :plus)]
+        [:button {:type "button" :aria-label "Search" :on {:click [[:search/open]]}} (icon :search)]
+        (layout-menu state) (account state)]
+       (session-list state))
+     (if (and (:panes state) (> (count (:panes state)) 1))
+       [:main.split-main
+        [:div.split-grid {:style {:grid-template-columns (str "repeat(" (case (:layout state) 3 3 6 3 2 2 4 2 1) ", minmax(0, 1fr))")
+                                  :grid-template-rows (str "repeat(" (if (#{4 6} (:layout state)) 2 1) ", minmax(0, 1fr))")}}
+         (map-indexed #(pane-view state %1 %2 widgets) (:panes state))]]
+       [:main.conversation
+      [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
+      [:div.pane-title-pill (avatar (:session-crew state))
+         (if (:title-editing? state)
+           [:input.session-label {:type "text" :aria-label "Session name" :value (or (:title-draft state) "")
+                                  :on {:input [[:title/draft]] :keydown [[:title/key]] :blur [[:title/save]]}}]
+           [:span.session-label {:class "pane-title" :role "button" :tabindex 0 :on {:click [[:title/edit]] :keydown [[:title/activate]]}}
+            (or (when (:current state) (:session-label state))
+                (:label (some #(when (= (:id %) (:current state)) %) (:sessions state))) "New session")])
+         (when-let [crew (or (:session-crew state) (:new-crew state))]
+           [:span.session-crew {:class "pane-crew"} crew])]
       (when (:search-open? state) (search-dialog state))
       (when (:settings-open? state)
         [:div.settings-backdrop {:on {:click [[:settings/close]]}}
@@ -325,5 +380,5 @@
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
       (when (and (:busy? state) (not (str/starts-with? (or (:last-sent state) "") "/"))) (thinking state))
-      (when-not (:session/not-found state) (composer state))]
+      (when-not (:session/not-found state) (composer state))])
      (widget-panel widgets)]))

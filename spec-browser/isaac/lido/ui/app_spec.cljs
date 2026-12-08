@@ -661,3 +661,41 @@
       (should= nil (.querySelector el ".caret"))
       (should= nil (.querySelector el ".thinking"))
       (should= false (:busy? @sut/store)))))
+
+(describe "split view in the browser"
+  (it "changing layouts replaces the URL and opening a session pushes a new grid"
+    (.replaceState js/history nil "" "/lido/sessions/lido-beacon")
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :sessions [{:id "lido-beacon" :label "Beacon"} {:id "lido-seeds" :label "Seeds"}]))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (sut/dispatch! {} [[:layout/set 2]])
+      (should= "/lido/sessions/lido-beacon?panes=lido-beacon,lido-seeds&layout=2"
+               (str (.-pathname js/location) (.-search js/location)))
+      (sut/dispatch! {} [[:pane/focus 1]])
+      (sut/dispatch! {} [[:session/open "lido-seeds"]])
+      (should= "/lido/sessions/lido-seeds?panes=lido-beacon,lido-seeds&layout=2"
+               (str (.-pathname js/location) (.-search js/location)))))
+  (it "restores the grid from a reload route with a blank pane"
+    (let [state (actions/apply-action (assoc actions/initial-state :token "phone-secret")
+                                      [:route/changed "/lido/sessions/lido-beacon?panes=,lido-beacon&layout=2"] {})]
+      (reset! sut/store state)
+      (let [el (mounted)]
+        (should= 2 (.-length (.querySelectorAll el ".pane")))
+        (should= "Open a session here" (text-of el ".slot-heading"))
+        (should= "lido-beacon" (:current @sut/store)))))
+  (it "keeps the rail folded across a mount and shows only the focused pane on a phone"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :sessions [{:id "lido-beacon"} {:id "lido-seeds"}]))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (sut/dispatch! {} [[:layout/set 2]])
+      (sut/dispatch! {} [[:sidebar/toggle]])
+      (should (.querySelector el ".sessions-rail"))
+      (should= "true" (.getItem js/localStorage sut/SIDEBAR-KEY))
+      (should= 2 (.-length (.querySelectorAll el ".pane")))
+      (try
+        (set! (.. el -style -width) "375px")
+        (should= 1 (count (filter #(= "focused" (some-> % .-className (.split " ") first))
+                                  (array-seq (.querySelectorAll el ".pane")))))
+        (finally (.removeItem js/localStorage sut/SIDEBAR-KEY))))))

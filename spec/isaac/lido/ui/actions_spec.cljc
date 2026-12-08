@@ -296,3 +296,103 @@
     (let [state (sut/apply-action (assoc sut/initial-state :current "gone") [:session/not-found "gone"] {})]
       (should= "gone" (:session/not-found state))
       (should= nil (:current state)))))
+
+(describe "split sessions"
+  (it "fills unused recent sessions and focuses an added empty slot"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "a"} {:id "b"} {:id "c"}]})
+                    (sut/apply-action [:session/open "b"] {})
+                    (sut/apply-action [:layout/set 4] {}))]
+      (should= ["b" "a" "c" nil] (mapv :current (:panes state)))
+      (should= 3 (:focused state))))
+  (it "keeps the focused pane on shrink and focuses an already visible session"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "a"} {:id "b"} {:id "c"}]})
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 3] {})
+                    (sut/apply-action [:pane/focus 2] {})
+                    (sut/apply-action [:session/open "a"] {}))]
+      (should= 0 (:focused state))
+      (should= ["a" "b" "c"] (mapv :current (:panes state)))
+      (should= 1 (:focused (sut/apply-action (sut/apply-action state [:pane/focus 2] {}) [:layout/set 2] {})))))
+  (it "keeps each draft and stream independent"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "a"} {:id "b"}]})
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 2] {})
+                    (sut/apply-action [:draft/set] {:value "For A"})
+                    (sut/apply-action [:stream/event] {:value {:session "b" :type "reply" :text "B reply"}})
+                    (sut/apply-action [:pane/focus 1] {}))]
+      (should= "B reply" (get-in state [:messages 0 :text]))
+      (should= "" (:draft state))
+      (should= "For A" (:draft (sut/apply-action state [:pane/focus 0] {})))))
+  (it "restores blank slots and plain one-pane URL"
+    (let [state (sut/apply-action sut/initial-state [:route/changed "/lido/sessions/b?panes=a,,b&layout=3"] {})]
+      (should= ["a" nil "b"] (mapv :current (:panes state)))
+      (should= 2 (:focused state))
+      (should= "/lido/sessions/b?panes=a,,b&layout=3" (sut/page-url state))
+      (should= "/lido/sessions/a" (sut/page-url (sut/apply-action state [:layout/set 1] {}))))))
+
+(describe "pane transitions"
+  (it "collapses a grid to a plain session without hidden panes"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 2] {})
+                    (sut/apply-action [:layout/set 1] {}))]
+      (should= nil (:panes state))
+      (should= "/lido/sessions/a" (sut/page-url state))))
+  (it "replaces a focused pane without losing the other pane's busy draft and messages"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 2] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:draft/set] {:value "A draft"})
+                    (sut/apply-action [:pane/focus 1] {})
+                    (sut/apply-action [:session/open "b"] {})
+                    (sut/apply-action [:draft/set] {:value "B draft"})
+                    (sut/apply-action [:message/send] {}))]
+      (should= "B draft" (get-in state [:panes 1 :messages 0 :text]))
+      (should= "A draft" (get-in state [:panes 0 :draft]))
+      (should= true (get-in state [:panes 1 :busy?]))))
+  (it "restores a plain session after leaving a grid"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:route/changed "/lido/sessions/b?panes=a,b&layout=2"] {})
+                    (sut/apply-action [:route/changed "/lido/sessions/c"] {}))]
+      (should= nil (:panes state))
+      (should= "c" (:current state)))))
+
+(describe "background pane updates"
+  (it "loads a session into a different pane without changing the focused draft"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "a"} {:id "b"}]})
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 2] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:draft/set] {:value "Keep this"})
+                    (sut/apply-action [:session/pane-loaded "b"] {:value {:id "b" :crew "atticus"
+                                                                             :messages [{:role :user :text "Hi"}]}}))]
+      (should= "Keep this" (:draft state))
+      (should= "Hi" (get-in state [:panes 1 :messages 0 :text]))))
+  (it "loads all the panes from a URL and keeps a new-session crew"
+    (let [state (sut/apply-action sut/initial-state
+                                  [:route/changed "/lido/crews/atticus/new?panes=a,&layout=2"] {})]
+      (should= ["a" nil] (mapv :current (:panes state)))
+      (should= "atticus" (:new-crew state)))))
+
+(describe "pane title and creation"
+  (it "renames a non-focused session without changing the focused one"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sessions/loaded] {:value [{:id "a" :label "A"} {:id "b" :label "B"}]})
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 2] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:title/saved] {:value {:id "b" :title "New B" :label "New B"}}))]
+      (should= "New B" (get-in state [:panes 1 :session-label]))
+      (should= "A" (get-in state [:sessions 0 :label]))))
+  (it "creates a new session only in the focused pane"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:session/open "a"] {})
+                    (sut/apply-action [:layout/set 2] {})
+                    (sut/apply-action [:session/created] {:value {:id "c" :crew "atticus" :label "C"}}))]
+      (should= ["a" "c"] (mapv :current (:panes state)))
+      (should= "c" (:current state)))))

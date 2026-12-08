@@ -97,7 +97,87 @@
                      :clj (java.net.URLDecoder/decode (second (re-matches #"/lido/crews/([^/]+)/new" path)) "UTF-8"))]
     :else [:session/new]))
 
-(defn apply-action
+(declare apply-action apply-focused-action)
+
+(def PANE-KEYS
+  [:current :messages :draft :busy? :ack :started? :command-turn? :last-sent
+   :session-title :session-label :session-crew :session/not-found :session/before
+   :session/history-loading? :transcript/pinned? :transcript/new-messages?
+   :title-editing? :title-draft :open-runs :new-crew :picker? :command-menu-index
+   :command-menu-closed?])
+
+(defn- pane [state] (select-keys state PANE-KEYS))
+(defn- show-pane [state index]
+  (-> (apply dissoc state PANE-KEYS)
+      (merge (nth (:panes state) index))
+      (assoc :focused index)))
+
+(defn- save-pane [state]
+  (if (:panes state)
+    (assoc-in state [:panes (:focused state)] (pane state))
+    state))
+
+(defn- empty-pane [state]
+  (pane (apply-focused-action state [:session/close] {})))
+
+(defn- encode-id [id]
+  #?(:cljs (js/encodeURIComponent id)
+     :clj (java.net.URLEncoder/encode id "UTF-8")))
+
+(defn- decode-id [id]
+  #?(:cljs (js/decodeURIComponent id)
+     :clj (java.net.URLDecoder/decode id "UTF-8")))
+
+(defn page-url [state]
+  (let [panes (or (:panes state) [(pane state)])
+        focused (nth panes (or (:focused state) 0))
+        id (:current focused)
+        base (if id (str "/lido/sessions/" (encode-id id))
+                 (if-let [crew (:new-crew focused)]
+                   (str "/lido/crews/" (encode-id crew) "/new") "/lido"))]
+    (if (> (count panes) 1)
+      (str base "?panes=" (str/join "," (map #(if-let [id (:current %)] (encode-id id) "") panes))
+           "&layout=" (count panes))
+      base)))
+
+(defn- restore-grid [state path]
+  (let [[pathname query] (str/split path #"\?" 2)
+        params (into {} (map #(str/split % #"=" 2) (if (seq query) (str/split query #"&") [])))
+        layout (try (#?(:cljs js/parseInt :clj Integer/parseInt) (get params "layout" "1"))
+                    (catch #?(:cljs :default :clj Exception) _ 1))
+        n (if (#{1 2 3 4 6} layout) layout 1)
+        ids (when-let [raw (get params "panes")] (str/split raw #"," -1))
+        destination (route pathname)
+        focused-id (when (= :session/open (first destination)) (second destination))
+        ids (if (and ids (= n (count ids))) (mapv #(when (seq %) (decode-id %)) ids)
+                (into [focused-id] (repeat (dec n) nil)))
+        index (or (first (keep-indexed #(when (and focused-id (= focused-id %2)) %1) ids)) 0)
+        base (apply-focused-action state destination {})
+        panes (mapv (fn [id] (if (= id focused-id) (pane base)
+                                  (assoc (empty-pane base) :current id))) ids)]
+    (if (= n 1) (dissoc base :panes :layout :focused)
+        (show-pane (assoc base :panes panes :layout n :layout-menu? false) index))))
+
+(defn- fill-panes [state n]
+  (let [state (save-pane state)
+        old (or (:panes state) [(pane state)])
+        kept (vec (take n old))
+        used (set (keep :current kept))
+        available (remove #(contains? used (:id %)) (:sessions state))
+        added (mapv (fn [session]
+                      (if session (assoc (empty-pane state) :current (:id session)
+                                          :session-crew (:crew session) :session-label (:label session))
+                          (empty-pane state)))
+                    (take (- n (count kept)) (concat available (repeat nil))))
+        panes (into kept added)
+        index (if (some #(nil? (:current %)) added)
+                (+ (count kept) (first (keep-indexed #(when (nil? (:current %2)) %1) added)))
+                (min (or (:focused state) 0) (dec n)))]
+    (if (= n 1) (-> (assoc state :panes panes) (show-pane 0) (dissoc :panes :layout :focused)
+                   (assoc :layout-menu? false))
+        (show-pane (assoc state :panes panes :layout n :layout-menu? false) index))))
+
+(defn apply-focused-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
    the dispatcher read off the DOM event, e.g. {:value \"…\"}."
   [state [action & _args] {:keys [value]}]
@@ -198,3 +278,49 @@
     :sign-out (assoc state :token nil :token-draft "" :auth-message nil :user-menu-open? false)
     :auth/rejected (assoc state :token nil :token-draft "" :auth-message "That token was refused.")
     state))
+
+
+(defn apply-action [state [action & args :as command] event]
+  (let [state (if (:panes state) (save-pane state) state)
+        panes (:panes state)
+        focused (or (:focused state) 0)]
+    (case action
+      :route/changed (restore-grid state (or (first args) (:value event) "/lido"))
+      :layout-menu/toggle (update state :layout-menu? not)
+      :sidebar/toggle (update state :sidebar-collapsed? not)
+      :layout/set (if (#{1 2 3 4 6} (first args)) (fill-panes state (first args)) state)
+      :pane/focus (if (and panes (<= 0 (first args)) (< (first args) (count panes)))
+                    (show-pane state (first args)) state)
+      :pane/close (if (and panes (<= 0 (first args)) (< (first args) (count panes)))
+                    (show-pane (assoc-in state [:panes (first args)] (empty-pane state)) (first args)) state)
+      :session/open (if-let [index (and panes (first (keep-indexed
+                                            (fn [i p] (when (= (:current p) (or (first args) (:value event))) i)) panes)))]
+                      (show-pane state index)
+                      (save-pane (apply-focused-action state command event)))
+      :title/saved (let [id (get-in event [:value :id])
+                         updated (update state :sessions
+                                         (fn [sessions] (mapv #(if (= (:id %) id) (merge % (:value event)) %) sessions)))
+                         updated (update-in updated [:crew-sessions (or (get-in event [:value :crew])
+                                                                         (:session-crew state)) :sessions]
+                                            (fn [sessions] (mapv #(if (= (:id %) id) (merge % (:value event)) %) sessions)))]
+                     (if-let [index (and panes (first (keep-indexed (fn [i p] (when (= (:current p) id) i)) panes)))]
+                       (let [changed (apply-focused-action (show-pane updated index) command event)]
+                         (show-pane (assoc-in changed [:panes index] (pane changed)) focused))
+                       (apply-focused-action updated command event)))
+      :session/not-found (if panes
+                           (if-let [index (first (keep-indexed (fn [i p] (when (= (:current p) (or (first args) (:value event))) i)) panes))]
+                             (let [changed (apply-focused-action (show-pane state index) command event)]
+                               (show-pane (assoc-in state [:panes index] (pane changed)) focused)) state)
+                           (apply-focused-action state command event))
+      :session/pane-loaded (if-let [index (first (keep-indexed (fn [i p] (when (= (:current p) (first args)) i)) panes))]
+                             (let [updated (apply-focused-action (show-pane state index) [:session/loaded] event)]
+                               (show-pane (assoc-in state [:panes index] (pane updated)) focused))
+                             (if (= (:current state) (first args)) (apply-focused-action state [:session/loaded] event) state))
+      :stream/event (if panes
+                      (if-let [index (first (keep-indexed
+                                             (fn [i p] (when (= (:current p) (get-in event [:value :session])) i)) panes))]
+                        (let [updated (apply-focused-action (show-pane state index) command event)]
+                          (show-pane (assoc-in state [:panes index] (pane updated)) focused))
+                        state)
+                      (apply-focused-action state command event))
+      (save-pane (apply-focused-action state command event)))))

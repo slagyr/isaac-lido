@@ -340,3 +340,12 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .command-label {font-size: .8em; opacity: .75;}
 .command-output {margin: .35rem 0 0; font-family: 'JetBrains Mono', monospace;
   white-space: pre-wrap; overflow: auto; max-height: 30em; overflow-wrap: anywhere;}
+
+/* Keep Account reachable and focusable on phones even while the sessions drawer is shut. */
+@media (max-width: 760px) {
+  .sessions:not(.visible) { display: flex; width: 0; padding: 0; border: 0; overflow: visible;
+    background: transparent; box-shadow: none; pointer-events: none; }
+  .sessions:not(.visible) > :not(.account) { display: none; }
+  .sessions:not(.visible) .account { position: fixed; top: .5rem; right: .5rem;
+    z-index: 12; pointer-events: auto; }
+}

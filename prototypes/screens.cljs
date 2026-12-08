@@ -2,9 +2,32 @@
   "Whole-page screens: the full page in a few states, at desktop and phone
    width. For one part of the page in all its states, see the component
    pages (lido.proto.pages)."
-  (:require [lido.proto.fixtures :as f]))
+  (:require [lido.proto.fixtures :as f]
+            [isaac.lido.ui.actions :as actions]))
+
+(defn split-state [n & [options]]
+  (let [sessions [{:id "lido-beacon" :label "Beacon maintenance" :crew "cordelia"}
+                  {:id "lido-seeds" :label "Seed order" :crew "atticus"}
+                  {:id "discord-417" :label "North pier lantern" :crew "cordelia"}
+                  {:id "lido-rota" :label "Lighthouse rota" :crew "bramble"}
+                  {:id "lido-tides" :label "Tide tables" :crew "atticus"}
+                  {:id "lido-ferry" :label "Ferry schedule" :crew "bramble"}]
+        state (-> (f/state {:sessions sessions :current "lido-beacon" :session-label "Beacon maintenance"
+                            :session-crew "cordelia" :messages [f/question f/ack f/read-call
+                                                                  {:role :assistant :text f/short-reply}]})
+                  (actions/apply-action [:layout/set n] {}))]
+    (merge state options)))
 
 (def all
+  (into [{:key "split-menu" :title "Split view: layout menu"
+          :state (split-state 4 {:layout-menu? true})}
+         {:key "split-empty" :title "Split view: empty slot"
+          :state (-> (split-state 6) (actions/apply-action [:pane/close 5] {}))}
+         {:key "split-rail" :title "Split view: sidebar rail"
+          :state (split-state 6 {:sidebar-collapsed? true})}]
+        (concat (for [n [1 2 3 4 6]]
+                  {:key (str "split-" n) :title (str "Split view: " n " pane" (when (> n 1) "s"))
+                   :state (split-state n)})
   [{:key "home" :title "Home: a new session"
     :state (f/state {})}
    {:key "conversation" :title "A conversation"
@@ -18,4 +41,4 @@
    {:key "not-found" :title "Session not found"
     :state (f/state {:session/not-found "lido-gone"})}
    {:key "sign-in" :title "Sign in"
-    :state (f/state {:token nil})}])
+    :state (f/state {:token nil})}]))
