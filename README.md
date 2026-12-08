@@ -21,6 +21,11 @@ yet.
   (see the handbook chapter, `resources/isaac/lido/handbook.md`).
 - The `:isaac.lido/widget` berth, and one example widget, `:lido/about`.
 
+The page shell is public-eligible at `/lido`, `/lido/sessions/*`, and
+`/lido/crews/*`. Add all three to the host's `http.public`, along with
+`/lido/public/*`, `/lido/ui/*`, and `/lido/widget/*`. The API still requires
+a Lido-scoped token. Session URLs can be bookmarked and refreshed.
+
 ## Writing a widget
 
 A module contributes an entry to the berth in its `isaac-manifest.edn`:

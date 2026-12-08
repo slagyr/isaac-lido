@@ -22,6 +22,7 @@ always requires the `:lido` scope:
 | Method | Path | What it serves | Access |
 |---|---|---|---|
 | `GET` | `/lido` | The page shell | Public-eligible |
+| `GET` | `/lido/sessions/*`, `/lido/crews/*` | Session and new-session page shells | Public-eligible |
 | `GET` | `/lido/public/*` | The stylesheet and the vendored Scittle runtime | Public-eligible |
 | `GET` | `/lido/ui/*` | The page's own ClojureScript namespaces, as source | Public-eligible |
 | `GET` | `/lido/api/settings` | Effective page text with defaults | `:lido` token required |
@@ -32,7 +33,7 @@ The page is ClojureScript run in the browser by Scittle, an interpreter, so
 the module serves source files and there is no build step. Lido never serves
 a file outside its own folders: anything else under these paths answers 404.
 
-**How to change it.** List `/lido`, `/lido/public/*`, `/lido/ui/*`, and
+**How to change it.** List `/lido`, `/lido/sessions/*`, `/lido/crews/*`, `/lido/public/*`, `/lido/ui/*`, and
 `/lido/widget/*` under `http.public` in the HTTP host config. Open `/lido` in
 a browser, mint a `:lido` token with a named principal, and paste it into the
 page's Token field to sign in. The browser keeps the token in local storage

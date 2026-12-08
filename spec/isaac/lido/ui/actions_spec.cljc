@@ -270,3 +270,15 @@
       (should= [{:role :command :command "model" :text "echo"}] (:messages state))
       (should= false (:busy? state))
       (should= nil (:ack state)))))
+
+(describe "page URLs"
+  (it "opens a session with an encoded id, a crew's new page, or home"
+    (let [state (assoc sut/initial-state :host-crew "cordelia")]
+      (should= "beacon/42" (:current (sut/apply-action state [:route/changed "/lido/sessions/beacon%2F42"] {})))
+      (should= "atticus" (:new-crew (sut/apply-action state [:route/changed "/lido/crews/atticus/new"] {})))
+      (should= nil (:current (sut/apply-action (assoc state :current "beacon") [:route/changed "/lido"] {})))
+      (should= nil (:current (sut/apply-action (assoc state :current "beacon") [:route/changed "/other"] {})))))
+  (it "shows a missing session rather than an empty transcript"
+    (let [state (sut/apply-action (assoc sut/initial-state :current "gone") [:session/not-found "gone"] {})]
+      (should= "gone" (:session/not-found state))
+      (should= nil (:current state)))))

@@ -13,6 +13,7 @@
 (defonce widget-authorization (atom nil))
 (defonce rejected-state (atom nil))
 (defonce created-state (atom nil))
+(defonce created-url (atom nil))
 (defonce created-request (atom nil))
 (defonce created-message (atom nil))
 (defonce loaded-state (atom nil))
@@ -84,6 +85,7 @@
   (when-state! ::created #(= "lido-new" (:current %))
     (fn [state]
       (reset! created-state state)
+      (js/setTimeout #(reset! created-url (.-pathname js/location)) 0)
       (-> (js/fetch "/lido/api/observed-session")
           (.then #(.text %))
           (.then (fn [body]
@@ -126,7 +128,7 @@
             (.dispatchEvent search (js/Event. "input" #js {:bubbles true})))
           (when-state! ::search-again #(= "harbor" (get-in % [:sessions 0 :id]))
             (fn [_]
-              (.dispatchEvent (.querySelector el ".search-results li") (js/Event. "click" #js {:bubbles true}))
+              (.dispatchEvent (.querySelector el ".search-results a") (js/Event. "click" #js {:bubbles true}))
               (when-state! ::search-opened #(and (= "harbor" (:current %))
                                                 (= "harbor" (get-in % [:sessions 0 :id])))
                 (fn [state]
@@ -140,7 +142,7 @@
 (defn- open-session! [el]
   (.click (.querySelector el ".crew-head"))
   (when-state! ::crew-loaded #(seq (get-in % [:crew-sessions "cordelia" :sessions]))
-    (fn [_] (.dispatchEvent (.querySelector el ".crew-sessions li")
+    (fn [_] (.dispatchEvent (.querySelector el ".crew-sessions a")
                   (js/Event. "click" #js {:bubbles true}))))
   (when-state! ::opened #(seq (:messages %))
     (fn [state]

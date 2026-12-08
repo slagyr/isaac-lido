@@ -21,8 +21,38 @@
 
 (describe "Lido page in the browser"
 
-  (before (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+  (before (.replaceState js/history nil "" "/lido")
+          (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
           (widgets/clear!))
+
+  (it "opens linked sessions in place, but leaves modified clicks to the browser"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia"]
+                             :open-crew "cordelia" :crew-sessions {"cordelia" {:sessions [{:id "beacon" :label "Beacon"}]}}))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (let [link (.querySelector el ".crew-sessions a")
+            modified (js/MouseEvent. "click" #js {:bubbles true :cancelable true :metaKey true})]
+        (.dispatchEvent link modified)
+        (should= false (.-defaultPrevented modified))
+        (should= nil (:current @sut/store))
+        (let [plain (js/MouseEvent. "click" #js {:bubbles true :cancelable true})]
+          (.dispatchEvent link plain)
+          (should= true (.-defaultPrevented plain))
+          (should= "beacon" (:current @sut/store))
+          (should= "/lido/sessions/beacon" (.-pathname js/location))))))
+
+  (it "Back and Forward restore the selected session"
+    (sut/dispatch! {} [[:session/open "beacon"]])
+    (sut/dispatch! {} [[:session/open "harbor"]])
+    (should= "/lido/sessions/harbor" (.-pathname js/location))
+    (.replaceState js/history nil "" "/lido/sessions/beacon")
+    (.dispatchEvent js/window (js/Event. "popstate"))
+    (should= "beacon" (:current @sut/store)))
+
+  (it "mounting at a session URL restores that session"
+    (.replaceState js/history nil "" "/lido/sessions/lido-beacon")
+    (sut/mount! (js/document.createElement "div"))
+    (should= "lido-beacon" (:current @sut/store)))
 
   (it "reads the browser's IANA time zone when mounting"
     (let [el (js/document.createElement "div")]
@@ -386,7 +416,7 @@
     (.removeItem js/localStorage sut/CREW-KEY)
     (sut/mount! (js/document.createElement "div"))
     (should= nil (:tool-display @sut/store))
-    (should= nil (:new-crew @sut/store)))
+    (should= (:host-crew @sut/store) (:new-crew @sut/store)))
 
   (it "migrates the legacy crew choice to the cookie and removes its key"
     (set! (.-cookie js/document) "lido_settings=; Path=/lido; Max-Age=0")
@@ -588,6 +618,7 @@
 
   (it "New chat posts and opens the new session"
     (should= "lido-new" (:current @harness/created-state))
+    (should= "/lido/sessions/lido-new" @harness/created-url)
     (should-contain "atticus" @harness/created-request)
     (should= nil (.querySelector (mounted) "#session-title")))
 

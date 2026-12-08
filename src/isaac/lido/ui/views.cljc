@@ -23,9 +23,14 @@
   [:span.avatar {:style {:background-color (crew-color crew)} :aria-hidden "true"}
    (str/upper-case (subs (or (not-empty crew) "?") 0 1))])
 
+(defn session-url [id]
+  (str "/lido/sessions/" #?(:cljs (js/encodeURIComponent id)
+                              :clj (java.net.URLEncoder/encode id "UTF-8"))))
+
 (defn- session-row [{:keys [id label crew updated comm]} {:keys [current busy? now]}]
-  [:li {:replicant/key id :class (when (= id current) "current") :on {:click [[:session/open id]]}}
-   [:span.session-meta [:span.session-title (or label "New session")]
+  [:li {:replicant/key id :class (when (= id current) "current")}
+   [:span.session-meta
+    [:a {:href (session-url id) :on {:click [[:session/open id]]}} [:span.session-title (or label "New session")]]
     [:small.session-origin (str (or comm crew) " · " (relative-time updated (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))))]]
    (when (and busy? (= id current)) [:span.row-spinner {:aria-label "Working"}])])
 
@@ -65,8 +70,10 @@
     (when (seq search)
       (if (seq sessions)
         [:ul.search-results (for [{:keys [id crew] :as session} sessions]
-                              [:li {:replicant/key id :on {:click [[:session/open id]]}}
-                               (avatar crew) (session-row session state)])]
+                              [:li {:replicant/key id}
+                               (avatar crew)
+                               [:a {:href (session-url id) :on {:click [[:session/open id]]}}
+                                [:span.session-title (or (:label session) "New session")]]])]
         [:p.empty "No sessions found."]))]])
 
 (defn- tool-icon [tool]
@@ -309,9 +316,14 @@
             (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")")))]
            (for [crew (:crews state)]
              [:option {:replicant/key crew :value crew :selected (= crew (:preferred-crew state))} crew])]]])
-      (if (:current state) (transcript state) (home state))
+      (cond (:session/not-found state)
+            [:section.home.not-found [:h2.not-found "Session not found"]
+             [:p (:session/not-found state)]
+             [:a {:href "/lido" :on {:click [[:session/new]]}} "New session"]]
+            (:current state) (transcript state)
+            :else (home state))
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
       (when (and (:busy? state) (not (str/starts-with? (or (:last-sent state) "") "/"))) (thinking state))
-      (composer state)]
+      (when-not (:session/not-found state) (composer state))]
      (widget-panel widgets)]))

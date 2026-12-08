@@ -9,7 +9,6 @@ Feature: Every Lido page has a URL
   `http.public` like /lido itself. Page scenarios render Lido's views
   directly (the same .cljc the browser runs).
 
-  @wip
   Scenario: a session's URL and a new-session URL load the page before sign-in
     Given an Isaac root at "target/test-state"
     And config:
@@ -23,7 +22,6 @@ Feature: Every Lido page has a URL
     When the client sends GET "/lido/crews/cordelia/new"
     Then the response status is 200
 
-  @wip
   Scenario: a session in the sidebar is a link to its URL
     Given the page applies the action [:crews/loaded] with:
       """
@@ -38,7 +36,6 @@ Feature: Every Lido page has a URL
       | element | text               | href                       |
       | a       | Is the beacon lit? | /lido/sessions/discord-417 |
 
-  @wip
   Scenario: a new-session URL starts a session with that crew
     Given the page applies the action [:crews/loaded] with:
       """
@@ -52,7 +49,6 @@ Feature: Every Lido page has a URL
       | element           | text    |
       | span.session-crew | atticus |
 
-  @wip
   Scenario: a URL for a session that doesn't exist says so
     Given the page applies the action [:crews/loaded] with:
       """

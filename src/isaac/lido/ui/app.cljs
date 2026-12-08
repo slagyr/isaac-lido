@@ -64,7 +64,7 @@
                       (persist-token! nil))
                  #(when-let [el @mounted-el] (render! el @store))))
 
-(defn- api! [token path options done]
+(defn- api! [token path options done & [not-found]]
   (let [headers (merge {"Authorization" (str "Bearer " token)} (:headers options))]
     (-> (js/fetch path (clj->js (assoc options :headers headers)))
         (.then (fn [response]
@@ -73,7 +73,9 @@
                        (persist-token! nil)
                        nil)
                    (if (.-ok response) (.json response)
-                       (throw (js/Error. (str "HTTP " (.-status response) " for " path)))))))
+                       (if (and (= 404 (.-status response)) not-found)
+                         (js/Promise.resolve #js {:not-found true})
+                         (throw (js/Error. (str "HTTP " (.-status response) " for " path))))))))
         (.then #(when % (done (js->clj % :keywordize-keys true))))
         (.catch #(js/console.error (str "Lido request failed: " %))))))
 
@@ -130,10 +132,19 @@
   (reset! history-request false)
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (= id (:current @store))
-           (swap! store actions/apply-action [:session/loaded] {:value %})
-           (refresh-crews! token)
-           (load-commands! token id nil)
-           (focus-composer!))))
+           (if (:not-found %)
+             (swap! store actions/apply-action [:session/not-found id] {})
+               (do (swap! store actions/apply-action [:session/loaded] {:value %})
+                 (refresh-crews! token)
+                 (load-commands! token id nil)
+                 (focus-composer!))))
+        :not-found))
+
+(defn- navigate! [path replace?]
+  (when (not= path (.-pathname js/location))
+    (if replace?
+      (.replaceState js/history nil "" path)
+      (.pushState js/history nil "" path))))
 
 (declare send-message!)
 
@@ -143,6 +154,7 @@
          :body (js/JSON.stringify (clj->js {:crew crew}))}
         (fn [session]
           (swap! store actions/apply-action [:session/created] {:value session})
+          (navigate! (views/session-url (:id session)) true)
           (if text
             (do (swap! store update :messages conj {:role :user :text text})
                 (send-message! token (:id session) text))
@@ -349,10 +361,14 @@
                      (js/setTimeout (fn []
                                       (set! (.-innerHTML button) "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M8 4h12v15H8zM4 8H2v13h14v-2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg><span class=\"sr-only\">Copy</span>")
                                       (.setAttribute button "aria-label" "Copy code")) 1500))))))
-    (when-not (or composer-key? title-key? (= :code/copy action-name)
+    (when-not (or (and (= :session/open action-name) dom-event
+                       (or (.-metaKey dom-event) (.-ctrlKey dom-event) (.-shiftKey dom-event)
+                           (.-altKey dom-event) (not= 0 (or (.-button dom-event) 0))))
+                  composer-key? title-key? (= :code/copy action-name)
                   (#{:transcript/wheel :transcript/touch-start :transcript/touch-move :transcript/key} action-name))
     (doseq [action handler-data]
-      (let [before @store
+      (let [route-action (if (= :route/changed (first action)) (actions/route (second action)) action)
+            before @store
             scroll? (= :transcript/scrolled (first action))
             top (when scroll? (.-scrollTop (.-target dom-event)))
             moved? (and scroll? (not= top @last-scroll-top))
@@ -362,7 +378,16 @@
                                          (:transcript/pinned? before)))
             after (if (and scroll? (not allow-scroll?))
                     before
-                    (swap! store actions/apply-action action event))]
+                    (swap! store actions/apply-action route-action event))]
+        (when (and dom-event (= :session/open (first action)) (= "click" (.-type dom-event)))
+          (.preventDefault dom-event))
+        (when (and (not= :route/changed (first action))
+                   (#{:session/open :session/new :session/close} (first action)))
+          (navigate! (case (first action)
+                       :session/open (views/session-url (second action))
+                       :session/new (if-let [crew (second action)]
+                                      (str "/lido/crews/" (js/encodeURIComponent crew) "/new") "/lido")
+                       "/lido") false))
         (when moved?
           (reset! last-scroll-top top)
           (when (> (:value event) 4) (reset! returning-to-bottom? true))
@@ -381,7 +406,7 @@
             (send-message! (:token after) (:current before) (:draft before))
             (create-session! (:token after) (:new-crew before) (:draft before)))
           (focus-composer!))
-        (when (#{:session/new :crew/pick :settings/crew} (first action))
+        (when (#{:session/new :crew/pick :settings/crew} (first route-action))
           (load-commands! (:token after) nil (:new-crew after)))
         (when (and (= :crews/loaded (first action)) (nil? (:current after)))
           (load-commands! (:token after) nil (:new-crew after)))
@@ -410,8 +435,8 @@
           (swap! stream-generation inc)
           (when @stream-retry (js/clearTimeout @stream-retry))
           (when @stream-reader (.cancel @stream-reader)))
-        (when (and (= :session/open (first action)) (:token after))
-          (open-session! (:token after) (second action)))
+        (when (and (= :session/open (first route-action)) (:token after))
+          (open-session! (:token after) (second route-action)))
         (when (= :command/pick (first action)) (focus-composer!))
         (when (= :session/open (first action)) (focus-composer!))
         (when (= :session/close (first action)) (focus-composer!))
@@ -442,7 +467,11 @@
   (swap! store actions/apply-action [:time-zone/set]
          {:value (.. (js/Intl.DateTimeFormat.) (resolvedOptions) -timeZone)})
   (swap! store actions/apply-action [:time/tick] {:value (.now js/Date)})
-  (mount-transcript! el)  (focus-composer!)
+  (mount-transcript! el)
+  (dispatch! {} [[:route/changed (.-pathname js/location)]])
+  (focus-composer!)
+  (.addEventListener js/window "popstate"
+                     (fn [_] (dispatch! {} [[:route/changed (.-pathname js/location)]])))
   (.addEventListener js/document "keydown"
                      (fn [event]
                        (when (= "Escape" (.-key event))

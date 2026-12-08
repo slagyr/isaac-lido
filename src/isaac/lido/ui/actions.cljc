@@ -82,11 +82,26 @@
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
                     :crews [] :crew-updated {} :open-crew nil :crew-sessions {} :new-crew nil :search "" :search-open? false :picker? false :menu? false :commands {} :command-menu-index 0 :command-menu-closed? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false :command-turn? false})
 
+(defn route [path]
+  (cond
+    (re-matches #"/lido/sessions/([^/]+)" (or path ""))
+    [:session/open #?(:cljs (js/decodeURIComponent (second (re-matches #"/lido/sessions/([^/]+)" path)))
+                      :clj (java.net.URLDecoder/decode (second (re-matches #"/lido/sessions/([^/]+)" path)) "UTF-8"))]
+    (re-matches #"/lido/crews/([^/]+)/new" (or path ""))
+    [:session/new #?(:cljs (js/decodeURIComponent (second (re-matches #"/lido/crews/([^/]+)/new" path)))
+                     :clj (java.net.URLDecoder/decode (second (re-matches #"/lido/crews/([^/]+)/new" path)) "UTF-8"))]
+    :else [:session/new]))
+
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
    the dispatcher read off the DOM event, e.g. {:value \"…\"}."
   [state [action & _args] {:keys [value]}]
   (case action
+    :route/changed (let [destination (route (or (first _args) value))]
+                     (cond-> (apply-action state destination {})
+                       (= :session/new (first destination)) (assoc :route-crew (second destination))))
+    :session/not-found (if (or (= (:current state) (or (first _args) value)) (nil? (:current state)))
+                         (assoc state :current nil :session/not-found (or (first _args) value) :messages []) state)
     :draft/set (assoc state :draft (or value "") :command-menu-closed? false :command-menu-index 0)
     :commands/loaded (assoc-in state [:commands (or (:current state) (:new-crew state))] (:commands value))
     :command/close (assoc state :command-menu-closed? true :command-menu-index nil)
@@ -134,16 +149,19 @@
     :crew/open (update state :open-crew #(when (not= % (first _args)) (first _args)))
     :crew-sessions/loaded (assoc-in state [:crew-sessions (:crew value)] (select-keys value [:sessions :more :limit]))
     :crew-sessions/loading (assoc-in state [:crew-sessions (first _args) :loading?] true)
-    :session/new (assoc state :title-editing? false :session-title nil :session-label nil :session-crew nil
-                        :current nil :messages [] :busy? false :command-turn? false :menu? false :search-open? false
+    :session/new (assoc state :route-crew nil :title-editing? false :session-title nil :session-label nil :session-crew nil
+                        :current nil :session/not-found nil :messages [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
     :crews/loaded (assoc state :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
-                         :new-crew (if (some #{(:preferred-crew state)} (:crews value))
-                                     (:preferred-crew state) (:default value)))
-    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :messages [] :menu? false :busy? false :command-turn? false :ack nil
+                         :new-crew (if (:current state)
+                                     (:new-crew state)
+                                     (or (:route-crew state)
+                                         (when (some #{(:preferred-crew state)} (:crews value)) (:preferred-crew state))
+                                         (:default value))))
+    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :menu? false :busy? false :command-turn? false :ack nil
                                :session/before nil :session/history-loading? false
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)
     :session/history-loading (assoc state :session/history-loading? true)
     :session/history-loaded (-> state
                                 (update :messages #(into (vec (:messages value)) %))
