@@ -18,7 +18,17 @@
         event {:value (if (= "checkbox" (some-> target .-type)) (.-checked target) (some-> target .-value))}]
     (doseq [action handler-data]
       (when-not (#{:composer/key :transcript/scrolled} (first action))
-        (swap! store actions/apply-action action event)))))
+        (when (and dom-event (= :session/open (first action)) (= "click" (.-type dom-event))
+                   (not (or (.-metaKey dom-event) (.-ctrlKey dom-event) (.-shiftKey dom-event)
+                            (.-altKey dom-event) (not= 0 (or (.-button dom-event) 0)))))
+          (.preventDefault dom-event))
+        (swap! store actions/apply-action action event)
+        (when (#{:session/open :session/new} (first action))
+          (.pushState js/history nil ""
+                      (if (= :session/open (first action))
+                        (views/session-url (second action))
+                        (if-let [crew (second action)]
+                          (str "/lido/crews/" (js/encodeURIComponent crew) "/new") "/lido"))))))))
 
 (let [el (js/document.getElementById "app")
       screen (or (some #(when (= (screen-key) (:key %)) %) screens/all) (first screens/all))]

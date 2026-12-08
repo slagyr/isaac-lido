@@ -15,5 +15,7 @@
                    {:busy? true :ack (:text f/ack)})}
    {:key "settings" :title "Settings open"
     :state (f/open [f/question f/ack] {:settings-open? true})}
+   {:key "not-found" :title "Session not found"
+    :state (f/state {:session/not-found "lido-gone"})}
    {:key "sign-in" :title "Sign in"
     :state (f/state {:token nil})}])
