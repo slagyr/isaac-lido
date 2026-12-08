@@ -167,7 +167,9 @@
   {:commands (->> (slash/all-commands (:module-index cfg)
                                       {:config cfg :crew crew :session-key session-key
                                        :cwd (get-in cfg [:crew crew :cwd])})
-                  (map #(select-keys % [:name :description]))
+                  (map (fn [command]
+                         (cond-> (select-keys command [:name :description])
+                           (seq (:params command)) (assoc :params (mapv name (:params command))))))
                   (sort-by :name) vec)})
 
 (defn session-commands-handler [request]

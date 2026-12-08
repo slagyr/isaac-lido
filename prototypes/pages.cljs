@@ -59,12 +59,16 @@
     :view :page
     :sections
     (let [commands [{:name "crew" :description "Show or switch crew"}
+                    {:name "harden" :description "Entry point for /harden and manual harden runs. The procedure lives in the hardening skill: load that skill and follow it. Use when checking product quality bars, or as a discoverable entry for the crew."}
                     {:name "model" :description "Show or switch model"}
+                    {:name "review" :description "Review a file against the crew's checklist" :params ["file"]}
                     {:name "status" :description "Show session status"}]
           state (fn [draft messages] (f/open messages {:draft draft :commands {"lido-beacon" commands}}))]
       [{:title "All commands" :state (state "/" [])}
        {:title "Filtered" :state (state "/m" [])}
        {:title "One match" :state (state "/st" [])}
+       {:title "A long description and a parameter" :meta "Descriptions stop at two lines; hover a row for the whole text. Parameters follow the name."
+        :state (state "/h" [])}
        {:title "No matches" :state (state "/xyz" [])}
        {:title "/status" :state (state "" [{:role :user :text "/status"}
                                              {:role :command :command "status" :text "Crew: cordelia\nModel: echo"}])}

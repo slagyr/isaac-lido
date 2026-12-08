@@ -189,11 +189,14 @@
   [:div.composer-wrap
    (when-let [matches (seq (actions/command-matches state))]
      [:div.command-menu {:role "listbox" :aria-label "Slash commands"}
-      (map-indexed (fn [index {:keys [name description]}]
-                     [:button.command-option {:replicant/key name :type "button" :role "option"
-                                              :aria-selected (= index (or (:command-menu-index state) 0))
-                                              :on {:click [[:command/pick name]]}}
-                      [:span.command-name (str "/" name)]
+      (map-indexed (fn [index {:keys [name description params]}]
+                     [:button.command-option (cond-> {:replicant/key name :type "button" :role "option"
+                                                      :aria-selected (= index (or (:command-menu-index state) 0))
+                                                      :on {:click [[:command/pick name]]}}
+                                               description (assoc :title description))
+                      [:span.command-name (str "/" name)
+                       (when (seq params)
+                         [:span.command-params (str " " (str/join " " (map #(str "<" % ">") params)))])]
                       [:span.command-description description]]) matches)])
    [:form.composer {:on {:submit [[:message/send]]}}
    [:textarea {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))

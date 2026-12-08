@@ -181,4 +181,14 @@
       (should-contain "command-name" (pr-str tree))
       (should-contain "Show session status" (pr-str tree))
       (should-contain "command-output" (pr-str tree))
-      (should-not-contain "caret" (pr-str tree)))))
+      (should-not-contain "caret" (pr-str tree))))
+
+  (it "shows a command's parameters after its name and its full description on hover"
+    (let [long-text "Plan work with Gherkin features. Use when the user says /plan-with-features or asks to plan with acceptance tests, then follow the planning skill."
+          state (-> (assoc actions/initial-state :token "test" :current "beacon" :session-crew "cordelia")
+                    (actions/apply-action [:commands/loaded] {:value {:commands [{:name "review" :description long-text :params ["file" "focus"]}]}})
+                    (actions/apply-action [:draft/set] {:value "/re"}))
+          tree (sut/page state [])
+          option (find-first :button.command-option tree)]
+      (should-contain "<file> <focus>" (pr-str (find-first :span.command-params tree)))
+      (should= long-text (get-in option [1 :title])))))
