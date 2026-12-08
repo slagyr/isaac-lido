@@ -172,8 +172,8 @@ Feature: Lido's sessions
     Then the response status is 200
     And the response JSON contains:
       | path    | expected   |
-      | crews.0 | "atticus"  |
-      | crews.1 | "cordelia" |
+      | crews.0 | "cordelia" |
+      | crews.1 | "atticus"  |
       | default | "cordelia" |
 
   Scenario: reopening a session shows the acks saved with it
