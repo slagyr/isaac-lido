@@ -92,7 +92,7 @@
       :state (f/open [(assoc f/grep-call :id "t1" :open? true :result f/long-result)] {:open-runs #{"t1"}})}]}
 
    {:id "replies" :group "Conversation" :label "Replies"
-    :lede "Replies render Markdown, with code highlighted (Clojure, Gherkin and more)."
+    :lede "Replies render Markdown, including scrollable tables and highlighted code (Clojure, Gherkin and more)."
     :view :transcript
     :sections
     [{:title "Code" :state (f/open [{:role :assistant :text f/reply}])}
@@ -100,7 +100,14 @@
       :state (f/open [{:role :assistant :text f/reply}])}
      {:title "Gherkin and a list" :state (f/open [{:role :assistant :text f/gherkin-reply}])}
      {:title "Headings, links and quotes"
-      :state (f/open [{:role :assistant :text "## Tonight\n\nThe [tide tables](https://example.com/tides) say high water at 21:40.\n\n> Keep the north lantern lit until the ferry docks.\n\n1. Refill the north lantern\n2. Log the fuel\n3. Check the fog horn"}])}]}
+      :state (f/open [{:role :assistant :text "## Tonight\n\nThe [tide tables](https://example.com/tides) say high water at 21:40.\n\n> Keep the north lantern lit until the ferry docks.\n\n1. Refill the north lantern\n2. Log the fuel\n3. Check the fog horn"}])}
+     {:title "Files and inline code"
+      :state (f/open [{:role :assistant :text "Files checked:\n\n| File | Lines |\n| --- | ---: |\n| `src/marigold/beacon.clj` | 42 |\n| `src/marigold/tender.clj` | 7 |"}])}
+     {:title "Column alignment and inline formatting"
+      :state (f/open [{:role :assistant :text "Name | Status | Count\n:--- | :---: | ---:\n**North beacon** | *lit* | 42\n[South pier](https://example.com/pier) | `pending` | 7"}])}
+     {:title "Wide table on a phone"
+      :meta "The table scrolls inside the reply; the conversation stays phone-width."
+      :state (f/open [{:role :assistant :text "| File | Owner | Last updated | Status | Description |\n| --- | --- | --- | --- | --- |\n| `src/marigold/beacon.clj` | cordelia | 2026-12-08 | ready | Beacon switch and fuel state |\n| `src/marigold/tender.clj` | atticus | 2026-12-07 | pending | Dusk alert and lantern schedule |"}])}]}
 
    {:id "working" :group "Conversation" :label "Working"
     :lede "The line under the conversation while the crew works: a playful line, or the ack once it arrives."

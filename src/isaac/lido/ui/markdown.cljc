@@ -75,6 +75,47 @@
 (defn- paragraph [lines]
   (into [:p] (inline (str/join " " lines))))
 
+(defn- table-cells [line]
+  (let [line (str/trim line)
+        line (if (str/starts-with? line "|") (subs line 1) line)
+        line (if (re-find #"(?<!\\)\|$" line) (subs line 0 (dec (count line))) line)]
+    (loop [chars (seq line) cell "" cells []]
+      (if-let [c (first chars)]
+        (cond
+          (and (= c \\) (= \| (second chars))) (recur (nnext chars) (str cell "|") cells)
+          (= c \|) (recur (next chars) "" (conj cells (str/trim cell)))
+          :else (recur (next chars) (str cell c) cells))
+        (conj cells (str/trim cell))))))
+
+(defn- table-alignments [header delimiter]
+  (let [head (table-cells header)
+        markers (table-cells delimiter)]
+    (when (and (> (count head) 1) (= (count head) (count markers))
+               (every? #(re-matches #":?-{3,}:?" %) markers))
+      (mapv (fn [marker]
+              (cond
+                (and (str/starts-with? marker ":") (str/ends-with? marker ":")) :align-center
+                (str/ends-with? marker ":") :align-right
+                (str/starts-with? marker ":") :align-left
+                :else nil)) markers))))
+
+(defn- table-row [tag alignments cells]
+  (into [:tr]
+        (map-indexed (fn [index alignment]
+                       (into [(if alignment (keyword (str (name tag) "." (name alignment))) tag)]
+                             (let [text (get cells index "")]
+                               (if (empty? text) [""] (inline text))))) alignments)))
+
+(defn- table [header alignments rows]
+  [:div.table-scroll
+   [:table
+    [:thead (table-row :th alignments (table-cells header))]
+    (into [:tbody] (map #(table-row :td alignments (table-cells %)) rows))]])
+
+(defn- table-body-line? [line]
+  (and (not (str/blank? line))
+       (not (re-find #"^(?:```|#{1,6}\s|\s*[-*+]\s|\s*\d+\.\s|> )" line))))
+
 (defn render [text]
   (let [lines (str/split (or text "") #"\r?\n" -1)]
     (loop [lines lines result [] paragraph-lines []]
@@ -84,6 +125,10 @@
               flush (cond-> result (seq paragraph-lines) (conj (paragraph paragraph-lines)))
               heading (re-matches #"^(#{1,6})\s+(.+)$" line)]
           (cond
+            (and (second lines) (table-alignments line (second lines)))
+            (let [alignments (table-alignments line (second lines))
+                  [rows tail] (split-with table-body-line? (drop 2 lines))]
+              (recur tail (conj flush (table line alignments rows)) []))
             (str/starts-with? line "```")
             (let [language (str/trim (subs line 3))
                   [code tail] (split-with #(not (str/starts-with? % "```")) (rest lines))

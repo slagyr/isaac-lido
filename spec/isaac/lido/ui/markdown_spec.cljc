@@ -42,6 +42,45 @@
   (it "colors JavaScript strings"
     (should (tag? :span.tok-string (sut/render "```js\nconst veg = \"kale\";\n```")))))
 
+(describe "reply tables"
+  (it "renders file rows with a right-aligned count and inline code"
+    (let [tree (sut/render "| File | Lines |\n|------|------:|\n| `src/garden.clj` | 42 |")]
+      (should (tag? :table tree))
+      (should (tag? :thead tree))
+      (should (tag? :tbody tree))
+      (should (tag? :th.align-right tree))
+      (should (tag? :td.align-right tree))
+      (should (tag? :code tree))))
+  (it "accepts optional outer pipes, centered and left columns, and trims ragged rows"
+    (should= [[:div.table-scroll
+               [:table
+                [:thead [:tr [:th.align-left "Name"] [:th.align-center "Count"]]]
+                [:tbody [:tr [:td.align-left "Seed"] [:td.align-center ""]]
+                 [:tr [:td.align-left "Root"] [:td.align-center "4"]]]]]]
+             (sut/render "Name | Count\n:--- | :---:\nSeed\nRoot | 4 | ignored")))
+  (it "keeps escaped pipes in cells and formats bold, italic and links"
+    (let [tree (sut/render "Thing | Info\n--- | ---\nA\\|B | **bold** *leaf* [catalog](https://example.com)")]
+      (should (some #(= [:td "A|B"] %) (nodes tree)))
+      (should (tag? :strong tree))
+      (should (tag? :em tree))
+      (should (tag? :a tree))))
+  (it "leaves a row without a delimiter as prose"
+    (let [tree (sut/render "Name | Count\nSeed | 4")]
+      (should-not (tag? :table tree))
+      (should= [[:p "Name | Count Seed | 4"]] tree)))
+  (it "keeps pipe tables inside code fences as code"
+    (let [tree (sut/render "```\n| A | B |\n|---|---|\n| x | y |\n```")]
+      (should-not (tag? :table tree))
+      (should (tag? :pre tree))))
+  (it "stops a table before the following paragraph or list"
+    (should= [[:div.table-scroll
+               [:table [:thead [:tr [:th "A"] [:th "B"]]]
+                [:tbody [:tr [:td "x"] [:td "y"]]]]]
+              [:p "Following text"] [:ul [:li "next"]]]
+             (sut/render "A | B\n--- | ---\nx | y\n\nFollowing text\n- next")))
+  (it "rejects an invalid delimiter"
+    (should-not (tag? :table (sut/render "A | B\n-- | ---\nx | y")))))
+
 (describe "Gherkin fences"
   (it "recognizes all three named fences and untagged feature text"
     (doseq [language ["gherkin" "feature" "cucumber" ""]]

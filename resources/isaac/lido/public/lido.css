@@ -191,6 +191,13 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .reply-markdown pre { max-width: 100%; overflow: auto; padding: .6rem; margin: 0; border-radius: .5rem; background: var(--code-bg); }
 .reply-markdown code:not(pre code) { padding: .1em .25em; border-radius: .25em; background: var(--code-bg); }
 .reply-markdown a { color: var(--accent); }
+.reply-markdown .table-scroll { max-width: 100%; min-width: 0; overflow-x: auto; margin: .6rem 0; }
+.reply-markdown table { border-collapse: collapse; width: max-content; min-width: 100%; white-space: normal; }
+.reply-markdown th, .reply-markdown td { padding: .3rem .55rem; border: 1px solid var(--line); text-align: left; }
+.reply-markdown th { background: var(--code-bg); font-weight: 700; }
+.reply-markdown .align-left { text-align: left; }
+.reply-markdown .align-center { text-align: center; }
+.reply-markdown .align-right { text-align: right; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes bob { 50% { transform: translateY(-6px); } }

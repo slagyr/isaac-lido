@@ -97,7 +97,6 @@ Feature: Replies read like a page
       | pre              | (def harvest {:lettuce 3}) |
       | button.copy-code | Copy                       |
 
-  @wip
   Scenario: a markdown table in a reply renders as a table
     Given the page holds a reply from "cordelia":
       """

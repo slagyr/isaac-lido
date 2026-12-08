@@ -469,6 +469,20 @@
                              [{:role :assistant :text "```gherkin\nFeature: Harbor\n```"}]))
     (should= "Feature:" (text-of (mounted) ".reply-markdown .tok-keyword")))
 
+  (it "renders a wide table inside the reply without widening the conversation"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :messages [{:role :assistant
+                                         :text "File | Lines\n--- | ---:\n`src/marigold/beacon.clj` | 42"}]))
+    (let [el (mounted)
+          wrapper (.querySelector el ".reply-markdown .table-scroll")]
+      (.appendChild (.-body js/document) el)
+      (set! (.. el -style -width) "320px")
+      (should= "42" (text-of el "td.align-right"))
+      (should= "src/marigold/beacon.clj" (text-of el "td code"))
+      (should= "auto" (.. js/window (getComputedStyle wrapper) -overflowX))
+      (should (<= (.-clientWidth wrapper) (.-clientWidth (.querySelector el ".message.assistant"))))
+      (.remove el)))
+
   (it "a running tool settles to success and clicking its card opens and closes the result"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :busy? true))
     (sut/stream-event! {:type "tool-call" :session "lido-beacon" :id "call-1" :tool "fs__grep" :summary "grep lettuce"})
