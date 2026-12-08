@@ -15,7 +15,6 @@ Feature: Slash commands in Lido
       | model | echo             |
       | soul  | You are Cordelia |
 
-  @wip
   Scenario: a session lists its slash commands with their descriptions
     Given the following sessions exist:
       | name        | crew     |
@@ -29,7 +28,6 @@ Feature: Slash commands in Lido
       | commands.4.name        | "status"              |
       | commands.4.description | "Show session status" |
 
-  @wip
   Scenario: a command's answer streams as a command result
     Given the following sessions exist:
       | name        | crew     |
@@ -46,7 +44,6 @@ Feature: Slash commands in Lido
       | command  | lido-beacon | status  |
       | turn-end | lido-beacon |         |
 
-  @wip
   Scenario: typing / offers the session's commands that match
     Given the page has session "lido-beacon" open with "cordelia"
     And the page applies the action [:commands/loaded] with:
@@ -61,7 +58,6 @@ Feature: Slash commands in Lido
       | span.command-name        | /status             |
       | span.command-description | Show session status |
 
-  @wip
   Scenario: a command result shows as a result, not as the crew
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:

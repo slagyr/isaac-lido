@@ -38,6 +38,8 @@
   {:method :get :path "/lido/api/settings" :handler isaac.lido.http/settings-handler :scope :lido}
   {:method :get :path "/lido/api/events" :handler isaac.lido.http/events-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/message-handler :scope :lido}
+  {:method :get :path "/lido/api/commands" :handler isaac.lido.http/commands-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions/:id/commands" :handler isaac.lido.http/session-commands-handler :scope :lido}
   {:method :get :path "/lido/api/sessions" :handler isaac.lido.http/list-sessions-handler :scope :lido}
   {:method :post :path "/lido/api/sessions" :handler isaac.lido.http/create-session-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/title" :handler isaac.lido.http/rename-session-handler :scope :lido}

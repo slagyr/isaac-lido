@@ -237,3 +237,26 @@
     (should= "cordelia" (:new-crew (sut/apply-action sut/initial-state [:crews/loaded]
                                                     {:value {:crews ["cordelia"] :default "cordelia"}}))))
 )
+
+(describe "slash command menu and results"
+  (it "keeps commands by session and crew and ranks exact and prefix matches"
+    (let [commands [{:name "statue" :description "Statue"} {:name "status" :description "Status"}
+                    {:name "start" :description "Start"}]
+          state (-> (assoc sut/initial-state :current "beacon" :session-crew "cordelia")
+                    (sut/apply-action [:commands/loaded] {:value {:commands commands}})
+                    (sut/apply-action [:draft/set] {:value "/sta"}))]
+      (should= ["start" "statue" "status"] (mapv :name (sut/command-matches state)))
+      (should= ["status"] (mapv :name (sut/command-matches (assoc state :draft "/status"))))
+      (should= [] (sut/command-matches (assoc state :draft "/status now")))
+      (should= "/start " (:draft (sut/apply-action state [:command/pick] {})))
+      (should= nil (:command-menu-index (sut/apply-action state [:command/close] {})))
+      (should= commands (get-in state [:commands "beacon"]))
+      (should= [] (sut/command-matches (assoc state :current "other" :session-crew "other")))))
+  (it "shows a command result without chatter, thinking, or an ack"
+    (let [state (-> (assoc sut/initial-state :current "beacon" :busy? true)
+                    (sut/apply-action [:stream/event] {:value {:type "command" :session "beacon"
+                                                               :command "model" :text "echo"}})
+                    (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon"}}))]
+      (should= [{:role :command :command "model" :text "echo"}] (:messages state))
+      (should= false (:busy? state))
+      (should= nil (:ack state)))))

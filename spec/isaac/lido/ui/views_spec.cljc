@@ -2,7 +2,7 @@
   (:require [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as sut]
             [isaac.lido.ui.timestamps :as timestamps]
-            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe context it should should= should-contain should-not]]))
+            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe context it should should= should-contain should-not should-not-contain]]))
 
 (defn- find-first
   "First hiccup node whose tag keyword starts with `tag-prefix` (e.g. :button)."
@@ -170,3 +170,15 @@
         (should-contain "New session" (texts tree))
         (should-contain "Beacon" (texts tree))
         (should= "Account" (get-in (find-first :button.account-button tree) [1 :aria-label]))))))
+
+(describe "command presentation"
+  (it "renders a command menu for a slash draft and a result without a caret"
+    (let [state (-> (assoc actions/initial-state :token "test" :current "beacon" :session-crew "cordelia")
+                    (actions/apply-action [:commands/loaded] {:value {:commands [{:name "status" :description "Show session status"}]}})
+                    (actions/apply-action [:draft/set] {:value "/st"})
+                    (assoc :messages [{:role :command :command "status" :text "Crew: cordelia"}]))
+          tree (sut/page state [])]
+      (should-contain "command-name" (pr-str tree))
+      (should-contain "Show session status" (pr-str tree))
+      (should-contain "command-output" (pr-str tree))
+      (should-not-contain "caret" (pr-str tree)))))

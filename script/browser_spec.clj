@@ -47,6 +47,9 @@
 (defn handler [{:keys [uri headers request-method body query-string]}]
   (cond
     (#{"/" "/lido"} uri)       (file-response "spec-browser/index.html")
+    (or (= uri "/lido/api/commands") (str/ends-with? uri "/commands"))
+    {:status 200 :headers {"Content-Type" "application/json"}
+     :body "{\"commands\":[{\"name\":\"crew\",\"description\":\"Show or switch crew\"},{\"name\":\"status\",\"description\":\"Show session status\"}]}"}
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
     (= uri "/lido/api/settings") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"text\":{}}"}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}

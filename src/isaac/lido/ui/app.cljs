@@ -88,6 +88,19 @@
           #(when (= generation @search-generation)
              (swap! store actions/apply-action [:sessions/loaded] {:value (:sessions %)})))))
 
+(defonce command-generation (atom 0))
+
+(defn- load-commands! [token id crew]
+  (when (and token (or id crew))
+    (let [generation (swap! command-generation inc)
+          path (if id (str "/lido/api/sessions/" (js/encodeURIComponent id) "/commands")
+                 (str "/lido/api/commands?crew=" (js/encodeURIComponent crew)))]
+      (api! token path {}
+            #(when (and (= generation @command-generation)
+                        (= id (:current @store))
+                        (or id (= crew (:new-crew @store))))
+               (swap! store actions/apply-action [:commands/loaded] {:value %}))))))
+
 (defonce crew-generations (atom {}))
 
 (defn load-crew-sessions! [token crew limit]
@@ -119,6 +132,7 @@
         #(when (= id (:current @store))
            (swap! store actions/apply-action [:session/loaded] {:value %})
            (refresh-crews! token)
+           (load-commands! token id nil)
            (focus-composer!))))
 
 (declare send-message!)
@@ -134,6 +148,7 @@
                 (send-message! token (:id session) text))
             (open-session! token (:id session)))
           (refresh-crews! token)
+          (load-commands! token (:id session) nil)
           (focus-composer!))))
 
 (defn- save-title! [token id title]
@@ -162,10 +177,10 @@
   (let [before @store]
     (swap! store actions/apply-action [:stream/event] {:value event})
     (when (and (= "turn-end" (:type event)) (= (:session event) (:current before))
-               (not (:started? before)))
+               (not (:started? before)) (not (:command-turn? before)))
       (reload-current!))
     (when (and (= "turn-end" (:type event)) (= (:session event) (:current before)))
-      (swap! store assoc :started? false)
+      (swap! store assoc :started? false :command-turn? false)
       (refresh-crews! (:token @store)))))
 
 (defn- read-stream! [reader generation pending]
@@ -298,8 +313,16 @@
       (reset! touch-start-y (some-> dom-event .-touches (aget 0) .-clientY)))
     (when composer-key?
       (cond
+        (and (#{"Enter" "Tab"} key) (seq (actions/command-matches @store)) (not shift?))
+        (do (.preventDefault dom-event) (dispatch! {} [[:command/pick]]))
         (and (= key "Enter") (not shift?)) (do (.preventDefault dom-event)
                                                   (dispatch! {} [[:message/send]]))
+        (and (= key "ArrowDown") (seq (actions/command-matches @store)))
+        (do (.preventDefault dom-event) (dispatch! {} [[:command/move 1]]))
+        (and (= key "ArrowUp") (seq (actions/command-matches @store)))
+        (do (.preventDefault dom-event) (dispatch! {} [[:command/move -1]]))
+        (and (= key "Escape") (seq (actions/command-matches @store)))
+        (do (.preventDefault dom-event) (dispatch! {} [[:command/close]]))
         (and (= key "ArrowUp") (empty? (:draft @store)))
         (do (.preventDefault dom-event) (dispatch! {} [[:draft/recall]]))))
     (when (and title-key? dom-event)
@@ -355,6 +378,10 @@
             (send-message! (:token after) (:current before) (:draft before))
             (create-session! (:token after) (:new-crew before) (:draft before)))
           (focus-composer!))
+        (when (#{:session/new :crew/pick :settings/crew} (first action))
+          (load-commands! (:token after) nil (:new-crew after)))
+        (when (and (= :crews/loaded (first action)) (nil? (:current after)))
+          (load-commands! (:token after) nil (:new-crew after)))
         (when (= :settings/crew (first action))
           (persist-settings! after))
         (when (= :title/edit (first action))
@@ -382,6 +409,7 @@
           (when @stream-reader (.cancel @stream-reader)))
         (when (and (= :session/open (first action)) (:token after))
           (open-session! (:token after) (second action)))
+        (when (= :command/pick (first action)) (focus-composer!))
         (when (= :session/open (first action)) (focus-composer!))
         (when (= :session/close (first action)) (focus-composer!))
         (when (= :session/new (first action)) (focus-composer!))
@@ -429,6 +457,7 @@
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))
   (.addEventListener js/window "focus" (fn [] (reload-current!)))
   (when (:token @store)
+    (when (:new-crew @store) (load-commands! (:token @store) nil (:new-crew @store)))
     (connect-stream! (:token @store) 1000)
     (load-widgets! (:token @store))
     (load-sessions! (:token @store))))

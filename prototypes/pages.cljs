@@ -54,6 +54,25 @@
      {:title "A note" :state (f/open [f/question {:role :note :text "Tidying up my notes…"}])}
      {:title "An error" :state (f/open [f/question {:role :error :text "The model didn't answer: quota exceeded."}])}]}
 
+   {:id "slash-commands" :group "Conversation" :label "Slash commands"
+    :lede "Command suggestions and one-shot command answers, separate from the crew's replies."
+    :view :page
+    :sections
+    (let [commands [{:name "crew" :description "Show or switch crew"}
+                    {:name "model" :description "Show or switch model"}
+                    {:name "status" :description "Show session status"}]
+          state (fn [draft messages] (f/open messages {:draft draft :commands {"lido-beacon" commands}}))]
+      [{:title "All commands" :state (state "/" [])}
+       {:title "Filtered" :state (state "/m" [])}
+       {:title "One match" :state (state "/st" [])}
+       {:title "No matches" :state (state "/xyz" [])}
+       {:title "/status" :state (state "" [{:role :user :text "/status"}
+                                             {:role :command :command "status" :text "Crew: cordelia\nModel: echo"}])}
+       {:title "/model with an argument" :state (state "" [{:role :user :text "/model echo"}
+                                                               {:role :command :command "model" :text "Model: echo"}])}
+       {:title "Unknown command" :state (state "" [{:role :user :text "/unknown"}
+                                                      {:role :command :command "unknown" :text "unknown command: /unknown"}])}])}
+
    {:id "tool-calls" :group "Conversation" :label "Tool calls"
     :lede "Consecutive tool calls fold into one line. Open the run to see its cards, then open a card to read and copy its result."
     :view :transcript

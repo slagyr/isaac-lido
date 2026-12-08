@@ -5,6 +5,7 @@
             [clojure.string :as str]
             [ring.util.codec :as codec]
             [isaac.agent.api :as agent]
+            [isaac.agent.slash.registry :as slash]
             [isaac.agent.session.store.spi :as store]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
@@ -162,6 +163,29 @@
         (json-response 200 session)
         (json-response 404 {:error "session not found"})))))
 
+(defn- command-list [cfg crew session-key]
+  {:commands (->> (slash/all-commands (:module-index cfg)
+                                      {:config cfg :crew crew :session-key session-key
+                                       :cwd (get-in cfg [:crew crew :cwd])})
+                  (map #(select-keys % [:name :description]))
+                  (sort-by :name) vec)})
+
+(defn session-commands-handler [request]
+  (let [id (get-in request [:route-params :id])
+        session (store/get-session (store/registered-store) id)]
+    (if (= id (:id session))
+      (json-response 200 (command-list (or (:config request) (config/snapshot "Lido commands")) (:crew session) id))
+      (json-response 404 {:error "session not found"}))))
+
+(defn commands-handler [request]
+  (let [cfg (or (:config request) (config/snapshot "Lido commands"))
+        query (merge (when (seq (:query-string request)) (codec/form-decode (:query-string request)))
+                     (:query-params request))
+        crew (get query "crew")]
+    (if (contains? (:crew cfg) crew)
+      (json-response 200 (command-list cfg crew nil))
+      (json-response 404 {:error "crew not found"}))))
+
 (defn crews-handler [request]
   (json-response 200 (sessions/crews (or (:config request) (config/snapshot "Lido HTTP request entry")) (store/registered-store))))
 
@@ -183,7 +207,9 @@
                 (do (sessions/remember-opened! id)
                     (.execute turn-executor
                               ^Runnable (fn [] (agent/dispatch! {:session-key id :input text :crew (:crew session)
-                                                                 :origin {:kind :lido} :comm comm/live
+                                                                 :origin {:kind :lido} :comm (if (str/starts-with? text "/")
+                                                                                           (comm/live-command (or (second (re-find #"^/([^\s]+)" text)) ""))
+                                                                                           comm/live)
                                                                  :config (or (:config request) (config/snapshot "Lido HTTP request entry"))})))
                     (json-response 202 {:session id})))))))
 

@@ -556,3 +556,37 @@
     (should= nil (.querySelector (mounted) "#session-title")))
 
 )
+
+(describe "slash commands in the browser"
+  (it "opens on slash, moves with arrows, fills with Enter and closes on Escape"
+    (reset! sut/store (-> (assoc actions/initial-state :token "phone-secret" :current "beacon")
+                          (actions/apply-action [:commands/loaded]
+                            {:value {:commands [{:name "crew" :description "Crew"}
+                                                {:name "status" :description "Status"}]}})))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (let [input (.querySelector el ".composer textarea")]
+        (set! (.-value input) "/")
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (should= 2 (.-length (.querySelectorAll el ".command-option")))
+        (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "ArrowDown" :bubbles true}))
+        (should= "true" (.getAttribute (.querySelector el ".command-option:nth-child(2)") "aria-selected"))
+        (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "Enter" :bubbles true}))
+        (should= "/status " (:draft @sut/store))
+        (should= nil (.querySelector el ".command-menu"))
+        (set! (.-value input) "/")
+        (.dispatchEvent input (js/Event. "input" #js {:bubbles true}))
+        (.dispatchEvent input (js/KeyboardEvent. "keydown" #js {:key "Escape" :bubbles true}))
+        (should= nil (.querySelector el ".command-menu")))))
+  (it "renders the command event without a caret or thinking line and clears busy at turn end"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :busy? true
+                             :last-sent "/status" :messages [{:role :user :text "/status"}]))
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (sut/stream-event! {:type "command" :session "lido-beacon" :command "status" :text "Crew: cordelia"})
+      (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
+      (should= "Crew: cordelia" (text-of el ".command-output"))
+      (should= "/status" (text-of el ".command-label"))
+      (should= nil (.querySelector el ".caret"))
+      (should= nil (.querySelector el ".thinking"))
+      (should= false (:busy? @sut/store)))))

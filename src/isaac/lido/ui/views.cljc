@@ -2,6 +2,7 @@
   "Page state to Replicant hiccup."
   (:require [clojure.string :as str]
             [isaac.lido.ui.markdown :as markdown]
+            [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.timestamps :as timestamps]))
 
 (defn crew-color [crew]
@@ -123,6 +124,10 @@
       (= :ack (keyword role))
       [:div.message.ack (cond-> {:style {:color (crew-color session-crew)}} title (assoc :title title))
        (avatar session-crew) [:em text]]
+      (= :command (keyword role))
+      [:div.message.command (cond-> {} title (assoc :title title))
+       [:span.command-label (str "/" (:command message))]
+       [:pre.command-output text]]
       (= :note (keyword role)) [:div.message.note (cond-> {} title (assoc :title title)) text]
       :else [:div.message (cond-> {:class (name role)}
                             title (assoc :title (str title (when (and (= :assistant (keyword role)) model)
@@ -181,10 +186,19 @@
 (declare text-setting)
 
 (defn composer [{:keys [draft busy?] :as state}]
-  [:form.composer {:on {:submit [[:message/send]]}}
+  [:div.composer-wrap
+   (when-let [matches (seq (actions/command-matches state))]
+     [:div.command-menu {:role "listbox" :aria-label "Slash commands"}
+      (map-indexed (fn [index {:keys [name description]}]
+                     [:button.command-option {:replicant/key name :type "button" :role "option"
+                                              :aria-selected (= index (or (:command-menu-index state) 0))
+                                              :on {:click [[:command/pick name]]}}
+                      [:span.command-name (str "/" name)]
+                      [:span.command-description description]]) matches)])
+   [:form.composer {:on {:submit [[:message/send]]}}
    [:textarea {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
                :placeholder (text-setting state :placeholder) :aria-label "Message"               :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
-   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]])
+   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]]])
 
 (defn widget-panel [widgets]
   (when (seq widgets)
@@ -295,6 +309,6 @@
       (if (:current state) (transcript state) (home state))
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
-      (when (:busy? state) (thinking state))
+      (when (and (:busy? state) (not (str/starts-with? (or (:last-sent state) "") "/"))) (thinking state))
       (composer state)]
      (widget-panel widgets)]))

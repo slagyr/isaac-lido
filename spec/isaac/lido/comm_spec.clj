@@ -81,3 +81,11 @@
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (should= {:ok true} (protocol/send! channel {:session "beacon" :text "Notice"}))
       (should= [{:type "reply" :session "beacon" :text "Notice"}] (without-at @events)))))
+
+(describe "Lido slash answers"
+  (it "emits the bridge's chatter as a single named result, then ends the turn"
+    (let [events (atom []) channel (sut/command-channel #(swap! events conj %) "model")]
+      (protocol/on-chatter channel "beacon" nil {:isaac.comm/text "echo" :isaac.comm/format :preformatted})
+      (protocol/on-turn-end channel "beacon" {})
+      (should= [{:type "command" :session "beacon" :command "model" :text "echo"}
+                {:type "turn-end" :session "beacon"}] (without-at @events)))))

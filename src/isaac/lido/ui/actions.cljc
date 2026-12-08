@@ -1,7 +1,8 @@
 (ns isaac.lido.ui.actions
   "The page's state transitions. Replicant hands every event to one dispatch
    function as data ([:draft/set], …); this namespace turns each action into
-   the next state, as a pure function.")
+   the next state, as a pure function."
+  (:require [clojure.string :as str]))
 
 (defn- settle-tool [messages id status result]
   (mapv (fn [message]
@@ -27,7 +28,16 @@
     (cond-> (assoc state :messages messages)
       (and (= status "error") first-id) (update :open-runs (fnil conj #{}) first-id))))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at]}]
+(defn command-matches [state]
+  (let [draft (:draft state)
+        query (when (and (string? draft) (re-matches #"/[^\s]*" draft)) (subs draft 1))
+        commands (or (get-in state [:commands (or (:current state) (:new-crew state))]) [])]
+    (if (and query (not (:command-menu-closed? state)))
+      (->> commands (filter #(str/starts-with? (:name %) query))
+           (sort-by (fn [{:keys [name]}] [(if (= name query) 0 1) name])) vec)
+      [])))
+
+(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command]}]
   (if (not= session (:current state))
     state
     (let [state (if (= false (:transcript/pinned? state))
@@ -40,6 +50,8 @@
                    "compaction/start" (update state :messages conj (cond-> {:role :note :text "Tidying up my notes…"} at (assoc :at at)))
                    "compaction/failure" (if (seq text) (update state :messages conj (cond-> {:role :note :text text} at (assoc :at at))) state)
                    state)
+      "command" (-> state (assoc :ack nil :busy? false :command-turn? true)
+                    (update :messages conj (cond-> {:role :command :command command :text text} at (assoc :at at))))
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
                     (update state :messages conj (cond-> {:role :assistant :text text :pending? true} at (assoc :at at))))
@@ -63,20 +75,28 @@
       state))))
 
 (def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
-                    :crews [] :crew-updated {} :open-crew nil :crew-sessions {} :new-crew nil :search "" :search-open? false :picker? false :menu? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false})
+                    :crews [] :crew-updated {} :open-crew nil :crew-sessions {} :new-crew nil :search "" :search-open? false :picker? false :menu? false :commands {} :command-menu-index 0 :command-menu-closed? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false :command-turn? false})
 
 (defn apply-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
    the dispatcher read off the DOM event, e.g. {:value \"…\"}."
   [state [action & _args] {:keys [value]}]
   (case action
-    :draft/set (assoc state :draft (or value ""))
+    :draft/set (assoc state :draft (or value "") :command-menu-closed? false :command-menu-index 0)
+    :commands/loaded (assoc-in state [:commands (or (:current state) (:new-crew state))] (:commands value))
+    :command/close (assoc state :command-menu-closed? true :command-menu-index nil)
+    :command/move (let [matches (command-matches state)]
+                    (if (seq matches) (assoc state :command-menu-index (mod (+ (or (:command-menu-index state) 0) (first _args)) (count matches))) state))
+    :command/pick (let [matches (command-matches state)
+                        selected (or (when (string? (first _args)) (some #(when (= (:name %) (first _args)) %) matches))
+                                     (nth matches (min (or (:command-menu-index state) 0) (dec (count matches))) nil))]
+                    (if selected (assoc state :draft (str "/" (:name selected) " ") :command-menu-closed? true :command-menu-index nil) state))
     :transcript/scrolled (assoc state :transcript/pinned? (<= value 4)
                                :transcript/new-messages? (and (> value 4) (:transcript/new-messages? state)))
     :transcript/scrolled-up (assoc state :transcript/pinned? false)
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
-                    (-> (assoc state :draft "" :last-sent (:draft state) :busy? true :started? true :ack nil
+                    (-> (assoc state :draft "" :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil
                                :transcript/pinned? true :transcript/new-messages? false)
                         (update :messages conj (cond-> {:role :user :text (:draft state)}
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
@@ -109,12 +129,12 @@
     :crew-sessions/loaded (assoc-in state [:crew-sessions (:crew value)] (select-keys value [:sessions :more :limit]))
     :crew-sessions/loading (assoc-in state [:crew-sessions (first _args) :loading?] true)
     :session/new (assoc state :title-editing? false :session-title nil :session-label nil :session-crew nil
-                        :current nil :messages [] :busy? false :menu? false :search-open? false
+                        :current nil :messages [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
     :crews/loaded (assoc state :crews (:crews value) :crew-updated (:updated value) :host-crew (:default value)
                          :new-crew (if (some #{(:preferred-crew state)} (:crews value))
                                      (:preferred-crew state) (:default value)))
-    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :messages [] :menu? false :busy? false :ack nil
+    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :messages [] :menu? false :busy? false :command-turn? false :ack nil
                                :session/before nil :session/history-loading? false
                                :transcript/pinned? true :transcript/new-messages? false)
     :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)

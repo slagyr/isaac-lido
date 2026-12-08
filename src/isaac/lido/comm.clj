@@ -88,3 +88,21 @@
 (defn channel [publish] (->LidoComm publish))
 (defonce live (channel publish!))
 (defmethod factory/create :lido [_ _] live)
+
+;; A per-dispatch comm keeps the name isolated from concurrent Lido turns.
+(deftype CommandComm [publish command answer])
+
+(extend CommandComm comm/Comm
+  (merge comm/defaults
+         {:on-chatter (fn [this _ _ chunk]
+                        (swap! (.-answer this) str (render/chunk-text chunk)))
+          :on-turn-end (fn [this session result]
+                         (when-let [error (:error result)]
+                           (when (empty? @(.-answer this)) (swap! (.-answer this) str error)))
+                         (emit! (.-publish this) {:type "command" :session session
+                                                  :command (.-command this) :text @(.-answer this)})
+                         (emit! (.-publish this) {:type "turn-end" :session session}))}))
+
+(defn command-channel [publish name] (->CommandComm publish name (atom "")))
+(defn command-name [channel] (when (instance? CommandComm channel) (.-command ^CommandComm channel)))
+(defn live-command [name] (command-channel publish! name))

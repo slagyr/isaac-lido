@@ -193,3 +193,32 @@
       (let [response (sut/create-session-handler {:body "{\"title\":\"Lost\",\"crew\":\"nobody\"}"})]
         (should= 400 (:status response))
         (should= {"error" "unknown crew: nobody"} (json/parse-string (:body response)))))))
+
+(describe "slash commands HTTP"
+  (it "lists the session crew's commands sorted by name and rejects unknown sessions"
+    (with-redefs [store/registered-store (fn [] :sessions)
+                  store/get-session (fn [_ id] (when (= id "beacon") {:id id :crew "cordelia"}))
+                  isaac.agent.slash.registry/all-commands (fn [index ctx]
+                    (should= "cordelia" (:crew ctx))
+                    [{:name "status" :description "Show session status"}])]
+      (should= {"commands" [{"name" "status" "description" "Show session status"}]}
+               (json/parse-string (:body (sut/session-commands-handler {:route-params {:id "beacon"} :config {:module-index {}}}))))
+      (should= 404 (:status (sut/session-commands-handler {:route-params {:id "missing"}})))))
+  (it "lists commands for a new session's crew"
+    (with-redefs [isaac.agent.slash.registry/all-commands (fn [_ ctx] [{:name (:crew ctx) :description "Crew"}])]
+      (should= {"commands" [{"name" "cordelia" "description" "Crew"}]}
+               (json/parse-string (:body (sut/commands-handler {:query-string "crew=cordelia" :config {:crew {"cordelia" {}}}})))))))
+
+(describe "slash command dispatch"
+  (it "publishes the bridge's answer as a named command and leaves ordinary turns alone"
+    (let [charges (atom [])]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    isaac.lido.sessions/remember-opened! (fn [_] nil)
+                    agent/dispatch! (fn [charge] (swap! charges conj charge))]
+        (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"/model echo\"}"})
+        (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Hello\"}"})
+        (loop [remaining 100000] (when (and (< (count @charges) 2) (pos? remaining)) (recur (dec remaining))))
+        (should= 2 (count @charges))
+        (should= "model" (isaac.lido.comm/command-name (:comm (first @charges))))
+        (should= nil (isaac.lido.comm/command-name (:comm (second @charges))))))))
