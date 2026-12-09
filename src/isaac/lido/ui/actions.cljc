@@ -288,6 +288,9 @@
       :route/changed (restore-grid state (or (first args) (:value event) "/lido"))
       :layout-menu/toggle (update state :layout-menu? not)
       :sidebar/toggle (update state :sidebar-collapsed? not)
+      :sidebar/width (assoc state :sidebar-width
+                            (-> (or (first args) (:value event)) double (max 200.0) (min 480.0) #?(:clj Math/round :cljs js/Math.round) int))
+      :sidebar/width-reset (dissoc state :sidebar-width)
       :layout/set (if (#{1 2 3 4 6} (first args)) (fill-panes state (first args)) state)
       :pane/focus (if (and panes (<= 0 (first args)) (< (first args) (count panes)))
                     (show-pane state (first args)) state)

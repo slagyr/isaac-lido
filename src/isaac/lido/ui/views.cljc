@@ -95,7 +95,10 @@
                 (seq sessions) [:ul.crew-sessions (map #(session-row % state) sessions)]
                 :else [:p.empty "No sessions yet."])
           (when more [:button.show-more {:type "button" :on {:click [[:crew-sessions/more crew]]}} "Show more"])])])]
-   (account state)])
+   (account state)
+   [:div.sidebar-resizer {:role "separator" :aria-orientation "vertical" :aria-label "Resize sessions"
+                          :title "Drag to resize, double-click to reset"
+                          :on {:pointerdown [[:sidebar/resize-start]] :dblclick [[:sidebar/width-reset]]}}]])
 
 (defn search-dialog [{:keys [search sessions now] :as state}]
   [:div.search-backdrop {:on {:click [[:search/close]]}}
@@ -333,7 +336,8 @@
 (defn page [state widgets]
   (if-not (seq (:token state))
     [:div.lido (sign-in state)]
-    [:div.lido {:class (when (seq widgets) "has-widgets")}
+    [:div.lido (cond-> {:class (when (seq widgets) "has-widgets")}
+                 (:sidebar-width state) (assoc :style {:--sidebar-width (str (:sidebar-width state) "px")}))
      (if (:sidebar-collapsed? state)
        [:nav.sessions-rail
         [:button {:type "button" :aria-label "Show sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]

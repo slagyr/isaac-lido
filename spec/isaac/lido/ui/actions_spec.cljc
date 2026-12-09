@@ -396,3 +396,12 @@
                     (sut/apply-action [:session/created] {:value {:id "c" :crew "atticus" :label "C"}}))]
       (should= ["a" "c"] (mapv :current (:panes state)))
       (should= "c" (:current state)))))
+
+(describe "drawer width"
+  (it "keeps a dragged width between 200 and 480 pixels, and resets"
+    (should= 300 (:sidebar-width (sut/apply-action sut/initial-state [:sidebar/width 300.4] {})))
+    (should= 200 (:sidebar-width (sut/apply-action sut/initial-state [:sidebar/width 90] {})))
+    (should= 480 (:sidebar-width (sut/apply-action sut/initial-state [:sidebar/width 900] {})))
+    (should= nil (:sidebar-width (-> sut/initial-state
+                                     (sut/apply-action [:sidebar/width 300] {})
+                                     (sut/apply-action [:sidebar/width-reset] {}))))))

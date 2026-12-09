@@ -192,3 +192,10 @@
           option (find-first :button.command-option tree)]
       (should-contain "<file> <focus>" (pr-str (find-first :span.command-params tree)))
       (should= long-text (get-in option [1 :title])))))
+
+(describe "drawer width"
+  (it "puts a resize handle on the sidebar and the chosen width on the page"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :sidebar-width 320) [])]
+      (should= [[:sidebar/resize-start]] (get-in (find-first :div.sidebar-resizer tree) [1 :on :pointerdown]))
+      (should= [[:sidebar/width-reset]] (get-in (find-first :div.sidebar-resizer tree) [1 :on :dblclick]))
+      (should= "320px" (get-in tree [1 :style :--sidebar-width])))))

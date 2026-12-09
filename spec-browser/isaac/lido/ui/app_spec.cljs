@@ -232,6 +232,21 @@
         (sut/dispatch! {} [[:route/changed "/lido/sessions/harbor?panes=lido-beacon,harbor&layout=2"]]))
       (should= #{"lido-beacon" "harbor"} (set @opened))))
 
+  (it "dragging the sidebar's edge resizes it and remembers the width"
+    (.removeItem js/localStorage "isaac.lido/sidebar-width")
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :sidebar-width 260))
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [handle (.querySelector el ".sidebar-resizer")
+            start 260]
+        (.dispatchEvent handle (js/PointerEvent. "pointerdown" #js {:bubbles true :clientX 240 :button 0}))
+        (.dispatchEvent js/window (js/PointerEvent. "pointermove" #js {:clientX 300}))
+        (.dispatchEvent js/window (js/PointerEvent. "pointerup" #js {:clientX 300}))
+        (should= (js/Math.round (+ start 60)) (:sidebar-width @sut/store))
+        (should= (str (js/Math.round (+ start 60))) (.getItem js/localStorage "isaac.lido/sidebar-width")))
+      (.remove el)))
+
   (it "loads earlier messages near the top without jumping"
     (should= "before=30" @harness/history-query)
     (should= "Older beacon report" (get-in @harness/history-state [:messages 0 :text]))

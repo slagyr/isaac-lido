@@ -25,6 +25,8 @@
           :state (-> (split-state 6) (actions/apply-action [:pane/close 5] {}))}
          {:key "split-rail" :title "Split view: sidebar rail"
           :state (split-state 6 {:sidebar-collapsed? true})}
+         {:key "sidebar-wide" :title "Sidebar dragged wider"
+          :state (split-state 2 {:sidebar-width 340})}
          {:key "account-open" :title "Account menu open (sidebar)"
           :state (split-state 1 {:user-menu-open? true})}
          {:key "account-open-rail" :title "Account menu open (rail)"

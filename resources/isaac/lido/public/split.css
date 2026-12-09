@@ -1,5 +1,5 @@
 /* Equal conversation panes. The transcript remains the scroll container. */
-.lido { grid-template-columns: 15rem minmax(0, 1fr) auto; }
+.lido { grid-template-columns: var(--sidebar-width, 15rem) minmax(0, 1fr) auto; }
 .lido:has(.sessions-rail) { grid-template-columns: 3.25rem minmax(0, 1fr) auto; }
 .sessions { display: flex; flex-direction: column; }
 @media (max-width: 760px) { .sessions:has(.account-button) { display: flex; } }
@@ -107,3 +107,10 @@
   .split-grid { padding: 0; }
   .split-grid .pane { border: 0; border-radius: 0; box-shadow: none; }
 }
+
+/* Drawer width: drag the sidebar's right edge (double-click resets). */
+.sessions { position: relative; }
+.sidebar-resizer { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; z-index: 6; cursor: col-resize; touch-action: none; }
+.sidebar-resizer:hover, body.resizing-sidebar .sidebar-resizer { background: linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
+body.resizing-sidebar { cursor: col-resize; user-select: none; }
+@media (max-width: 760px) { .sidebar-resizer { display: none; } }

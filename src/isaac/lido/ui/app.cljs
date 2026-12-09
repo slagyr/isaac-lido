@@ -13,6 +13,7 @@
 (def TOKEN-KEY "isaac.lido/token")
 (def CREW-KEY "isaac.lido/crew")
 (def SIDEBAR-KEY "isaac.lido/sidebar-collapsed")
+(def SIDEBAR-WIDTH-KEY "isaac.lido/sidebar-width")
 
 (def SETTINGS-COOKIE "lido_settings")
 
@@ -48,6 +49,30 @@
 
 (defn- stored-sidebar []
   (try (= "true" (.getItem js/localStorage SIDEBAR-KEY)) (catch :default _ false)))
+
+(defn- stored-sidebar-width []
+  (try (some-> (.getItem js/localStorage SIDEBAR-WIDTH-KEY) js/parseInt (#(when-not (js/isNaN %) %)))
+       (catch :default _ nil)))
+
+(defn- start-sidebar-resize!
+  "Drag the sidebar's edge: follow the pointer until it's released, then remember the width."
+  [dom-event]
+  (.preventDefault dom-event)
+  (let [sidebar (some-> (.-target dom-event) (.closest ".sessions"))
+        start-x (.-clientX dom-event)
+        start-width (or (:sidebar-width @store) (some-> sidebar .getBoundingClientRect .-width) 240)
+        body (.-classList (.-body js/document))
+        on-move (fn [e] (swap! store actions/apply-action [:sidebar/width (+ start-width (- (.-clientX e) start-x))] {}))
+        on-up (atom nil)]
+    (.add body "resizing-sidebar")
+    (reset! on-up (fn [_]
+                    (.removeEventListener js/window "pointermove" on-move)
+                    (.removeEventListener js/window "pointerup" @on-up)
+                    (.remove body "resizing-sidebar")
+                    (try (when-let [w (:sidebar-width @store)] (.setItem js/localStorage SIDEBAR-WIDTH-KEY (str w)))
+                         (catch :default _ nil))))
+    (.addEventListener js/window "pointermove" on-move)
+    (.addEventListener js/window "pointerup" @on-up)))
 
 (defn- stored-token []
   (try (.getItem js/localStorage TOKEN-KEY)
@@ -393,6 +418,10 @@
         (when (and (not= :route/changed (first action))
                    (#{:layout/set :pane/focus :pane/close} (first action)))
           (navigate! (actions/page-url after) true))
+        (when (and (= :sidebar/resize-start (first action)) dom-event)
+          (start-sidebar-resize! dom-event))
+        (when (= :sidebar/width-reset (first action))
+          (try (.removeItem js/localStorage SIDEBAR-WIDTH-KEY) (catch :default _ nil)))
         (when (= :sidebar/toggle (first action))
           (try (.setItem js/localStorage SIDEBAR-KEY (str (boolean (:sidebar-collapsed? after))))
                (catch :default _ nil)))
@@ -479,7 +508,7 @@
 (defn mount! [el]
   (reset! mounted-el el)
   (reset! store (merge actions/initial-state (stored-settings)
-                       {:sidebar-collapsed? (stored-sidebar) :token (stored-token) :hour (.getHours (js/Date.))}))
+                       {:sidebar-collapsed? (stored-sidebar) :sidebar-width (stored-sidebar-width) :token (stored-token) :hour (.getHours (js/Date.))}))
   (swap! store actions/apply-action [:time-zone/set]
          {:value (.. (js/Intl.DateTimeFormat.) (resolvedOptions) -timeZone)})
   (swap! store actions/apply-action [:time/tick] {:value (.now js/Date)})
