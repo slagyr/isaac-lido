@@ -132,12 +132,12 @@
      {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel."})}
      {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}
      {:title "Sub-agents at work"
-      :meta "Proposal (asked for 2026-12-09): each sub-agent the session spawns shows as a little bot under the composer, spinning while it works. Clicking one opens its session."
+      :meta "each sub-agent the session spawns shows as a little bot under the composer, spinning while it works. Clicking one opens its session."
       :state (f/open [] {:busy? true
                          :subagents [{:id "sub-tides" :label "Fetch the tide tables" :status "running"}
                                      {:id "sub-fuel" :label "Read the fuel log" :status "running"}]})}
      {:title "Sub-agents, some finished"
-      :meta "Proposal: a finished one keeps its bot, dimmed, with a ✓ (or ✗ if it failed), until the turn ends."
+      :meta "a finished one keeps its bot, dimmed, with a ✓ (or ✗ if it failed), until the next turn starts."
       :state (f/open [] {:busy? true
                          :subagents [{:id "sub-tides" :label "Fetch the tide tables" :status "done"}
                                      {:id "sub-fuel" :label "Read the fuel log" :status "running"}

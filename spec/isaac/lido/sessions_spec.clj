@@ -1,6 +1,7 @@
 (ns isaac.lido.sessions-spec
   (:require [cheshire.core :as json]
             [isaac.agent.session.store.spi :as store]
+            [isaac.agent.turn.queue :as queue]
             [isaac.foundation.fs :as fs]
             [isaac.foundation.nexus :as nexus]
             [isaac.lido.sessions :as sut]
@@ -200,3 +201,36 @@
 
   (it "lists sorted crews and the configured default"
     (should= {:crews ["cordelia" "atticus"] :updated {} :default "cordelia"} (sut/crews @config @store*))))
+
+(describe "spawned sessions"
+  (with filesystem (fs/mem-fs))
+  (with store* (nexus/-with-nested-nexus {:fs @filesystem} (store/create "/tmp/lido-children" :memory)))
+  (around [example] (nexus/-with-nested-nexus {:fs @filesystem} (example)))
+  (it "shows only children of the latest parent turn, with task or title and turn status"
+    (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
+    (store/append-message! @store* "beacon" {:role "user" :content "First turn"})
+    (store/open-session! @store* "old" {:crew "cordelia" :parent "beacon" :origin {:kind :subagent}})
+    (store/update-session! @store* "old" {:created-at "2000-01-01T00:00:00Z"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Second turn"})
+    (store/open-session! @store* "scout" {:crew "cordelia" :parent "beacon" :title "Tide charts" :origin {:kind :subagent}})
+    (store/open-session! @store* "pilot" {:crew "cordelia" :parent "beacon" :origin {:kind :subagent}})
+    (store/append-message! @store* "pilot" {:role "user" :content "Inspect the harbor\nLater"})
+    (let [since (:timestamp (last (store/chronicle-transcript @store* "beacon")))]
+      (with-redefs [queue/all-turns (fn [] [{:session "old" :state :finished :outcome :ok :created-at "2000-01-01T00:00:00Z"}
+                                               {:session "scout" :state :running :created-at since}
+                                               {:session "pilot" :state :finished :outcome :failed :created-at since}])]
+      (should= [{:id "pilot" :label "Inspect the harbor" :status "failed"}
+                {:id "scout" :label "Tide charts" :status "running"}]
+               (:subagents (sut/open-session @store* "beacon")))))))
+
+(describe "child label"
+  (with filesystem (fs/mem-fs))
+  (with store* (nexus/-with-nested-nexus {:fs @filesystem} (store/create "/tmp/lido-child-label" :memory)))
+  (around [example] (nexus/-with-nested-nexus {:fs @filesystem} (example)))
+  (it "uses the title before the first line of a child's task"
+    (store/open-session! @store* "scout" {:crew "cordelia" :parent "beacon" :origin {:kind :subagent}})
+    (store/append-message! @store* "scout" {:role "user" :content "Fetch tides\nReturn by dusk"})
+    (should= {:id "scout" :parent "beacon" :label "Fetch tides"} (sut/child-label @store* "scout"))
+    (store/update-session! @store* "scout" {:title "Tide charts"})
+    (should= "Tide charts" (:label (sut/child-label @store* "scout")))
+    (should= nil (sut/child-label @store* "missing"))))

@@ -24,6 +24,22 @@
                 (store/append-ack! (store/registered-store) key-str {:text (get entry "text")}))
               (original key-str (assoc table :rows [row])))))))))
 
+;; Shared session fixtures predate child sessions: retain their real store creation,
+;; then fill the child metadata from the same row in the same feature filesystem.
+(let [original session-steps/sessions-exist]
+  (alter-var-root #'session-steps/sessions-exist
+    (constantly
+      (fn [table]
+        (original table)
+        (nexus/-with-nested-nexus {:fs (or (g/get :mem-fs) (nexus/get :fs) (fs/real-fs))}
+          (doseq [row (:rows table)
+                  :let [entry (zipmap (:headers table) row)
+                        updates (cond-> {}
+                                  (seq (get entry "parent")) (assoc :parent (get entry "parent"))
+                                  (seq (get entry "title")) (assoc :title (get entry "title")))]
+                  :when (seq updates)]
+            (store/update-session! (store/registered-store) (get entry "name") updates)))))))
+
 (def ^:private session-ns 'isaac.agent.session.session-steps)
 (def ^:private configurator-ns 'isaac.http.configurator-steps)
 (def ^:private harness-ns 'isaac.foundation.harness-config-steps)

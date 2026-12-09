@@ -737,3 +737,17 @@
         (should= 1 (count (filter #(= "focused" (some-> % .-className (.split " ") first))
                                   (array-seq (.querySelectorAll el ".pane")))))
         (finally (.removeItem js/localStorage sut/SIDEBAR-KEY))))))
+
+(describe "child session in the browser"
+  (before (.replaceState js/history nil "" "/lido")
+          (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "beacon" :session-label "Beacon")))
+  (it "shows a spinning child and opens its pane when clicked"
+    (let [el (js/document.createElement "div")]
+      (sut/mount-transcript! el)
+      (sut/stream-event! {:type "subagent" :session "beacon" :subagent "scout"
+                          :label "Fetch tides" :status "running"})
+      (should= "Fetch tides" (text-of el ".subagent-label"))
+      (should (.querySelector el ".subagent-spin"))
+      (.click (.querySelector el ".subagent"))
+      (should= ["beacon" "scout"] (mapv :current (:panes @sut/store)))
+      (should= "Fetch tides" (:session-label @sut/store)))))

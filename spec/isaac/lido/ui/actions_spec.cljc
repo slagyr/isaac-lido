@@ -433,3 +433,95 @@
         (should= 4 (count (:panes square)))
         (should-contain "&layout=2x2" (sut/page-url square))
         (should= "2x2" (:layout (sut/apply-action sut/initial-state [:route/changed (sut/page-url square)] {})))))))
+
+(describe "sub-agents in panes"
+  (it "updates a child chip and clears it only when the parent's next turn starts"
+    (let [event (fn [s e] (sut/apply-action s [:stream/event] {:value (assoc e :session "beacon")}))
+          opened (assoc sut/initial-state :current "beacon")
+          running (event opened {:type "subagent" :subagent "scout" :label "Fetch tides" :status "running"})
+          done (event running {:type "subagent" :subagent "scout" :label "Fetch tides" :status "done"})]
+      (should= [{:id "scout" :label "Fetch tides" :status "running"}] (:subagents running))
+      (should= [{:id "scout" :label "Fetch tides" :status "done"}] (:subagents done))
+      (should= (:subagents done) (:subagents (event done {:type "turn-end"})))
+      (should= [] (:subagents (event done {:type "turn-start"})))
+      (should= [] (:subagents (sut/apply-action (assoc done :draft "Again") [:message/send] {})))))
+  (it "opens a child beside its parent, using an empty pane before expanding"
+    (let [parent (assoc sut/initial-state :current "beacon" :session-label "Beacon"
+                        :subagents [{:id "scout" :label "Fetch tides" :status "running"}])
+          opened (sut/apply-action parent [:subagent/open "scout"] {})
+          again (sut/apply-action (sut/apply-action opened [:pane/focus 0] {}) [:subagent/open "scout"] {})]
+      (should= "2" (:layout opened))
+      (should= ["beacon" "scout"] (mapv :current (:panes opened)))
+      (should= "Fetch tides" (:session-label opened))
+      (should= ["beacon" "scout"] (mapv :current (:panes again)))
+      (should= 1 (:focused again))
+      (let [empty-slot (-> opened (sut/apply-action [:layout/set "3"] {})
+                           (sut/apply-action [:pane/close 1] {})
+                           (sut/apply-action [:pane/focus 0] {}))]
+        (should= "3" (:layout (sut/apply-action empty-slot [:subagent/open "scout"] {})))))))
+
+(describe "child placement in a full grid"
+  (it "keeps the parent and replaces the least recently focused other pane"
+    (let [sessions (mapv #(hash-map :id (str "p" %) :label (str "P" %) :crew "cordelia") (range 8))
+          state (-> (assoc sut/initial-state :sessions sessions)
+                    (sut/apply-action [:session/open "p0"] {})
+                    (sut/apply-action [:layout/set "8"] {})
+                    (sut/apply-action [:pane/focus 3] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:stream/event] {:value {:type "subagent" :session "p0"
+                                                               :subagent "scout" :label "Scout" :status "running"}}))
+          opened (sut/apply-action state [:subagent/open "scout"] {})]
+      (should= "8" (:layout opened))
+      (should= 8 (count (:panes opened)))
+      (should= "p0" (get-in opened [:panes 0 :current]))
+      (should= "scout" (get-in opened [:panes 1 :current]))
+      (should= "Scout" (:session-label opened))))
+  (it "uses the next empty pane without changing a 2x2 layout"
+    (let [state (-> (assoc sut/initial-state :current "beacon" :subagents [{:id "scout" :label "Scout"}])
+                    (sut/apply-action [:layout/set "2x2"] {})
+                    (sut/apply-action [:pane/focus 0] {}))
+          opened (sut/apply-action state [:subagent/open "scout"] {})]
+      (should= "2x2" (:layout opened))
+      (should= "beacon" (get-in opened [:panes 0 :current]))
+      (should= "scout" (get-in opened [:panes 1 :current])))))
+
+(describe "child placement with rows"
+  (it "adds a column from a full 2x2 without losing the parent's neighbors"
+    (let [sessions (mapv #(hash-map :id (str "p" %)) (range 8))
+          state (-> (assoc sut/initial-state :sessions sessions)
+                    (sut/apply-action [:session/open "p0"] {})
+                    (sut/apply-action [:layout/set "2x2"] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:stream/event] {:value {:type "subagent" :session "p0"
+                                                               :subagent "scout" :label "Scout" :status "running"}}))
+          opened (sut/apply-action state [:subagent/open "scout"] {})]
+      (should= "6" (:layout opened))
+      (should= ["p0" "p1" "p2" "p3" "scout" nil] (mapv :current (:panes opened))))))
+
+(describe "child placement from another focused pane"
+  (it "opens beside the originating pane, preserving the current focused conversation"
+    (let [state (-> (assoc sut/initial-state :sessions [{:id "beacon"} {:id "harbor"}])
+                    (sut/apply-action [:session/open "beacon"] {})
+                    (sut/apply-action [:layout/set "2"] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:stream/event] {:value {:type "subagent" :session "beacon"
+                                                               :subagent "scout" :label "Scout" :status "running"}})
+                    (sut/apply-action [:pane/focus 1] {}))
+          opened (sut/apply-action state [:subagent/open "scout" "beacon"] {})]
+      (should= ["beacon" "harbor" "scout"] (mapv :current (:panes opened)))
+      (should= 2 (:focused opened)))))
+
+(describe "child placement between panes"
+  (it "keeps the parent even when opening from a different focused pane in a full grid"
+    (let [sessions (mapv #(hash-map :id (str "p" %)) (range 8))
+          state (-> (assoc sut/initial-state :sessions sessions)
+                    (sut/apply-action [:session/open "p0"] {})
+                    (sut/apply-action [:layout/set "8"] {})
+                    (sut/apply-action [:pane/focus 0] {})
+                    (sut/apply-action [:stream/event] {:value {:type "subagent" :session "p0"
+                                                               :subagent "scout" :label "Scout" :status "running"}})
+                    (sut/apply-action [:pane/focus 1] {}))
+          opened (sut/apply-action state [:subagent/open "scout" "p0"] {})]
+      (should= "p0" (get-in opened [:panes 0 :current]))
+      (should= "p1" (get-in opened [:panes 1 :current]))
+      (should= "scout" (get-in opened [:panes 2 :current])))))

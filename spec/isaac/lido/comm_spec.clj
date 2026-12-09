@@ -1,5 +1,6 @@
 (ns isaac.lido.comm-spec
   (:require [isaac.agent.comm.protocol :as protocol]
+            [isaac.agent.drive.observer :as observer]
             [clojure.string :as str]
             [isaac.lido.comm :as sut]
             [speclj.core :refer :all]))
@@ -89,3 +90,15 @@
       (protocol/on-turn-end channel "beacon" {})
       (should= [{:type "command" :session "beacon" :command "model" :text "echo"}
                 {:type "turn-end" :session "beacon"}] (without-at @events)))))
+
+(describe "sub-agent stream"
+  (it "publishes the child start and failure on its parent's stream"
+    (let [events (atom [])
+          child {:id "scout" :parent "beacon" :origin {:kind :subagent} :label "Fetch tides"}
+          obs (sut/subagent-observer #(swap! events conj %) (fn [id] (when (= id "scout") child)))
+          ctx {:session-key "scout"}]
+      (observer/on-turn-started obs ctx)
+      (observer/on-turn-ended obs ctx {:kind :error :reason "lost"})
+      (should= [{:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "running"}
+                {:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "failed"}]
+               (without-at @events)))))

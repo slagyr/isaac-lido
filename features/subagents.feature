@@ -8,7 +8,6 @@ Feature: Sub-agents under the composer
   label is its session's title, else the first line of its task. Page
   scenarios render Lido's views directly (the same .cljc the browser runs).
 
-  @wip
   Scenario: an opened session lists the sub-agents it spawned
     Given an Isaac root at "target/test-state"
     And the following sessions exist:
@@ -23,7 +22,6 @@ Feature: Sub-agents under the composer
       | subagents.0.id    | "scout-7"               |
       | subagents.0.label | "Fetch the tide tables" |
 
-  @wip
   Scenario: a sub-agent at work shows under the composer, then shows it has finished
     Given the page has session "lido-beacon" open with "cordelia"
     When the page receives the stream event:
@@ -40,7 +38,6 @@ Feature: Sub-agents under the composer
       | element             | text |
       | span.subagent-badge | ✓    |
 
-  @wip
   Scenario: clicking a sub-agent opens its session beside the conversation
     Given the page lists the sessions:
       | id          | label              | crew     |

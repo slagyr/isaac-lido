@@ -42,13 +42,18 @@
   [state]
   (update state :messages (fn [messages] (mapv #(dissoc % :pending?) messages))))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command]}]
+(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command subagent label]}]
   (if (not= session (:current state))
     state
     (let [state (if (= false (:transcript/pinned? state))
                   (assoc state :transcript/new-messages? true) state)]
       (case type
-      "turn-start" (assoc state :busy? true :ack nil)
+      "turn-start" (assoc state :busy? true :ack nil :subagents [])
+      "subagent" (if (and subagent label (#{"running" "done" "failed"} status))
+                   (let [chip {:id subagent :label label :status status}
+                         chips (vec (or (:subagents state) []))
+                         index (first (keep-indexed (fn [i item] (when (= subagent (:id item)) i)) chips))]
+                     (assoc state :subagents (if index (assoc chips index chip) (conj chips chip)))) state)
       "bulletin" (case kind
                    "dispatch/ack" (if (seq text)
                                     (-> state (assoc :ack text) (update :messages conj (cond-> {:role :ack :text text} at (assoc :at at)))) state)
@@ -103,7 +108,7 @@
   [:current :messages :draft :busy? :ack :started? :command-turn? :last-sent
    :session-title :session-label :session-crew :session/not-found :session/before
    :session/history-loading? :transcript/pinned? :transcript/new-messages?
-   :title-editing? :title-draft :open-runs :new-crew :picker? :command-menu-index
+   :title-editing? :title-draft :open-runs :subagents :new-crew :picker? :command-menu-index
    :command-menu-closed?])
 
 (defn- pane [state] (select-keys state PANE-KEYS))
@@ -213,7 +218,7 @@
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
                     (-> (assoc state :draft "" :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil
-                               :transcript/pinned? true :transcript/new-messages? false)
+                               :transcript/pinned? true :transcript/new-messages? false :subagents [])
                         (update :messages conj (cond-> {:role :user :text (:draft state)}
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
                                                                             :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z")))))) state)
@@ -248,7 +253,7 @@
     :crew-sessions/loaded (assoc-in state [:crew-sessions (:crew value)] (select-keys value [:sessions :more :limit]))
     :crew-sessions/loading (assoc-in state [:crew-sessions (first _args) :loading?] true)
     :session/new (assoc state :route-crew nil :title-editing? false :session-title nil :session-label nil :session-crew nil
-                        :current nil :session/not-found nil :messages [] :busy? false :command-turn? false :menu? false :search-open? false
+                        :current nil :session/not-found nil :messages [] :subagents [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
     :crews/loaded (assoc state :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
                          :new-crew (if (:current state)
@@ -256,10 +261,10 @@
                                      (or (:route-crew state)
                                          (when (some #{(:preferred-crew state)} (:crews value)) (:preferred-crew state))
                                          (:default value))))
-    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :menu? false :busy? false :command-turn? false :ack nil
+    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :subagents [] :menu? false :busy? false :command-turn? false :ack nil
                                :session/before nil :session/history-loading? false
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :messages [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
     :session/history-loading (assoc state :session/history-loading? true)
     :session/history-loaded (-> state
                                 (update :messages #(into (vec (:messages value)) %))
@@ -267,10 +272,10 @@
     :session/history-failed (assoc state :session/history-loading? false)
     :session/loaded (assoc state :messages (:messages value) :session/before (:before value)
                            :session/history-loading? false :transcript/pinned? true :transcript/new-messages? false
-                           :session-crew (:crew value) :session-title (:title value) :session-label (:label value)
+                           :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                            :open-crew (:crew value))
     :session/created (-> state (assoc :open-crew (:crew value)) (update :sessions #(into [value] %))
-                         (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value)
+                         (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                                 ;; keep the first message, sent before the session existed
                                 :messages (vec (filter #(= :user (:role %)) (:messages state)))
                                 :transcript/pinned? true :transcript/new-messages? false))
@@ -306,9 +311,35 @@
       :sidebar/width-reset (dissoc state :sidebar-width)
       :layout/set (if (layout-shape (first args)) (fill-panes state (str (first args))) state)
       :pane/focus (if (and panes (<= 0 (first args)) (< (first args) (count panes)))
-                    (show-pane state (first args)) state)
+                    (-> state (update :pane/recent (fn [recent] (conj (vec (remove #{(first args)} recent)) (first args))))
+                        (show-pane (first args))) state)
       :pane/close (if (and panes (<= 0 (first args)) (< (first args) (count panes)))
                     (show-pane (assoc-in state [:panes (first args)] (empty-pane state)) (first args)) state)
+      :subagent/open (let [id (first args)
+                           panes (or panes [(pane state)])
+                           parent-index (or (when (second args) (first (keep-indexed (fn [i p] (when (= (second args) (:current p)) i)) panes))) focused)
+                           parent (nth panes parent-index)
+                           chip (some #(when (= id (:id %)) %) (:subagents parent))
+                           existing (first (keep-indexed (fn [i p] (when (= id (:current p)) i)) panes))
+                           empty-index (first (keep-indexed (fn [i p] (when (and (not= i parent-index) (nil? (:current p))) i)) panes))
+                           expansion (when (and (nil? existing) (nil? empty-index))
+                                       (case (:layout state)
+                                         "2x2" "6"
+                                         "6" "8"
+                                         (when (< (count panes) 4) (str (inc (count panes))))))
+                           target (or existing empty-index (when expansion (count panes))
+                                      (first (sort-by (fn [i] (or (first (keep-indexed
+                                                                       (fn [rank n] (when (= n i) rank))
+                                                                       (:pane/recent state))) -1))
+                                                      (remove #{parent-index} (range (count panes))))))]
+                       (if (and (:current parent) chip target)
+                         (let [base (if expansion
+                                      (into panes (repeat (- (layout-size expansion) (count panes)) (empty-pane state)))
+                                      panes)
+                               child (-> (empty-pane state) (assoc :current id :session-label (:label chip)))
+                               updated (if existing base (assoc base target child))]
+                           (show-pane (assoc state :panes updated :layout (or expansion (:layout state) "2")) target))
+                         state))
       :session/open (if-let [index (and panes (first (keep-indexed
                                             (fn [i p] (when (= (:current p) (or (first args) (:value event))) i)) panes)))]
                       (show-pane state index)

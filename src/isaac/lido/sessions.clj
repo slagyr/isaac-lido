@@ -5,6 +5,7 @@
             [isaac.agent.session.store.spi :as store]
             [isaac.lido.comm :as comm]
             [isaac.agent.session.transcript :as transcript]
+            [isaac.agent.turn.queue :as queue]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
             [isaac.foundation.nexus :as nexus]))
@@ -122,6 +123,34 @@
         start (max 0 (- end limit))]
     {:messages (subvec messages start end) :before (when (pos? start) start)}))
 
+(defn child-label [session-store id]
+  (when-let [session (store/get-session session-store id)]
+    (when (and (= id (:id session)) (= "subagent" (some-> (get-in session [:origin :kind]) name)))
+      {:id id :parent (:parent session) :label (label session-store session)})))
+
+(defn subagent-status [turn]
+  (if (= :finished (:state turn))
+    (if (= :ok (:outcome turn)) "done" "failed")
+    "running"))
+
+(defn subagent-view [session-store session turn]
+  {:id (:id session) :label (label session-store session) :status (subagent-status turn)})
+
+(defn- latest-turn-start [session-store id]
+  (->> (store/chronicle-transcript session-store id)
+       (filter #(and (= "message" (:type %)) (= "user" (get-in % [:message :role]))))
+       last :timestamp))
+
+(defn subagents [session-store id]
+  (let [since (latest-turn-start session-store id)
+        children (->> (store/list-sessions session-store)
+                      (filter #(and (= id (:parent %))
+                                    (= "subagent" (some-> (get-in % [:origin :kind]) name))
+                                    (or (nil? since) (not (neg? (compare (or (:created-at %) "") since))))))
+                      (sort-by :created-at))
+        turns (when (seq children) (into {} (map (juxt :session identity) (queue/all-turns))))]
+    (mapv #(subagent-view session-store % (get turns (:id %))) children)))
+
 (defn open-session
   ([session-store id] (open-session session-store id {}))
   ([session-store id options]
@@ -129,7 +158,8 @@
     (when (= id (:id session))
       (remember-opened! id)
       (merge (session-view session-store session)
-             (message-page (store/chronicle-transcript session-store id) options))))))
+             (message-page (store/chronicle-transcript session-store id) options)
+             {:subagents (subagents session-store id)})))))
 
 (defn rename-session! [session-store id title]
   (when-let [session (store/get-session session-store id)]

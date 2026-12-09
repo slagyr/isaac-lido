@@ -3,7 +3,9 @@
   (:require [clojure.string :as str]
             [isaac.agent.comm.factory :as factory]
             [isaac.agent.comm.protocol :as comm]
-            [isaac.agent.comm.render :as render]))
+            [isaac.agent.comm.render :as render]
+            [isaac.agent.drive.observer :as observer]
+            [isaac.agent.session.store.spi :as store]))
 
 (defn- argument [args key]
   (or (get args key) (get args (name key))))
@@ -36,11 +38,17 @@
   (if (or (and (string? result) (str/starts-with? result "Error:"))
           (and (map? result) (or (:isError result) (:error result)))) "error" "ok"))
 
+(declare subagent-observer)
+
 (defonce ^:private listeners (atom #{}))
+
+(defn- child-label [id]
+  ((requiring-resolve 'isaac.lido.sessions/child-label) (store/registered-store) id))
 
 (defn subscribe! [listener]
   (swap! listeners conj listener)
-  #(swap! listeners disj listener))
+  (let [watcher (observer/attach! (subagent-observer listener child-label))]
+    #(do (swap! listeners disj listener) (observer/detach! watcher))))
 
 (defn publish! [event]
   (doseq [listener @listeners]
@@ -106,3 +114,15 @@
 (defn command-channel [publish name] (->CommandComm publish name (atom "")))
 (defn command-name [channel] (when (instance? CommandComm channel) (.-command ^CommandComm channel)))
 (defn live-command [name] (command-channel publish! name))
+
+
+(defn subagent-observer [publish child-view]
+  (let [send! (fn [ctx status]
+                (when-let [{:keys [id parent label]} (child-view (:session-key ctx))]
+                  (when (and parent id label)
+                    (emit! publish {:type "subagent" :session parent :subagent id
+                                    :label label :status status}))))]
+    (reify observer/TurnObserver
+      (on-turn-started [_ ctx] (send! ctx "running"))
+      (on-turn-ended [_ ctx outcome] (send! ctx (if (= :ok outcome) "done" "failed")))
+      (on-turn-died [_ ctx _] (send! ctx "failed")))))

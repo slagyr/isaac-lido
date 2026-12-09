@@ -43,14 +43,13 @@
           [:circle {:cx "9.5" :cy "13" :r "1.2" :class "fill"}] [:circle {:cx "14.5" :cy "13" :r "1.2" :class "fill"}]]))
 
 (defn subagents
-  "Proposal: the sub-agents this session has spawned, under the composer. Each is a
-   little bot (spinning while it works); clicking one opens its session."
-  [{:keys [subagents]}]
+  "Sub-agents this session spawned, under the composer."
+  [{:keys [subagents current]}]
   (when (seq subagents)
     [:div.subagents {:role "list" :aria-label "Sub-agents"}
      (for [{:keys [id label status]} subagents]
        [:button.subagent {:replicant/key id :type "button" :role "listitem" :class status
-                          :on {:click [[:subagent/open id]]}}
+                          :on {:click [[:subagent/open id current]]}}
         [:span.subagent-bot (icon :bot)
          (case status
            "running" [:span.subagent-spin {:aria-label "Working"}]
