@@ -73,27 +73,29 @@
       (should-contain "Settings" (texts tree))
       (should-not (find-first :svg.ship tree))))
 
-  (it "opens loaded history with a divider and no label at exactly ten minutes"
+  (it "ends a turn's final reply with its time and model, and leaves mid-turn replies bare"
     (let [tree (sut/transcript {:messages [{:role :user :text "First" :at "2026-12-07T19:58:00Z"}
-                                          {:role :assistant :text "Second" :at "2026-12-07T20:08:00Z"}]
-                                :time-zone "America/Denver" :now 1796679000000})]
-      (should= "Today · 12:58 PM" (last (last (find-first :div.day-divider tree))))
-      (should-not (find-first :div.time-label tree))))
+                                          {:role :assistant :text "Checking." :at "2026-12-07T19:58:10Z"}
+                                          {:role :assistant :text "Second" :model "sprint" :at "2026-12-07T20:08:00Z"}]
+                                :time-zone "America/Denver" :now 1796679000000})
+          metas (filter #(and (vector? %) (= :div.reply-meta (first %)))
+                        (tree-seq #(or (vector? %) (seq? %)) seq tree))]
+      (should= ["1:08 PM · sprint"] (map last metas))))
+
+  (it "names the day before the time on earlier days, and the model alone without a time"
+    (let [zone "America/Denver" at "2026-12-07T19:58:00Z"]
+      (should= "12:58 PM" (timestamps/meta-time at 1796679000000 zone))
+      (should= "Yesterday 12:58 PM" (timestamps/meta-time at 1796742000000 zone))
+      (should= "Dec 7 12:58 PM" (timestamps/meta-time at 1797444000000 zone))
+      (should= "sprint" (last (find-first :div.reply-meta (sut/transcript {:messages [{:role :assistant :text "Lit" :model "sprint"}]}))))))
+
+  (it "puts no line on a reply still streaming"
+    (should-not (find-first :div.reply-meta (sut/transcript {:messages [{:role :assistant :text "Lit" :model "sprint" :pending? true}]}))))
 
   (it "names the weekday in a week and adds the year outside this year"
     (let [at "2026-12-07T19:58:00Z" zone "America/Denver"]
       (should= "Monday" (timestamps/day-text at 1797012000000 zone))
       (should= "Dec 7, 2026" (timestamps/day-text at 1830873600000 zone))))
-
-  (it "labels a later reply, but not the ack or tool run between messages"
-    (let [tree (sut/transcript {:messages [{:role :user :text "First" :at "2026-12-07T19:58:00Z"}
-                                          {:role :ack :text "On it" :at "2026-12-07T20:20:00Z"}
-                                          {:role :tool :id "1" :tool "fs__read" :at "2026-12-07T20:21:00Z"}
-                                          {:role :assistant :text "Done" :at "2026-12-07T20:49:00Z"}]
-                                :time-zone "America/Denver" :now 1796679000000})]
-      (should= "1:49 PM" (last (find-first :div.time-label tree)))
-      (should= 1 (count (filter #(and (vector? %) (= :div.time-label (first %)))
-                                (tree-seq #(or (vector? %) (seq? %)) seq tree))))))
 
   (it "puts no hover text on messages, which would cover what the reader is reading"
     (let [tree (sut/transcript {:messages [{:role :user :text "Ahoy" :at "2026-12-07T19:58:00Z"}

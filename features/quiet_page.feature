@@ -19,7 +19,6 @@ Feature: A quieter page
       | text.title      | "Isaac"                                |
       | text.greeting   | "Good {part-of-day}"                   |
       | text.empty-line | "{crew} is here. What's on your mind?" |
-      | text.placeholder | "Say something to the crew…"           |
       | text.starters.0 | "What did the crew get done today?"    |
       | text.starters.1 | "Anything waiting on me?"              |
       | text.starters.2 | "Surprise me"                          |

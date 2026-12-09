@@ -1,14 +1,13 @@
 Feature: Timestamps in the conversation
   Every message carries the time it was written, in UTC (`at`, ending in Z).
-  The page shows times in the reader's time zone: a divider when the day
-  changes ("Today · 12:58 PM"), a time label when a message comes more
-  than 10 minutes after the one before. Nothing pops up on hover: it would
-  cover what the reader is reading. Tool runs, acks and notes take a time
-  but get no label of their own. Day
-  names follow the page's clock, so "Today" becomes "Yesterday" at the
-  reader's midnight without a reload; within a week the divider names the
-  weekday, after that the date. Page scenarios render Lido's views
-  directly (the same .cljc the browser runs).
+  The final reply of each turn ends with a small line: when it was written,
+  in the reader's time zone, and the model that wrote it ("1:50 PM ·
+  sprint"). Today shows the time alone; earlier days add "Yesterday", the
+  weekday within a week, or the date, and the day follows the page's clock
+  without a reload. Only the final reply records its model, so replies
+  written mid-turn get no line. Nothing pops up on hover: it would cover
+  what the reader is reading. Page scenarios render Lido's views directly
+  (the same .cljc the browser runs).
 
   Scenario: each message carries its time in UTC
     Given an Isaac root at "target/test-state"
@@ -31,7 +30,29 @@ Feature: Timestamps in the conversation
       | messages.0.at | "2026-12-07T19:58:00Z" |
       | messages.1.at | "2026-12-07T19:59:30Z" |
 
-  Scenario: a day divider opens the day and a time label marks a gap
+  Scenario: a turn's final reply carries the model that wrote it
+    Given an Isaac root at "target/test-state"
+    And the isaac EDN file "config/crew/cordelia.edn" exists with:
+      | path  | value            |
+      | model | echo             |
+      | soul  | You are Cordelia |
+    And the following sessions exist:
+      | name        | crew     |
+      | lido-beacon | cordelia |
+    And session "lido-beacon" has transcript:
+      | type    | message.role | message.content         | message.model | timestamp            |
+      | message | user         | Is the beacon lit?      |               | 2026-12-07T19:58:00Z |
+      | message | assistant    | Checking the log first. |               | 2026-12-07T19:58:10Z |
+      | message | assistant    | Lit and steady.         | sprint        | 2026-12-07T19:59:30Z |
+    And the Isaac server is started
+    When the client sends GET "/lido/api/sessions/lido-beacon"
+    Then the response status is 200
+    And the response JSON contains:
+      | path             | expected          |
+      | messages.2.text  | "Lit and steady." |
+      | messages.2.model | "sprint"          |
+
+  Scenario: each turn's final reply ends with its time and model
     Given the page has session "lido-beacon" open with "cordelia"
     And the page applies the action [:time-zone/set] with:
       """
@@ -42,43 +63,45 @@ Feature: Timestamps in the conversation
       1796679000000
       """
     And the page holds the messages:
-      | role      | text                      | at                   |
-      | user      | Is the beacon lit?        | 2026-12-07T19:58:00Z |
-      | assistant | Lit and steady.           | 2026-12-07T19:59:00Z |
-      | user      | Refill the north lantern. | 2026-12-07T20:49:00Z |
+      | role      | text                      | model  | at                   |
+      | user      | Is the beacon lit?        |        | 2026-12-07T19:58:00Z |
+      | assistant | Checking the log first.   |        | 2026-12-07T19:58:10Z |
+      | assistant | Lit and steady.           | sprint | 2026-12-07T19:59:00Z |
+      | user      | Refill the north lantern. |        | 2026-12-07T20:49:00Z |
+      | assistant | Refilled.                 | sprint | 2026-12-07T20:50:00Z |
     When the page renders the conversation
     Then the page shows:
-      | element         | text             |
-      | div.day-divider | Today · 12:58 PM |
-      | div.time-label  | 1:49 PM          |
+      | element        | text              |
+      | div.reply-meta | 12:59 PM · sprint |
+      | div.reply-meta | 1:50 PM · sprint  |
 
-  Scenario: the divider's day follows the clock without a reload
+  Scenario: the line's day follows the clock without a reload
     Given the page has session "lido-beacon" open with "cordelia"
     And the page applies the action [:time-zone/set] with:
       """
       "America/Denver"
       """
     And the page holds the messages:
-      | role | text               | at                   |
-      | user | Is the beacon lit? | 2026-12-07T19:58:00Z |
+      | role      | text            | model  | at                   |
+      | assistant | Lit and steady. | sprint | 2026-12-07T19:58:00Z |
     When the page applies the action [:time/tick] with:
       """
       1796742000000
       """
     Then the page shows:
-      | element         | text                 |
-      | div.day-divider | Yesterday · 12:58 PM |
+      | element        | text                        |
+      | div.reply-meta | Yesterday 12:58 PM · sprint |
     When the page applies the action [:time/tick] with:
       """
       1797012000000
       """
     Then the page shows:
-      | element         | text              |
-      | div.day-divider | Monday · 12:58 PM |
+      | element        | text                     |
+      | div.reply-meta | Monday 12:58 PM · sprint |
     When the page applies the action [:time/tick] with:
       """
       1797444000000
       """
     Then the page shows:
-      | element         | text             |
-      | div.day-divider | Dec 7 · 12:58 PM |
+      | element        | text                    |
+      | div.reply-meta | Dec 7 12:58 PM · sprint |

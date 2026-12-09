@@ -36,7 +36,27 @@
            (for [[x y] [[4 4] [13 4] [4 13] [13 13]]]
              [:rect {:replicant/key (str x "-" y) :x x :y y :width "7" :height "7" :rx "1.5"}])]
     :account [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:circle {:cx "12" :cy "8" :r "4"}]
-              [:path {:d "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]]))
+              [:path {:d "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]]
+    :bot [:svg {:viewBox "0 0 24 24" :aria-hidden "true"}
+          [:rect {:x "5" :y "8" :width "14" :height "11" :rx "3"}]
+          [:path {:d "M12 8V4.5M2.5 13v2M21.5 13v2"}] [:circle {:cx "12" :cy "3.5" :r "1"}]
+          [:circle {:cx "9.5" :cy "13" :r "1.2" :class "fill"}] [:circle {:cx "14.5" :cy "13" :r "1.2" :class "fill"}]]))
+
+(defn subagents
+  "Proposal: the sub-agents this session has spawned, under the composer. Each is a
+   little bot (spinning while it works); clicking one opens its session."
+  [{:keys [subagents]}]
+  (when (seq subagents)
+    [:div.subagents {:role "list" :aria-label "Sub-agents"}
+     (for [{:keys [id label status]} subagents]
+       [:button.subagent {:replicant/key id :type "button" :role "listitem" :class status
+                          :on {:click [[:subagent/open id]]}}
+        [:span.subagent-bot (icon :bot)
+         (case status
+           "running" [:span.subagent-spin {:aria-label "Working"}]
+           "failed" [:span.subagent-badge {:aria-label "Failed"} "✗"]
+           [:span.subagent-badge {:aria-label "Done"} "✓"])]
+        [:span.subagent-label label]])]))
 
 (defn- layout-menu [state]
   [:div.layout-menu
@@ -167,7 +187,11 @@
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
        (when open? [:ul.tool-calls (map tool-row run)])]))
 
-(defn- message-node [{:keys [role text pending?] :as message} session-crew]
+(defn- reply-meta [{:keys [at model]} zone now]
+  (when model
+    [:div.reply-meta (str (when at (str (timestamps/meta-time at now zone) " · ")) model)]))
+
+(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now]
   (cond
     (= :ack (keyword role))
     [:div.message.ack {:style {:color (crew-color session-crew)}}
@@ -179,7 +203,8 @@
     (= :note (keyword role)) [:div.message.note text]
     :else [:div.message {:class (name role)}
            (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
-           (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))
+           (when pending? [:span.caret {:aria-hidden "true"} "▍"])
+           (when (and (= :assistant (keyword role)) (not pending?)) (reply-meta message zone now))]))
 
 (defn- transcript-units [messages]
   (mapcat (fn [run] (if (= :tool (keyword (:role (first run)))) [run] (map vector run)))
@@ -196,24 +221,10 @@
      (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
      (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
        [:div.session-start "Start of the session"]) ]
-     (loop [units (seq (transcript-units messages)) previous nil out []]
-       (if-let [unit (first units)]
-         (let [message (first unit)
-               at (:at message)
-               previous-at (:at previous)
-               day (when at (timestamps/local-day at zone))
-               new-day? (and at (not= day (when previous-at (timestamps/local-day previous-at zone))))
-               gap? (and at previous-at (> (- (timestamps/millis at) (timestamps/millis previous-at)) 600000))
-               label? (#{:user :assistant :error} (keyword (:role message)))
-               marks (cond new-day? [[:div.day-divider [:span (str (timestamps/day-text at now zone)
-                                                                     " · " (timestamps/time-label at zone))]]]
-                           (and gap? label?) [[:div.time-label (timestamps/time-label at zone)]]
-                           :else [])
-               node (if (= :tool (keyword (:role message)))
-                      (tool-run unit state)
-                      (message-node message session-crew))]
-           (recur (next units) (last unit) (into out (conj (vec marks) node))))
-         out)))))
+     (for [unit (transcript-units messages)]
+       (if (= :tool (keyword (:role (first unit))))
+         (tool-run unit state)
+         (message-node (first unit) session-crew zone now))))))
 
 (defn- crew-pill [{:keys [new-crew crews picker?]}]
   [:div.crew-choice
@@ -242,9 +253,13 @@
                          [:span.command-params (str " " (str/join " " (map #(str "<" % ">") params)))])]
                       [:span.command-description description]]) matches)])
    [:form.composer {:on {:submit [[:message/send]]}}
-   [:textarea {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
-               :placeholder (text-setting state :placeholder) :aria-label "Message"               :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}]
-   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]]])
+   [:div.prompt-line
+    [:span.prompt-mark {:aria-hidden "true"} "❯"]
+    [:textarea (cond-> {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
+                        :aria-label "Message" :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}
+                 (text-setting state :placeholder) (assoc :placeholder (text-setting state :placeholder)))]]
+   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]]
+   (subagents state)])
 
 (defn widget-panel [widgets]
   (when (seq widgets)
@@ -266,7 +281,6 @@
 (def DEFAULT-TEXT
   {:title "Isaac" :greeting "Good {part-of-day}"
    :empty-line "{crew} is here. What's on your mind?"
-   :placeholder "Say something to the crew…"
    :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
    :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
 

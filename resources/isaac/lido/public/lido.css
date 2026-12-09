@@ -116,10 +116,15 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .thinking .ack-line { font-style: italic; }
 .message.error, .tool-error { color: var(--error); }
 .composer { position: relative; margin: .5rem auto 1rem; width: min(100% - 2rem, 48rem);
-  border: 1px solid var(--line); border-radius: 22px; padding: .5rem; flex-wrap: wrap;
+  border: 1px solid var(--line); border-radius: .75rem; padding: .3rem .4rem; flex-wrap: wrap;
   box-shadow: 0 8px 28px var(--shadow-soft); }
-.composer textarea { order: 1; flex-basis: 100%; background: transparent; border: 0; outline: none;
-  min-height: 3rem; max-height: 12rem; }
+.composer .prompt-line { order: 1; flex-basis: 100%; display: flex; align-items: flex-start; min-width: 0; }
+.composer textarea { flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+  min-height: 2.5rem; max-height: 12rem; padding: .45rem .5rem .45rem .4rem; }
+/* A terminal-style prompt: the composer is ready to type into. */
+.prompt-mark { flex: none; padding: .45rem 0 0 .2rem; color: var(--muted); font-family: "JetBrains Mono", monospace;
+  font-size: .95rem; line-height: 1.6; user-select: none; }
+.composer:focus-within .prompt-mark { color: var(--accent); }
 .composer:focus-within { border-color: var(--accent); }
 .crew-pill { display: flex; align-items: center; gap: .45rem; background: transparent; color: var(--ink);
   border: 1px solid; border-radius: 2rem; padding: .1rem .7rem .1rem .2rem; font-size: .85rem; min-height: 1.8rem; }
@@ -326,10 +331,8 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
   .session-crew-label { margin-left: .4rem; }
 }
 
-.day-divider { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0 .9rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
-.day-divider::before, .day-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-.time-label { text-align: center; margin: 1rem 0 .6rem; color: var(--muted); font-size: .72rem; }
-.transcript > .day-divider:first-child { margin-top: 0; }
+/* The final reply of a turn ends with when it was written and which model wrote it. */
+.reply-meta { margin-top: .45rem; color: var(--muted); font-size: .72rem; line-height: 1.2; }
 
 /* Slash command suggestions and one-shot results */
 .composer-wrap {position: relative; min-width: 0;}
@@ -361,3 +364,23 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
   .sessions:not(.visible) .account { position: fixed; top: .5rem; right: .5rem;
     z-index: 12; pointer-events: auto; }
 }
+
+/* Proposal: sub-agents under the composer — a little bot per child session, spinning while it works. */
+.subagents { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .75rem; }
+.composer-wrap:has(.subagents) .composer { margin-bottom: .45rem; }
+.subagent { display: inline-flex; align-items: center; gap: .4rem; max-width: 16rem; min-height: 1.9rem;
+  padding: .15rem .65rem .15rem .2rem; border: 1px solid var(--line); border-radius: 2rem;
+  background: transparent; color: var(--ink); font-size: .8rem; cursor: pointer; }
+.subagent:hover { background: var(--panel); }
+.subagent.done, .subagent.failed { color: var(--muted); }
+.subagent-bot { position: relative; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; color: var(--accent); }
+.subagent-bot svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.subagent-bot svg .fill { fill: currentColor; stroke: none; }
+.subagent.done .subagent-bot, .subagent.failed .subagent-bot { color: var(--muted); }
+.subagent-spin { position: absolute; inset: 0; border: 2px solid var(--accent); border-right-color: transparent;
+  border-radius: 50%; animation: spin .9s linear infinite; }
+.subagent-badge { position: absolute; right: -.25rem; bottom: -.2rem; font-size: .7rem; font-weight: 700; line-height: 1; color: var(--accent); }
+.subagent.failed .subagent-badge { color: var(--error); }
+.subagent-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane .subagents { margin: 0 0 .5rem; }
+.pane .composer-wrap:has(.subagents) .composer { margin-bottom: .35rem; }

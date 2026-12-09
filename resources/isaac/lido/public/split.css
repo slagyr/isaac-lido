@@ -42,7 +42,7 @@
 .pane:hover .pane-close, .pane.focused .pane-close, .pane-close:focus-visible { opacity: 1; }
 .pane .transcript { padding: 3rem .75rem .75rem; }
 .pane.compact .transcript { font-size: .88rem; padding: 2.8rem .6rem .6rem; }
-.pane.compact .composer { padding: .4rem; }
+.pane.compact .composer { padding: .25rem .35rem; }
 .pane.compact .composer textarea { min-height: 1.8rem; }
 .empty-pane { border-style: dashed; align-items: center; justify-content: center; }
 .slot-picker { width: min(90%, 22rem); text-align: center; }
@@ -121,4 +121,8 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 /* Header and rail icon buttons: square, icon dead center (an inline svg sits on the text baseline). */
 .sessions-head > button, .sessions-head .layout-button, .sessions-rail > button, .sessions-rail .layout-button {
   display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; min-width: 0; min-height: 0; padding: 0; }
+/* In the drawer header the icons sit close together; the rail keeps larger targets. */
+.sessions-head { gap: .1rem; }
+.sessions-head > button, .sessions-head .layout-button { width: 2rem; height: 2rem; }
+.sessions-head .site-title { margin-right: .35rem; }
 .sessions-head button svg, .sessions-rail button svg { display: block; margin: 0; }

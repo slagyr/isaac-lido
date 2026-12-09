@@ -104,6 +104,16 @@
     (should= [{:role "user" :text "Is it lit?"} {:role "assistant" :text "Steady."}]
              (without-at (:messages (sut/open-session @store* "lido-beacon")))))
 
+  (it "names the model on a turn's final reply, which is the reply that records it"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Check the logs"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Checking the log first."})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Lit since dusk." :model "sprint" :provider "grover"})
+    (should= [{:role "user" :text "Check the logs"}
+              {:role "assistant" :text "Checking the log first."}
+              {:role "assistant" :text "Lit since dusk." :model "sprint"}]
+             (without-at (:messages (sut/open-session @store* "beacon")))))
+
   (it "reopens saved acks in transcript order without exposing their model"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
     (store/append-message! @store* "beacon" {:role "user" :content "Check the logs"})

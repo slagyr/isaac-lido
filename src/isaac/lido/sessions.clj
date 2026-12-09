@@ -109,7 +109,8 @@
         (concat
         (when (#{"user" "assistant"} role)
           (when-let [text (not-empty (transcript/content->text content))]
-            [{:role role :text text :at at}]))
+            [(cond-> {:role role :text text :at at}
+               (and (= "assistant" role) (:model message)) (assoc :model (:model message)))]))
         (for [call (transcript/tool-calls message)]
           (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call) :at at}
                  (get results (:id call)))))))))

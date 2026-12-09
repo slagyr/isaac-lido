@@ -48,3 +48,10 @@
 
 (defn time-label [at zone]
   (time-text (parts (millis at) zone)))
+
+(defn meta-time
+  "A reply's time for its meta line: the time alone today, the day before it otherwise."
+  [at now zone]
+  (let [day (day-text at now zone)
+        time (time-label at zone)]
+    (if (= "Today" day) time (str day " " time))))

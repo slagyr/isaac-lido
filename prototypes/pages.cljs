@@ -15,6 +15,7 @@
   (f/open messages (merge {:now ts-now :time-zone "America/Denver"} overrides)))
 (def today-messages
   [(assoc f/question :at (at 92)) (assoc f/ack :at (at 92))
+   {:role :assistant :text "Checking the beacon log first." :at (at 91)}
    (assoc f/read-call :at (at 91)) (assoc f/grep-call :at (at 91))
    {:role :assistant :text f/short-reply :model "sprint" :reason "quick lookup" :at (at 90)}
    {:role :user :text "And the north pier lantern?" :at (at 88)}
@@ -45,8 +46,8 @@
     :sections
     [{:title "The reader's message" :state (f/open [f/question])}
      {:title "A short reply" :state (f/open [f/question {:role :assistant :text f/short-reply}])}
-     {:title "A reply with the model that answered"
-      :meta "Hover the reply: the title says which model answered and why."
+     {:title "A turn's final reply"
+      :meta "Ends with when it was written and the model that wrote it."
       :state (f/open [f/question {:role :assistant :text f/short-reply :model "sprint" :reason "quick lookup"}])}
      {:title "The ack" :meta "Shown while the crew works, and saved with the session."
       :state (f/open [f/question f/ack])}
@@ -129,7 +130,18 @@
     [{:title "A new session" :state (f/state {})}
      {:title "An open session" :state (f/open [])}
      {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel."})}
-     {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}]}
+     {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}
+     {:title "Sub-agents at work"
+      :meta "Proposal (asked for 2026-12-09): each sub-agent the session spawns shows as a little bot under the composer, spinning while it works. Clicking one opens its session."
+      :state (f/open [] {:busy? true
+                         :subagents [{:id "sub-tides" :label "Fetch the tide tables" :status "running"}
+                                     {:id "sub-fuel" :label "Read the fuel log" :status "running"}]})}
+     {:title "Sub-agents, some finished"
+      :meta "Proposal: a finished one keeps its bot, dimmed, with a ✓ (or ✗ if it failed), until the turn ends."
+      :state (f/open [] {:busy? true
+                         :subagents [{:id "sub-tides" :label "Fetch the tide tables" :status "done"}
+                                     {:id "sub-fuel" :label "Read the fuel log" :status "running"}
+                                     {:id "sub-gulls" :label "Count the gulls on the north pier and log them" :status "failed"}]})}]}
 
    {:id "sidebar" :group "Page" :label "Sidebar"
     :lede "Crews by latest activity; expand one to see sessions from every comm."
@@ -175,12 +187,12 @@
      {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}
 
    {:id "timestamps" :group "Conversation" :label "Timestamps"
-    :lede "A day divider when the day changes, a time label after a gap of more than 10 minutes, and the full time on hover (with the model note on replies). Times show in the reader's time zone. Tool runs, acks and notes get no label of their own."
+    :lede "No dividers, labels or hover popups. A turn's final reply ends with a small line: its time and the model that wrote it. Today shows the time alone; earlier days add Yesterday, the weekday within a week, or the date. Times show in the reader's time zone. Replies written mid-turn, tool runs, acks and notes get no line."
     :view :transcript
     :sections
-    [{:title "A conversation today" :meta "Messages a minute or two apart share a label; the one 46 minutes later gets its own. Hover any message for its full time."
+    [{:title "A conversation today" :meta "Only each turn's final reply gets a line; \"Checking the beacon log first.\" is written mid-turn, so it gets none."
       :state (ts-state today-messages)}
      {:title "Across two days" :state (ts-state across-days)}
-     {:title "Older history" :meta "Within the last week the divider names the weekday; older days show the date."
+     {:title "Older history" :meta "Within the last week the line names the weekday; older days show the date."
       :state (ts-state older)}
      {:title "A turn in progress" :state (ts-state in-progress {:busy? true})}]}])

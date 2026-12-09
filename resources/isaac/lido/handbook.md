@@ -56,7 +56,7 @@ returns the effective text map. Missing keys use the built-in defaults:
 | `config:lido.text.title` | `Lido` | Page/header title |
 | `config:lido.text.greeting` | `Good {part-of-day}` | morning, afternoon, evening |
 | `config:lido.text.empty-line` | `{crew} is here. What's on your mind?` | Crew name |
-| `config:lido.text.placeholder` | `Say something to the crew…` | Composer |
+| `config:lido.text.placeholder` | none (a `❯` prompt only) | Composer |
 | `config:lido.text.starters` | `["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]` | Starter prompts |
 | `config:lido.text.thinking` | `["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]` | Crew name |
 

@@ -87,7 +87,6 @@
 (def DEFAULT-TEXT
   {:title "Isaac" :greeting "Good {part-of-day}"
    :empty-line "{crew} is here. What's on your mind?"
-   :placeholder "Say something to the crew…"
    :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
    :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
 

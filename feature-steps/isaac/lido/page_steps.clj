@@ -27,6 +27,7 @@
                          (seq (:summary m)) (assoc :summary (:summary m))
                          (seq (:status m)) (assoc :status (:status m))
                          (seq (:text m)) (assoc :text (:text m))
+                         (seq (:model m)) (assoc :model (:model m))
                          (seq (:at m)) (assoc :at (:at m))))) (:rows table))))
 
 (defn draft-lines [lines]

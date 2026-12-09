@@ -66,12 +66,12 @@
   (it "changes Today to Yesterday at midnight without a reload"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
                              :time-zone "America/Denver" :now 1796679000000
-                             :messages [{:role :user :text "Beacon" :at "2026-12-07T19:58:00Z"}]))
+                             :messages [{:role :assistant :text "Beacon" :model "sprint" :at "2026-12-07T19:58:00Z"}]))
     (let [el (js/document.createElement "div")]
       (sut/mount-transcript! el)
-      (should= "Today · 12:58 PM" (text-of el ".day-divider"))
+      (should= "12:58 PM · sprint" (text-of el ".reply-meta"))
       (swap! sut/store actions/apply-action [:time/tick] {:value 1796742000000})
-      (should= "Yesterday · 12:58 PM" (text-of el ".day-divider"))))
+      (should= "Yesterday 12:58 PM · sprint" (text-of el ".reply-meta"))))
 
   (it "formats the same instant in the browser and JVM conventions"
     (should= "12:58 PM" (timestamps/time-label "2026-12-07T19:58:00Z" "America/Denver"))
