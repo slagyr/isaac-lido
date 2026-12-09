@@ -1,7 +1,7 @@
 Feature: Several sessions on screen
-  The layout button (beside + and search in the sidebar) puts 1, 2, 3, 4
-  or 6 sessions on screen as equal panes: at most three columns and two
-  rows. New panes fill with the reader's most recent sessions that aren't
+  The layout button (beside + and search in the sidebar) puts sessions on
+  screen as equal panes, at most four columns and two rows: 1, 2, 3 or 4
+  across, or 2×2, 3×2 (6) and 4×2 (8). New panes fill with the reader's most recent sessions that aren't
   already on screen; a pane with nothing to fill it offers recent sessions
   and a new session instead. One pane is focused: a sidebar click opens
   its session there. Panes have no header bar: each floats its title and
@@ -9,7 +9,7 @@ Feature: Several sessions on screen
   The sidebar folds to a rail. Page scenarios render Lido's views
   directly (the same .cljc the browser runs).
 
-  Scenario: the layout menu offers one to six sessions
+  Scenario: the layout menu offers one to eight sessions, up to four across and two rows
     Given the page lists the sessions:
       | id          | label              | crew     |
       | lido-beacon | Beacon maintenance | cordelia |
@@ -20,7 +20,9 @@ Feature: Several sessions on screen
       | button.layout-option | 2    |
       | button.layout-option | 3    |
       | button.layout-option | 4    |
+      | button.layout-option | 2×2  |
       | button.layout-option | 6    |
+      | button.layout-option | 8    |
 
   Scenario: a bigger layout fills new panes with recent sessions not on screen
     Given the page lists the sessions:

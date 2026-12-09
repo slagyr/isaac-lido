@@ -1,6 +1,6 @@
 (ns isaac.lido.ui.actions-spec
   (:require [isaac.lido.ui.actions :as sut]
-            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe it should= should-not]]))
+            [speclj.core #?(:clj :refer :cljs :refer-macros) [describe it should= should-not should-contain]]))
 
 (describe "account menu"
   (it "toggles and closes when settings opens or the user signs out"
@@ -414,3 +414,22 @@
                              (sut/apply-action [:settings/theme] {:value "light"})
                              (sut/apply-action [:settings/theme] {:value "system"}))))
     (should= nil (:theme (sut/apply-action sut/initial-state [:settings/theme] {:value "purple"})))))
+
+(describe "layout shapes"
+  (it "names layouts by shape, at most four across and two rows"
+    (should= [4 1] (sut/layout-shape "4"))
+    (should= [2 2] (sut/layout-shape "2x2"))
+    (should= [4 2] (sut/layout-shape 8))
+    (should= nil (sut/layout-shape "5")))
+  (it "puts eight sessions on screen and keeps the shape in the URL"
+    (let [sessions (mapv #(hash-map :id (str "s" %) :label (str "S" %) :crew "cordelia") (range 9))
+          state (-> (assoc sut/initial-state :sessions sessions :token "t")
+                    (sut/apply-action [:session/open "s0"] {})
+                    (sut/apply-action [:layout/set "8"] {}))]
+      (should= 8 (count (:panes state)))
+      (should= "8" (:layout state))
+      (should-contain "&layout=8" (sut/page-url state))
+      (let [square (sut/apply-action state [:layout/set "2x2"] {})]
+        (should= 4 (count (:panes square)))
+        (should-contain "&layout=2x2" (sut/page-url square))
+        (should= "2x2" (:layout (sut/apply-action sut/initial-state [:route/changed (sut/page-url square)] {})))))))

@@ -128,6 +128,17 @@
   #?(:cljs (js/decodeURIComponent id)
      :clj (java.net.URLDecoder/decode id "UTF-8")))
 
+(def LAYOUTS
+  "Split-view layouts, named by shape: [id columns rows]. At most 4 columns and 2 rows."
+  [["1" 1 1] ["2" 2 1] ["3" 3 1] ["4" 4 1] ["2x2" 2 2] ["6" 3 2] ["8" 4 2]])
+
+(defn layout-shape
+  "[columns rows] for a layout id (a number is read as its id), else nil."
+  [id]
+  (let [id (str id)] (some (fn [[k cols rows]] (when (= k id) [cols rows])) LAYOUTS)))
+
+(defn- layout-size [id] (let [[cols rows] (layout-shape id)] (* cols rows)))
+
 (defn page-url [state]
   (let [panes (or (:panes state) [(pane state)])
         focused (nth panes (or (:focused state) 0))
@@ -137,15 +148,14 @@
                    (str "/lido/crews/" (encode-id crew) "/new") "/lido"))]
     (if (> (count panes) 1)
       (str base "?panes=" (str/join "," (map #(if-let [id (:current %)] (encode-id id) "") panes))
-           "&layout=" (count panes))
+           "&layout=" (or (:layout state) (count panes)))
       base)))
 
 (defn- restore-grid [state path]
   (let [[pathname query] (str/split path #"\?" 2)
         params (into {} (map #(str/split % #"=" 2) (if (seq query) (str/split query #"&") [])))
-        layout (try (#?(:cljs js/parseInt :clj Integer/parseInt) (get params "layout" "1"))
-                    (catch #?(:cljs :default :clj Exception) _ 1))
-        n (if (#{1 2 3 4 6} layout) layout 1)
+        layout (if (layout-shape (get params "layout")) (get params "layout") "1")
+        n (layout-size layout)
         ids (when-let [raw (get params "panes")] (str/split raw #"," -1))
         destination (route pathname)
         focused-id (when (= :session/open (first destination)) (second destination))
@@ -156,10 +166,11 @@
         panes (mapv (fn [id] (if (= id focused-id) (pane base)
                                   (assoc (empty-pane base) :current id))) ids)]
     (if (= n 1) (dissoc base :panes :layout :focused)
-        (show-pane (assoc base :panes panes :layout n :layout-menu? false) index))))
+        (show-pane (assoc base :panes panes :layout layout :layout-menu? false) index))))
 
-(defn- fill-panes [state n]
-  (let [state (save-pane state)
+(defn- fill-panes [state layout]
+  (let [n (layout-size layout)
+        state (save-pane state)
         old (or (:panes state) [(pane state)])
         kept (vec (take n old))
         used (set (keep :current kept))
@@ -175,7 +186,7 @@
                 (min (or (:focused state) 0) (dec n)))]
     (if (= n 1) (-> (assoc state :panes panes) (show-pane 0) (dissoc :panes :layout :focused)
                    (assoc :layout-menu? false))
-        (show-pane (assoc state :panes panes :layout n :layout-menu? false) index))))
+        (show-pane (assoc state :panes panes :layout layout :layout-menu? false) index))))
 
 (defn apply-focused-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
@@ -293,7 +304,7 @@
       :sidebar/width (assoc state :sidebar-width
                             (-> (or (first args) (:value event)) double (max 200.0) (min 480.0) #?(:clj Math/round :cljs js/Math.round) int))
       :sidebar/width-reset (dissoc state :sidebar-width)
-      :layout/set (if (#{1 2 3 4 6} (first args)) (fill-panes state (first args)) state)
+      :layout/set (if (layout-shape (first args)) (fill-panes state (str (first args))) state)
       :pane/focus (if (and panes (<= 0 (first args)) (< (first args) (count panes)))
                     (show-pane state (first args)) state)
       :pane/close (if (and panes (<= 0 (first args)) (< (first args) (count panes)))

@@ -11,7 +11,9 @@
                   {:id "discord-417" :label "North pier lantern" :crew "cordelia"}
                   {:id "lido-rota" :label "Lighthouse rota" :crew "bramble"}
                   {:id "lido-tides" :label "Tide tables" :crew "atticus"}
-                  {:id "lido-ferry" :label "Ferry schedule" :crew "bramble"}]
+                  {:id "lido-ferry" :label "Ferry schedule" :crew "bramble"}
+                  {:id "lido-fuel" :label "Lantern fuel order" :crew "cordelia"}
+                  {:id "lido-gulls" :label "Gull count" :crew "atticus"}]
         state (-> (f/state {:sessions sessions :current "lido-beacon" :session-label "Beacon maintenance"
                             :session-crew "cordelia" :messages [f/question f/ack f/read-call
                                                                   {:role :assistant :text f/short-reply}]})
@@ -20,7 +22,7 @@
 
 (def all
   (into [{:key "split-menu" :title "Split view: layout menu"
-          :state (split-state 4 {:layout-menu? true})}
+          :state (split-state 8 {:layout-menu? true})}
          {:key "split-empty" :title "Split view: empty slot"
           :state (-> (split-state 6) (actions/apply-action [:pane/close 5] {}))}
          {:key "split-rail" :title "Split view: sidebar rail"
@@ -31,8 +33,8 @@
           :state (split-state 1 {:user-menu-open? true})}
          {:key "account-open-rail" :title "Account menu open (rail)"
           :state (split-state 1 {:user-menu-open? true :sidebar-collapsed? true})}]
-        (concat (for [n [1 2 3 4 6]]
-                  {:key (str "split-" n) :title (str "Split view: " n " pane" (when (> n 1) "s"))
+        (concat (for [n ["1" "2" "3" "4" "2x2" "6" "8"]]
+                  {:key (str "split-" n) :title (str "Split view: " (clojure.string/replace n "x" "×"))
                    :state (split-state n)})
   [{:key "home" :title "Home: a new session"
     :state (f/state {})}

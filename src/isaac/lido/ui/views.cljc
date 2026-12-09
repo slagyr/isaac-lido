@@ -45,13 +45,15 @@
    (when (:layout-menu? state)
      [:div.layout-popover [:p.layout-heading "Sessions on screen"]
       [:div.layout-options
-       (for [[n cols rows] [[1 1 1] [2 2 1] [3 3 1] [4 2 2] [6 3 2]]]
-         [:button.layout-option {:replicant/key n :type "button" :class (when (= n (or (:layout state) 1)) "current")
-                                 :on {:click [[:layout/set n]]} :aria-label (str n " sessions")}
+       (for [[id cols rows] actions/LAYOUTS
+             :let [label (str/replace id "x" "×")]]
+         [:button.layout-option {:replicant/key id :type "button" :class (when (= id (or (:layout state) "1")) "current")
+                                 :on {:click [[:layout/set id]]}
+                                 :aria-label (str (* cols rows) " sessions, " cols " across" (when (= 2 rows) ", 2 rows"))}
           [:span.layout-thumb {:style {:grid-template-columns (str "repeat(" cols ", 1fr)")
                                        :grid-template-rows (str "repeat(" rows ", 1fr)")}}
-           (for [i (range n)] [:span {:replicant/key i}])]
-          [:span.layout-label (str n)]])]])])
+           (for [i (range (* cols rows))] [:span {:replicant/key i}])]
+          [:span.layout-label label]])]])])
 
 (defn- account [state]
   [:div.account
@@ -316,7 +318,7 @@
 (defn- pane-view [state index pane widgets]
   (let [pane-state (merge (apply dissoc state :panes :layout actions/PANE-KEYS) pane)]
     [:section.pane {:replicant/key index :class (str (when (= index (:focused state)) "focused ")
-                                              (when (= 6 (:layout state)) "compact")
+                                              (when (= 2 (second (actions/layout-shape (:layout state)))) (when (<= 3 (first (actions/layout-shape (:layout state)))) "compact"))
                                               (when (nil? (:current pane)) "empty-pane"))
                     :on {:click [[:pane/focus index]]}}
      (if (:current pane)
@@ -348,8 +350,9 @@
      (if (and (:panes state) (> (count (:panes state)) 1))
        [:main.split-main
         [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
-        [:div.split-grid {:style {:grid-template-columns (str "repeat(" (case (:layout state) 3 3 6 3 2 2 4 2 1) ", minmax(0, 1fr))")
-                                  :grid-template-rows (str "repeat(" (if (#{4 6} (:layout state)) 2 1) ", minmax(0, 1fr))")}}
+        [:div.split-grid {:style (let [[cols rows] (or (actions/layout-shape (:layout state)) [1 1])]
+                                   {:grid-template-columns (str "repeat(" cols ", minmax(0, 1fr))")
+                                    :grid-template-rows (str "repeat(" rows ", minmax(0, 1fr))")})}
          (map-indexed #(pane-view state %1 %2 widgets) (:panes state))]]
        [:main.conversation
       [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]

@@ -114,3 +114,7 @@
 .sidebar-resizer:hover, body.resizing-sidebar .sidebar-resizer { background: linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
 body.resizing-sidebar { cursor: col-resize; user-select: none; }
 @media (max-width: 760px) { .sidebar-resizer { display: none; } }
+/* Seven layouts: give each option room. */
+.layout-options { gap: .45rem; }
+.layout-option { padding: .45rem .5rem; border-radius: .5rem; }
+.layout-option:hover { background: var(--bg); }
