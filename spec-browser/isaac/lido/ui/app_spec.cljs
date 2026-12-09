@@ -225,6 +225,13 @@
   (it "opens a conversation at the bottom"
     (should= true @harness/opened-bottom))
 
+  (it "a reload at a split URL loads every pane's session"
+    (let [opened (atom [])]
+      (with-redefs [sut/open-session! (fn [_ id] (swap! opened conj id))]
+        (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+        (sut/dispatch! {} [[:route/changed "/lido/sessions/harbor?panes=lido-beacon,harbor&layout=2"]]))
+      (should= #{"lido-beacon" "harbor"} (set @opened))))
+
   (it "loads earlier messages near the top without jumping"
     (should= "before=30" @harness/history-query)
     (should= "Older beacon report" (get-in @harness/history-state [:messages 0 :text]))

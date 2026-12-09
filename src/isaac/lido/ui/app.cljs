@@ -445,9 +445,14 @@
           (swap! stream-generation inc)
           (when @stream-retry (js/clearTimeout @stream-retry))
           (when @stream-reader (.cancel @stream-reader)))
-        (when (and (= :session/open (first route-action)) (:token after)
-                   (not (some #{(second route-action)} (map :current (remove #(= % (nth (or (:panes before) [before]) (or (:focused before) 0))) (or (:panes before) [before]))))))
-          (open-session! (:token after) (second route-action)))
+        (if (= :route/changed (first action))
+          ;; A URL can name several panes (a reload of a split view): load every one.
+          (when (:token after)
+            (doseq [id (distinct (keep :current (or (:panes after) [after])))]
+              (open-session! (:token after) id)))
+          (when (and (= :session/open (first route-action)) (:token after)
+                     (not (some #{(second route-action)} (map :current (remove #(= % (nth (or (:panes before) [before]) (or (:focused before) 0))) (or (:panes before) [before]))))))
+            (open-session! (:token after) (second route-action))))
         (when (= :command/pick (first action)) (focus-composer!))
         (when (= :session/open (first action)) (focus-composer!))
         (when (= :session/close (first action)) (focus-composer!))
