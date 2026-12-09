@@ -27,6 +27,12 @@
           :state (-> (split-state 6) (actions/apply-action [:pane/close 5] {}))}
          {:key "split-rail" :title "Split view: sidebar rail"
           :state (split-state 6 {:sidebar-collapsed? true})}
+         {:key "split-long-text" :title "Split view: long unbroken text"
+          :state (-> (split-state "3")
+                     (assoc-in [:panes 0 :messages]
+                               [{:role :user :text "Check /Users/cordelia/.isaac/sessions/lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a/transcript.ednl and https://beacon.example.com/lido/sessions/lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a?panes=a,b,c&layout=3"}
+                                {:role :assistant :text "Here it is:\n\n```\n2026-12-08T22:15:21.106599Z ERROR module/activation-failed marigold.beacon berth=:marigold/lantern Only one :marigold/lantern may be registered\n```\n\nThe id: `a-very-long-identifier-without-any-break-points-that-goes-on-and-on-and-on-forever`"}
+                                {:role :command :command "status" :text "Crew: cordelia   Model: sprint   Session: lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a   Tokens: 123456/200000"}]))}
          {:key "sidebar-wide" :title "Sidebar dragged wider"
           :state (split-state 2 {:sidebar-width 340})}
          {:key "account-open" :title "Account menu open (sidebar)"

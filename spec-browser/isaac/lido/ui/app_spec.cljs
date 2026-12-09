@@ -572,6 +572,19 @@
       (should (<= (.-clientWidth wrapper) (.-clientWidth (.querySelector el ".message.assistant"))))
       (.remove el)))
 
+  (it "a long unbroken string in the reader's own message wraps instead of widening the conversation"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                             :messages [{:role :user
+                                         :text "Check /Users/cordelia/.isaac/sessions/lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a/transcript.ednl now"}]))
+    (let [el (mounted)]
+      (.appendChild (.-body js/document) el)
+      (set! (.. el -style -width) "320px")
+      (let [bubble (.querySelector el ".message.user")
+            transcript (.querySelector el ".transcript")]
+        (should (<= (.-scrollWidth bubble) (.-clientWidth bubble)))
+        (should (<= (.-scrollWidth transcript) (.-clientWidth transcript))))
+      (.remove el)))
+
   (it "a running tool settles to success and clicking its card opens and closes the result"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :busy? true))
     (sut/stream-event! {:type "tool-call" :session "lido-beacon" :id "call-1" :tool "fs__grep" :summary "grep lettuce"})

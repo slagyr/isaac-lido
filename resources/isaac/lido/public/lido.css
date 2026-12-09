@@ -103,6 +103,8 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .menu-button { display: none; }
 .transcript { width: 100%; padding: 1.5rem max(1.5rem, calc((100% - 48rem) / 2)); }
 .message { border-radius: 18px; line-height: 1.6; padding: .55rem .9rem; }
+/* Long paths, URLs and hashes in any message break rather than widening the conversation. */
+.message { overflow-wrap: anywhere; }
 .message.user { background: var(--user-bubble); color: var(--ink); width: fit-content;
   max-width: min(85%, 36rem); border-bottom-right-radius: 4px; }
 .message.assistant { background: var(--panel); width: fit-content; max-width: 100%; border-bottom-left-radius: 4px; }
