@@ -57,12 +57,18 @@
     (:title session) (assoc :title (:title session))
     (get-in session [:origin :kind]) (assoc :comm (name (get-in session [:origin :kind])))))
 
+(defn- listed?
+  "Sub-agent sessions belong to the session that spawned them: Lido doesn't list them."
+  [session]
+  (not= "subagent" (some-> (get-in session [:origin :kind]) name)))
+
 (defn list-sessions
   ([session-store] (list-sessions session-store nil))
   ([session-store q]
    (let [q (some-> q str/trim not-empty str/lower-case)
          opened (when-not q (opened-ids))]
      (->> (store/list-sessions session-store)
+          (filter listed?)
           (filter (fn [{:keys [id title crew origin]}]
                     (if q
                       (some #(str/includes? (str/lower-case (str %)) q) [id title crew])
@@ -73,6 +79,7 @@
 
 (defn crew-sessions [session-store crew limit]
   (let [items (->> (store/list-sessions session-store)
+                   (filter listed?)
                    (filter #(= crew (some-> (:crew %) name)))
                    (sort-by (juxt :updated-at :id) #(compare %2 %1))
                    (take (inc limit)) vec)]
@@ -137,7 +144,7 @@
                                  timestamp (:updated-at session)]
                              (if (and crew timestamp (contains? (:crew config) crew))
                                (update result crew #(if (pos? (compare timestamp (or % ""))) timestamp %))
-                               result))) {} (if session-store (store/list-sessions session-store) []))]
+                               result))) {} (if session-store (filter listed? (store/list-sessions session-store)) []))]
      {:crews (->> (:crew config) keys (map name)
                   (sort-by (fn [crew] [(if (= crew (some-> (get-in config [:defaults :frequencies :crew]) name)) -1
                                          (if (get updated crew) 0 1))

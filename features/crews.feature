@@ -63,6 +63,26 @@ Feature: The crew sidebar
       | sessions.2.id   | "lido-beacon" |
       | sessions.0.crew | "cordelia"    |
 
+  Scenario: sub-agent sessions stay out of the crew lists and search
+    Given the following sessions exist:
+      | name        | crew     | origin.kind | updated-at           |
+      | lido-beacon | cordelia | lido        | 2026-12-01T10:00:00Z |
+      | scout-7     | cordelia | subagent    | 2026-12-03T10:00:00Z |
+    And the Isaac server is started
+    When the client sends GET "/lido/api/sessions?crew=cordelia"
+    Then the response status is 200
+    And the response JSON contains:
+      | path          | expected      |
+      | sessions.0.id | "lido-beacon" |
+    When the client sends GET "/lido/api/crews"
+    Then the response JSON contains:
+      | path             | expected               |
+      | updated.cordelia | "2026-12-01T10:00:00Z" |
+    When the client sends GET "/lido/api/sessions?q=e"
+    Then the response JSON contains:
+      | path          | expected      |
+      | sessions.0.id | "lido-beacon" |
+
   Scenario: a crew's list stops at five unless asked for more
     Given the following sessions exist:
       | name   | crew     | updated-at           |
