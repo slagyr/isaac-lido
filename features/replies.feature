@@ -113,3 +113,19 @@ Feature: Replies read like a page
       | code    | src/garden.clj |
       | td      | src/seeds.clj  |
       | td      | 7              |
+
+  @wip
+  Scenario: a code block inside a numbered list stays a code block and the list keeps counting
+    Given the page holds a reply from "cordelia":
+      """
+      1. Check the lantern:
+         ```
+         bb lantern --pier north
+         ```
+      2. Then log the fuel
+      """
+    When the page renders the conversation
+    Then the page shows:
+      | element | text                    |
+      | pre     | bb lantern --pier north |
+      | li      | Then log the fuel       |
