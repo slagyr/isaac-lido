@@ -144,14 +144,13 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
     background-image: radial-gradient(circle at 12% 18%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 76% 30%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 38% 55%, var(--star) 1px, transparent 2px); background-size: 220px 180px;
-    animation: twinkle 8s ease-in-out infinite alternate;
+    animation: twinkle 8s ease-in-out infinite alternate; }
 }
 :root[data-theme="dark"] .home:before { content: ''; position: absolute; inset: 0; opacity: .26; pointer-events: none;
     background-image: radial-gradient(circle at 12% 18%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 76% 30%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 38% 55%, var(--star) 1px, transparent 2px); background-size: 220px 180px;
-    animation: twinkle 8s ease-in-out infinite alternate;
-}
+    animation: twinkle 8s ease-in-out infinite alternate; }
 .thinking { padding: .3rem max(1.5rem, calc((100% - 48rem) / 2)); font-size: .9rem; }
 .dots { display: inline-flex; gap: 3px; align-items: center; }
 .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor;
