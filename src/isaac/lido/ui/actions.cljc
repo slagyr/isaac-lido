@@ -214,6 +214,8 @@
     :settings/crew (let [crew (not-empty (or (first _args) value))]
                      (assoc state :preferred-crew crew :new-crew (or crew (:host-crew state)) :picker? false
                             :crews (preferred-first (:crews state) (or crew (:host-crew state)))))
+    :settings/theme (let [theme (or (first _args) value)]
+                      (if (#{"light" "dark"} theme) (assoc state :theme theme) (dissoc state :theme)))
     :settings/loaded (assoc state :text (:text value) :icon (:icon value) :colors (:colors value))
     :stream/event (stream-event state value)
     :sessions/loaded (assoc state :sessions (or value []))

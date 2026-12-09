@@ -369,6 +369,11 @@
                                    :on {:click [[:settings/inside]]}}
           [:div.settings-heading [:h2 "Settings"]
            [:button.settings-close {:type "button" :aria-label "Close settings" :on {:click [[:settings/close]]}} "×"]]
+          [:label {:for "theme"} "Appearance"]
+          [:select {:id "theme" :aria-label "Appearance" :value (or (:theme state) "system")
+                    :on {:change [[:settings/theme]]}}
+           (for [[value label] [["system" "System"] ["light" "Light"] ["dark" "Dark"]]]
+             [:option {:replicant/key value :value value :selected (= value (or (:theme state) "system"))} label])]
           [:label {:for "preferred-crew"} "New sessions talk to"]
           [:select {:id "preferred-crew" :aria-label "New sessions talk to" :value (or (:preferred-crew state) "")
                     :on {:change [[:settings/crew]]}}

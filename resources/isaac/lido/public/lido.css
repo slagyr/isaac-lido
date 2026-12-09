@@ -140,11 +140,17 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
   border-radius: 2rem; font-size: .9rem; }
 .starters button:hover { border-color: var(--error); }
 @media (prefers-color-scheme: dark) {
-  .home:before { content: ''; position: absolute; inset: 0; opacity: .26; pointer-events: none;
+  :root:not([data-theme="light"]) .home:before { content: ''; position: absolute; inset: 0; opacity: .26; pointer-events: none;
     background-image: radial-gradient(circle at 12% 18%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 76% 30%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 38% 55%, var(--star) 1px, transparent 2px); background-size: 220px 180px;
-    animation: twinkle 8s ease-in-out infinite alternate; }
+    animation: twinkle 8s ease-in-out infinite alternate;
+}
+:root[data-theme="dark"] .home:before { content: ''; position: absolute; inset: 0; opacity: .26; pointer-events: none;
+    background-image: radial-gradient(circle at 12% 18%, var(--star) 1px, transparent 2px),
+      radial-gradient(circle at 76% 30%, var(--star) 1px, transparent 2px),
+      radial-gradient(circle at 38% 55%, var(--star) 1px, transparent 2px); background-size: 220px 180px;
+    animation: twinkle 8s ease-in-out infinite alternate;
 }
 .thinking { padding: .3rem max(1.5rem, calc((100% - 48rem) / 2)); font-size: .9rem; }
 .dots { display: inline-flex; gap: 3px; align-items: center; }
@@ -189,7 +195,11 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .reply-markdown > :first-child { margin-top: 0; }
 .reply-markdown > :last-child { margin-bottom: 0; }
 .reply-markdown pre { max-width: 100%; overflow: auto; padding: .6rem; margin: 0; border-radius: .5rem; background: var(--code-bg); }
-.reply-markdown code:not(pre code) { padding: .1em .25em; border-radius: .25em; background: var(--code-bg); }
+.reply-markdown code:not(pre code) { color: var(--md-code); }
+.reply-markdown h1 { color: var(--md-heading); }
+.reply-markdown h2 { color: color-mix(in srgb, var(--md-heading) 85%, var(--ink)); }
+.reply-markdown h3, .reply-markdown h4 { color: color-mix(in srgb, var(--md-heading) 65%, var(--muted)); }
+.reply-markdown strong { color: color-mix(in srgb, var(--ink) 85%, var(--accent)); }
 .reply-markdown a { color: var(--accent); }
 .reply-markdown .table-scroll { max-width: 100%; min-width: 0; overflow-x: auto; margin: .6rem 0; }
 .reply-markdown table { border-collapse: collapse; width: max-content; min-width: 100%; white-space: normal; }

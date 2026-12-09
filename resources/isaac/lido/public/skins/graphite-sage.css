@@ -29,9 +29,13 @@
   --shadow-menu: #00000033;
   --shadow-mobile: #00000044;
   --star: #FFFFFF;
+  --md-heading: #8A5A12;
+  --md-code: #3F7A5E;
+  color-scheme: light;
 }
+/* Dark follows the system unless the reader picked Light; a picked Dark always applies. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #141716;
     --sidebar: #1A1E1C;
     --panel: #212624;
@@ -61,5 +65,42 @@
     --shadow-menu: #00000033;
     --shadow-mobile: #00000044;
     --star: #E6EBE8;
+    --md-heading: #E2B86B;
+    --md-code: #7FC4A0;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+    --bg: #141716;
+    --sidebar: #1A1E1C;
+    --panel: #212624;
+    --ink: #E6EBE8;
+    --muted: #98A39D;
+    --line: #2F3633;
+    --accent: #7FC4A0;
+    --user-bubble: #2A302D;
+    --code-bg: #1A1E1C;
+    --error: #FF9B9B;
+    --crew-ink: #141716;
+    --crew-0: #8CC7A6;
+    --crew-1: #ADB9EB;
+    --crew-2: #D5B28A;
+    --crew-3: #CEB2DF;
+    --crew-4: #EFADC0;
+    --crew-5: #9CCFDF;
+    --crew-6: #BDCE9C;
+    --crew-7: #DAB5C6;
+    --tok-string: #F5A9C5;
+    --tok-comment: #A7DCA9;
+    --tok-number: #F9CF87;
+    --tok-keyword: #8DDDE6;
+    --diff-added: #A7DCA9;
+    --diff-removed: #F5A9C5;
+    --shadow-soft: #00000011;
+    --shadow-menu: #00000033;
+    --shadow-mobile: #00000044;
+    --star: #E6EBE8;
+    --md-heading: #E2B86B;
+    --md-code: #7FC4A0;
+    color-scheme: dark;
 }

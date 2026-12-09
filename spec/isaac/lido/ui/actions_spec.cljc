@@ -405,3 +405,12 @@
     (should= nil (:sidebar-width (-> sut/initial-state
                                      (sut/apply-action [:sidebar/width 300] {})
                                      (sut/apply-action [:sidebar/width-reset] {}))))))
+
+(describe "appearance"
+  (it "follows the system unless the reader picks light or dark"
+    (should= nil (:theme sut/initial-state))
+    (should= "dark" (:theme (sut/apply-action sut/initial-state [:settings/theme] {:value "dark"})))
+    (should= nil (:theme (-> sut/initial-state
+                             (sut/apply-action [:settings/theme] {:value "light"})
+                             (sut/apply-action [:settings/theme] {:value "system"}))))
+    (should= nil (:theme (sut/apply-action sut/initial-state [:settings/theme] {:value "purple"})))))

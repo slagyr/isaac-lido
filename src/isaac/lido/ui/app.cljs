@@ -26,7 +26,7 @@
     (catch :default _ nil)))
 
 (defn- persist-settings! [state]
-  (let [settings {:crew (:preferred-crew state)}]
+  (let [settings (cond-> {:crew (:preferred-crew state)} (:theme state) (assoc :theme (:theme state)))]
     (set! (.-cookie js/document)
           (str SETTINGS-COOKIE "=" (js/encodeURIComponent (js/JSON.stringify (clj->js settings)))
                "; Path=/lido; Max-Age=31536000; SameSite=Lax"
@@ -39,7 +39,8 @@
         crew (or (:crew cookie) legacy)]
     (when legacy (persist-settings! {:preferred-crew legacy}))
     (try (.removeItem js/localStorage CREW-KEY) (catch :default _ nil))
-    {:preferred-crew crew :new-crew crew}))
+    (cond-> {:preferred-crew crew :new-crew crew}
+      (#{"light" "dark"} (:theme cookie)) (assoc :theme (:theme cookie)))))
 
 (declare mounted-el)
 
@@ -306,6 +307,10 @@
       (.setAttribute link "rel" "icon")
       (.setAttribute link "href" href))
     (when-not icon (.appendChild (.-head js/document) link)))
+  (let [root (.-documentElement js/document)]
+    (if-let [theme (:theme state)]
+      (when (not= theme (.getAttribute root "data-theme")) (.setAttribute root "data-theme" theme))
+      (.removeAttribute root "data-theme")))
   (let [style (.. js/document -documentElement -style)]
     (doseq [name @applied-colors]
       (.removeProperty style (str "--" name)))
@@ -447,7 +452,7 @@
           (load-commands! (:token after) nil (:new-crew after)))
         (when (and (= :crews/loaded (first action)) (nil? (:current after)))
           (load-commands! (:token after) nil (:new-crew after)))
-        (when (= :settings/crew (first action))
+        (when (#{:settings/crew :settings/theme} (first action))
           (persist-settings! after))
         (when (= :title/edit (first action))
           (some-> @mounted-el (.querySelector "input.session-label") (.focus)))

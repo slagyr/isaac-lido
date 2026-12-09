@@ -21,6 +21,16 @@ Feature: The user menu and settings
       | element | text         |
       | option  | Host default |
 
+  Scenario: settings choose light, dark, or the system's appearance
+    Given the page has session "lido-beacon" open with "cordelia"
+    When the page applies the action [:settings/open]
+    Then the page shows:
+      | element | text   |
+      | label   | Appearance |
+      | option  | System |
+      | option  | Light  |
+      | option  | Dark   |
+
   Scenario: an open session names its crew in the top bar
     Given the page has session "lido-beacon" open with "cordelia"
     When the page renders the conversation

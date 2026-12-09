@@ -247,6 +247,17 @@
         (should= (str (js/Math.round (+ start 60))) (.getItem js/localStorage "isaac.lido/sidebar-width")))
       (.remove el)))
 
+  (it "the appearance setting sets the page's theme and is remembered"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (let [el (js/document.createElement "div")
+          root (.-documentElement js/document)]
+      (sut/mount-transcript! el)
+      (sut/dispatch! {} [[:settings/theme "dark"]])
+      (should= "dark" (.getAttribute root "data-theme"))
+      (should-contain "dark" (.-cookie js/document))
+      (sut/dispatch! {} [[:settings/theme "system"]])
+      (should= nil (.getAttribute root "data-theme"))))
+
   (it "loads earlier messages near the top without jumping"
     (should= "before=30" @harness/history-query)
     (should= "Older beacon report" (get-in @harness/history-state [:messages 0 :text]))
