@@ -12,7 +12,6 @@ Feature: A page that opens mid-turn knows the crew is working
       | model | echo             |
       | soul  | You are Cordelia |
 
-  @wip
   Scenario: a session with a turn running opens busy
     Given the following sessions exist:
       | name        | crew     |
@@ -33,7 +32,6 @@ Feature: A page that opens mid-turn knows the crew is working
       | path | expected |
       | busy | true     |
 
-  @wip
   Scenario: an idle session opens not busy
     Given the following sessions exist:
       | name        | crew     |
@@ -44,7 +42,6 @@ Feature: A page that opens mid-turn knows the crew is working
       | path | expected |
       | busy | false    |
 
-  @wip
   Scenario: a page that opens a busy session shows the crew working
     When the page applies the action [:session/loaded] with:
       """

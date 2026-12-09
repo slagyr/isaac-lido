@@ -26,10 +26,13 @@
 
 ;; Shared session fixtures predate child sessions: retain their real store creation,
 ;; then fill the child metadata from the same row in the same feature filesystem.
+;; Seeded sessions start idle: a turn an earlier scenario left running (the
+;; process-wide in-flight registry outlives its root) must not mark them busy.
 (let [original session-steps/sessions-exist]
   (alter-var-root #'session-steps/sessions-exist
     (constantly
       (fn [table]
+        (reset! @#'store/in-flight* {})
         (original table)
         (nexus/-with-nested-nexus {:fs (or (g/get :mem-fs) (nexus/get :fs) (fs/real-fs))}
           (doseq [row (:rows table)

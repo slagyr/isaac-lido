@@ -272,7 +272,7 @@
                                 (update :messages #(into (vec (:messages value)) %))
                                 (assoc :session/before (:before value) :session/history-loading? false))
     :session/history-failed (assoc state :session/history-loading? false)
-    :session/loaded (assoc state :messages (:messages value) :session/before (:before value)
+    :session/loaded (assoc state :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
                            :session/history-loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                            :open-crew (:crew value))

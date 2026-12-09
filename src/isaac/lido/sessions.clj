@@ -161,7 +161,8 @@
       (remember-opened! id)
       (merge (session-view session-store session)
              (message-page (store/chronicle-transcript session-store id) options)
-             {:subagents (subagents session-store id)})))))
+             {:subagents (subagents session-store id)
+              :busy (boolean (store/in-flight-anywhere? id))})))))
 
 (defn rename-session! [session-store id title]
   (when-let [session (store/get-session session-store id)]

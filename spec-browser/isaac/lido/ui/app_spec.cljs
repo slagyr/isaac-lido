@@ -344,6 +344,15 @@
       (should= 1 (.-length (.querySelectorAll el ".message.ack")))
       (should= "On it." (text-of el ".message.ack em"))))
 
+  (it "shows the working indicator after reopening mid-turn and clears it at turn end"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (swap! sut/store actions/apply-action [:session/open "lido-beacon"] {})
+    (swap! sut/store actions/apply-action [:session/loaded]
+           {:value {:crew "cordelia" :messages [] :busy true}})
+    (should= "Cordelia is working" (text-of (mounted) ".thinking .status-crew"))
+    (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
+    (should= nil (text-of (mounted) ".thinking .status-crew")))
+
   (it "sends the user's message and displays live chatter, a tool, and the settled reply"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :draft "Ahoy"))
     (sut/dispatch! {} [[:message/send]])
