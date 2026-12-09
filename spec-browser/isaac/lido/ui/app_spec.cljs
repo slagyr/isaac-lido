@@ -74,8 +74,8 @@
       (should= "Yesterday · 12:58 PM" (text-of el ".day-divider"))))
 
   (it "formats the same instant in the browser and JVM conventions"
-    (should= "Dec 7, 12:58 PM"
-             (timestamps/full-time "2026-12-07T19:58:00Z" "America/Denver")))
+    (should= "12:58 PM" (timestamps/time-label "2026-12-07T19:58:00Z" "America/Denver"))
+    (should= "Dec 7" (timestamps/day-text "2026-12-07T19:58:00Z" 1797500000000 "America/Denver")))
 
   (it "keeps the first crew close to the header and the first session close to New session"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia"]
@@ -416,20 +416,6 @@
     (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Done."})
     (should= nil (.querySelector (mounted) ".thinking .ack-line"))
     (should= "On it." (text-of (mounted) ".message.ack em")))
-
-  (it "identifies the replying model in its bubble tooltip"
-    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
-    (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Lit"})
-    (sut/stream-event! {:type "turn-end" :session "lido-beacon" :model "echo"})
-    (should= "Answered by echo" (.getAttribute (.querySelector (mounted) ".message.assistant") "title")))
-
-  (it "adds the routed reason to the reply bubble tooltip"
-    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))
-    (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Lit"})
-    (sut/stream-event! {:type "turn-end" :session "lido-beacon" :model "echo"
-                        :dispatch "routed" :reason "a plain question"})
-    (should= "Answered by echo · a plain question"
-             (.getAttribute (.querySelector (mounted) ".message.assistant") "title")))
 
   (it "shows a muted compaction note without displaying success"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"))

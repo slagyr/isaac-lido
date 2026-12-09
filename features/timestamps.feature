@@ -2,8 +2,9 @@ Feature: Timestamps in the conversation
   Every message carries the time it was written, in UTC (`at`, ending in Z).
   The page shows times in the reader's time zone: a divider when the day
   changes ("Today · 12:58 PM"), a time label when a message comes more
-  than 10 minutes after the one before, and the full time on hover. Tool
-  runs, acks and notes take a time but get no label of their own. Day
+  than 10 minutes after the one before. Nothing pops up on hover: it would
+  cover what the reader is reading. Tool runs, acks and notes take a time
+  but get no label of their own. Day
   names follow the page's clock, so "Today" becomes "Yesterday" at the
   reader's midnight without a reload; within a week the divider names the
   weekday, after that the date. Page scenarios render Lido's views

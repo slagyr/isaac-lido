@@ -48,7 +48,3 @@
 
 (defn time-label [at zone]
   (time-text (parts (millis at) zone)))
-
-(defn full-time [at zone]
-  (let [date (parts (millis at) zone)]
-    (str (date-text date false) ", " (time-text date))))

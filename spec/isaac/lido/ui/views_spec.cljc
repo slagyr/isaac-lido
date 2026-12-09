@@ -95,15 +95,15 @@
       (should= 1 (count (filter #(and (vector? %) (= :div.time-label (first %)))
                                 (tree-seq #(or (vector? %) (seq? %)) seq tree))))))
 
-  (it "shows a full hover time and appends the model note only to replies"
+  (it "puts no hover text on messages, which would cover what the reader is reading"
     (let [tree (sut/transcript {:messages [{:role :user :text "Ahoy" :at "2026-12-07T19:58:00Z"}
                                           {:role :assistant :text "Lit" :model "sprint" :reason "quick lookup"
                                            :at "2026-12-07T19:59:00Z"}]
                                 :time-zone "America/Denver" :now 1796679000000})
           messages (filter #(and (vector? %) (= :div.message (first %)))
                            (tree-seq #(or (vector? %) (seq? %)) seq tree))]
-      (should= "Dec 7, 12:58 PM" (get-in (first messages) [1 :title]))
-      (should= "Dec 7, 12:59 PM · Answered by sprint · quick lookup" (get-in (second messages) [1 :title]))))
+      (should= 2 (count messages))
+      (should= [nil nil] (map #(get-in % [1 :title]) messages))))
 
   (it "shows tool status and results in a card"
     (let [tree (sut/transcript {:open-runs #{"call-1" "1"} :messages [{:role :tool :id "call-1" :tool "fs__grep"

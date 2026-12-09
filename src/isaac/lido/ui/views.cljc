@@ -140,9 +140,8 @@
       (into [:code] (markdown/highlight result "clojure"))
       :else result)))
 
-(defn- tool-row [{:keys [id tool summary status result open? at]} zone]
-  [:li.tool-call (cond-> {:replicant/key (or id summary) :class (when (= status "error") "failed")}
-                   at (assoc :title (timestamps/full-time at zone)))
+(defn- tool-row [{:keys [id tool summary status result open?]}]
+  [:li.tool-call {:replicant/key (or id summary) :class (when (= status "error") "failed")}
    [:button.tool-head {:type "button" :on {:click [[:tool/toggle id]]} :aria-expanded (boolean open?)}
     [:span.tool-summary (or summary tool)]
     (case status
@@ -154,7 +153,7 @@
                  [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
                 [:pre (tool-output tool status result)]])])
 
-(defn- tool-run [run {:keys [open-runs time-zone]}]
+(defn- tool-run [run {:keys [open-runs]}]
   (let [id (:id (first run))
         count-tools (count run)
         open? (or (contains? open-runs id) (some #(= "error" (:status %)) run))
@@ -162,31 +161,25 @@
         preview (str/join ", " (take 2 summaries))
         label (str (if open? "▾ " "▸ ") count-tools " " (if (= 1 count-tools) "tool" "tools")
                    ": " preview (when (> count-tools 2) ", …"))]
-    [:div.tool-run-group (cond-> {} (:at (first run)) (assoc :title (timestamps/full-time (:at (first run)) (or time-zone "UTC"))))
+    [:div.tool-run-group
        [:button.tool-run {:type "button" :on {:click [[:tool-run/toggle id]]} :aria-expanded (boolean open?)}
         label (when (some #(nil? (:status %)) run)
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
-       (when open? [:ul.tool-calls (map #(tool-row % (or time-zone "UTC")) run)])]))
+       (when open? [:ul.tool-calls (map tool-row run)])]))
 
-(defn- message-node [{:keys [role text pending? at model reason] :as message} session-crew zone]
-  (let [title (when at (timestamps/full-time at zone))]
-    (cond
-      (= :ack (keyword role))
-      [:div.message.ack (cond-> {:style {:color (crew-color session-crew)}} title (assoc :title title))
-       (avatar session-crew) [:em text]]
-      (= :command (keyword role))
-      [:div.message.command (cond-> {} title (assoc :title title))
-       [:span.command-label (str "/" (:command message))]
-       [:pre.command-output text]]
-      (= :note (keyword role)) [:div.message.note (cond-> {} title (assoc :title title)) text]
-      :else [:div.message (cond-> {:class (name role)}
-                            title (assoc :title (str title (when (and (= :assistant (keyword role)) model)
-                                                           (str " · Answered by " model
-                                                                (when reason (str " · " reason))))))
-                            (and (not title) (= :assistant (keyword role)) model)
-                            (assoc :title (str "Answered by " model (when reason (str " · " reason)))))
-             (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
-             (when pending? [:span.caret {:aria-hidden "true"} "▍"])])))
+(defn- message-node [{:keys [role text pending?] :as message} session-crew]
+  (cond
+    (= :ack (keyword role))
+    [:div.message.ack {:style {:color (crew-color session-crew)}}
+     (avatar session-crew) [:em text]]
+    (= :command (keyword role))
+    [:div.message.command
+     [:span.command-label (str "/" (:command message))]
+     [:pre.command-output text]]
+    (= :note (keyword role)) [:div.message.note text]
+    :else [:div.message {:class (name role)}
+           (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
+           (when pending? [:span.caret {:aria-hidden "true"} "▍"])]))
 
 (defn- transcript-units [messages]
   (mapcat (fn [run] (if (= :tool (keyword (:role (first run)))) [run] (map vector run)))
@@ -218,7 +211,7 @@
                            :else [])
                node (if (= :tool (keyword (:role message)))
                       (tool-run unit state)
-                      (message-node message session-crew zone))]
+                      (message-node message session-crew))]
            (recur (next units) (last unit) (into out (conj (vec marks) node))))
          out)))))
 
