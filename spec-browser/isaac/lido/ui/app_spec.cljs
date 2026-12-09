@@ -581,8 +581,11 @@
       (set! (.. el -style -width) "320px")
       (let [bubble (.querySelector el ".message.user")
             transcript (.querySelector el ".transcript")]
-        (should (<= (.-scrollWidth bubble) (.-clientWidth bubble)))
-        (should (<= (.-scrollWidth transcript) (.-clientWidth transcript))))
+        ;; within a pixel: Linux fonts round sub-pixel widths up
+        (should= true (or (<= (.-scrollWidth bubble) (inc (.-clientWidth bubble)))
+                          [:bubble (.-scrollWidth bubble) (.-clientWidth bubble)]))
+        (should= true (or (<= (.-scrollWidth transcript) (inc (.-clientWidth transcript)))
+                          [:transcript (.-scrollWidth transcript) (.-clientWidth transcript)])))
       (.remove el)))
 
   (it "a running tool settles to success and clicking its card opens and closes the result"
