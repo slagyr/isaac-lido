@@ -262,7 +262,9 @@
     (should= "before=30" @harness/history-query)
     (should= "Older beacon report" (get-in @harness/history-state [:messages 0 :text]))
     (should= nil (:session/before @harness/history-state))
-    (should= @harness/history-offset @harness/history-restored-offset)
+    ;; within a pixel: restoring scrollTop rounds to device pixels (Linux lands 1px off)
+    (should= true (or (<= (js/Math.abs (- @harness/history-offset @harness/history-restored-offset)) 1)
+                      [@harness/history-offset @harness/history-restored-offset]))
     (should= "Start of the session" @harness/history-start-label))
 
   (it "shows sign-in when no token is stored"
