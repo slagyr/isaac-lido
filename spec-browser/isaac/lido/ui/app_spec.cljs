@@ -575,10 +575,11 @@
   (it "a long unbroken string in the reader's own message wraps instead of widening the conversation"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
                              :messages [{:role :user
-                                         :text "Check /Users/cordelia/.isaac/sessions/lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a/transcript.ednl now"}]))
+                                         ;; no hyphens or spaces: nowhere a line may normally break
+                                         :text (str "Check " (apply str (repeat 12 "6ba89b431cdc41219ac8ebf6fe8aeb6a")) " now")}]))
     (let [el (mounted)]
       (.appendChild (.-body js/document) el)
-      (set! (.. el -style -width) "320px")
+      (set! (.. el -style -width) "900px")
       (let [bubble (.querySelector el ".message.user")
             transcript (.querySelector el ".transcript")]
         ;; within a pixel: Linux fonts round sub-pixel widths up
