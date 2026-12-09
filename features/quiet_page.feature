@@ -22,15 +22,11 @@ Feature: A quieter page
       | text.starters.0 | "What did the crew get done today?"    |
       | text.starters.1 | "Anything waiting on me?"              |
       | text.starters.2 | "Surprise me"                          |
-      | text.thinking.0 | "{crew} is working…"                   |
-      | text.thinking.1 | "{crew} is thinking…"                  |
-      | text.thinking.2 | "{crew} is looking around…"            |
 
   Scenario: the host's text replaces the defaults it names
     Given config:
       | lido.text.title       | Galley                         |
       | lido.text.placeholder | What's cooking?                |
-      | lido.text.thinking    | ["{crew} is stirring the pot…"] |
     And the Isaac server is started
     When the client sends GET "/lido/api/settings"
     Then the response status is 200
@@ -38,7 +34,6 @@ Feature: A quieter page
       | path             | expected                         |
       | text.title       | "Galley"                         |
       | text.placeholder | "What's cooking?"                |
-      | text.thinking.0  | "{crew} is stirring the pot…"    |
       | text.greeting    | "Good {part-of-day}"             |
 
   Scenario: consecutive tool calls fold into one collapsed line

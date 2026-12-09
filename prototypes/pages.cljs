@@ -17,11 +17,11 @@
   [(assoc f/question :at (at 92)) (assoc f/ack :at (at 92))
    {:role :assistant :text "Checking the beacon log first." :at (at 91)}
    (assoc f/read-call :at (at 91)) (assoc f/grep-call :at (at 91))
-   {:role :assistant :text f/short-reply :model "sprint" :reason "quick lookup" :at (at 90)}
+   {:role :assistant :text f/short-reply :model "sprint" :reason "quick lookup" :tokens 18342 :at (at 90)}
    {:role :user :text "And the north pier lantern?" :at (at 88)}
-   {:role :assistant :text "Lit, but its fuel is at 20%. I'd refill it before dusk." :model "sprint" :at (at 87)}
+   {:role :assistant :text "Lit, but its fuel is at 20%. I'd refill it before dusk." :model "sprint" :tokens 4210 :at (at 87)}
    {:role :user :text "Refill it, then log the fuel." :at (at 41)}
-   {:role :assistant :text "Done: north lantern refilled, fuel logged at 100%." :model "sprint" :at (at 40)}])
+   {:role :assistant :text "Done: north lantern refilled, fuel logged at 100%." :model "sprint" :tokens 26877 :at (at 40)}])
 (def across-days
   [{:role :user :text "Is the fog horn working?" :at (at (+ 1440 230))}
    {:role :assistant :text "Yes. Tested at 4:05, all three blasts clear." :model "sprint" :at (at (+ 1440 229))}
@@ -29,7 +29,7 @@
    {:role :assistant :text "Quiet night. The beacon stayed lit and the ferry docked on time." :model "sprint" :at (at 399)}])
 (def older
   [{:role :user :text "Start the spring seed order." :at (at (* 1440 9))}
-   {:role :assistant :text "Started: 12 varieties, ready for your review." :model "scholar" :at (at (* 1440 9))}
+   {:role :assistant :text "Started: 12 varieties, ready for your review." :model "scholar" :tokens 1204511 :at (at (- (* 1440 9) 13))}
    {:role :user :text "Approve the seed order." :at (at (+ (* 1440 3) 300))}
    {:role :assistant :text "Approved and sent." :model "sprint" :at (at (+ (* 1440 3) 299))}
    {:role :user :text "Did the seeds arrive?" :at (at 15)}
@@ -117,11 +117,15 @@
       :state (f/open [{:role :assistant :text "| File | Owner | Last updated | Status | Description |\n| --- | --- | --- | --- | --- |\n| `src/marigold/beacon.clj` | cordelia | 2026-12-08 | ready | Beacon switch and fuel state |\n| `src/marigold/tender.clj` | atticus | 2026-12-07 | pending | Dusk alert and lantern schedule |"}])}]}
 
    {:id "working" :group "Conversation" :label "Working"
-    :lede "The line under the conversation while the crew works: a playful line, or the ack once it arrives."
+    :lede "The line under the conversation while the crew works: \"<Crew> is working\" (or its ack, once it sends one) and how long the turn has run, counting up each second."
     :view :thinking
     :sections
-    [{:title "Before the ack" :state (f/open [f/question] {:busy? true})}
-     {:title "With the ack" :state (f/open [f/question] {:busy? true :ack (:text f/ack)})}]}
+    [{:title "Just sent" :state (f/open [f/question] {:busy? true :now ts-now :turn-started-at (- ts-now 3000)})}
+     {:title "With the ack" :state (f/open [f/question] {:busy? true :ack (:text f/ack) :now ts-now :turn-started-at (- ts-now 9000)})}
+     {:title "A long turn"
+      :state (f/open [f/question f/ack f/read-call f/running-call] {:busy? true :ack (:text f/ack) :now ts-now :turn-started-at (- ts-now 74000)})}
+     {:title "Over an hour"
+      :state (f/open [f/question f/read-call f/running-call] {:busy? true :now ts-now :turn-started-at (- ts-now 3790000)})}]}
 
    {:id "composer" :group "Page" :label "Composer"
     :lede "Writing to the crew selected in the sidebar."
@@ -187,7 +191,7 @@
      {:title "A refused token" :state (f/state {:token nil :auth-message "That token was refused."})}]}
 
    {:id "timestamps" :group "Conversation" :label "Timestamps"
-    :lede "No dividers, labels or hover popups. A turn's final reply ends with a small line: its time and the model that wrote it. Today shows the time alone; earlier days add Yesterday, the weekday within a week, or the date. Times show in the reader's time zone. Replies written mid-turn, tool runs, acks and notes get no line."
+    :lede "No dividers, labels or hover popups. A turn's final reply ends with a small line: its time, the model that wrote it, how long the turn took (from the reader's message) and the tokens it used. Today shows the time alone; earlier days add Yesterday, the weekday within a week, or the date. Times show in the reader's time zone. Replies written mid-turn, tool runs, acks and notes get no line."
     :view :transcript
     :sections
     [{:title "A conversation today" :meta "Only each turn's final reply gets a line; \"Checking the beacon log first.\" is written mid-turn, so it gets none."

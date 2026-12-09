@@ -186,11 +186,15 @@
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
        (when open? [:ul.tool-calls (map tool-row run)])]))
 
-(defn- reply-meta [{:keys [at model]} zone now]
+(defn- reply-meta [{:keys [at model tokens]} zone now asked-at]
   (when model
-    [:div.reply-meta (str (when at (str (timestamps/meta-time at now zone) " · ")) model)]))
+    [:div.reply-meta
+     (str/join " · " (remove nil? [(when at (timestamps/meta-time at now zone))
+                                   model
+                                   (when (and at asked-at) (timestamps/duration-text (- (timestamps/millis at) (timestamps/millis asked-at))))
+                                   (when (and tokens (pos? tokens)) (timestamps/tokens-text tokens))]))]))
 
-(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now]
+(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now asked-at]
   (cond
     (= :ack (keyword role))
     [:div.message.ack {:style {:color (crew-color session-crew)}}
@@ -203,7 +207,7 @@
     :else [:div.message {:class (name role)}
            (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
            (when pending? [:span.caret {:aria-hidden "true"} "▍"])
-           (when (and (= :assistant (keyword role)) (not pending?)) (reply-meta message zone now))]))
+           (when (and (= :assistant (keyword role)) (not pending?)) (reply-meta message zone now asked-at))]))
 
 (defn- transcript-units [messages]
   (mapcat (fn [run] (if (= :tool (keyword (:role (first run)))) [run] (map vector run)))
@@ -220,10 +224,17 @@
      (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
      (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
        [:div.session-start "Start of the session"]) ]
-     (for [unit (transcript-units messages)]
-       (if (= :tool (keyword (:role (first unit))))
-         (tool-run unit state)
-         (message-node (first unit) session-crew zone now))))))
+     ;; A turn runs from the reader's message to the reply that names its model.
+     (loop [units (seq (transcript-units messages)) asked-at nil out []]
+       (if-let [unit (first units)]
+         (let [message (first unit)
+               role (keyword (:role message))]
+           (recur (next units)
+                  (if (= :user role) (:at message) asked-at)
+                  (conj out (if (= :tool role)
+                              (tool-run unit state)
+                              (message-node message session-crew zone now asked-at)))))
+         out)))))
 
 (defn- crew-pill [{:keys [new-crew crews picker?]}]
   [:div.crew-choice
@@ -280,8 +291,7 @@
 (def DEFAULT-TEXT
   {:title "Isaac" :greeting "Good {part-of-day}"
    :empty-line "{crew} is here. What's on your mind?"
-   :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
-   :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
+   :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]})
 
 (defn- text-setting [state key]
   (get (:text state) key (get DEFAULT-TEXT key)))
@@ -310,14 +320,17 @@
       (for [prompt (text-setting state :starters)]
         [:button {:replicant/key prompt :type "button" :on {:click [[:starter/send prompt]]}} prompt])]]))
 
-(defn- thinking [state]
+(defn- thinking
+  "While the crew works: the crew's ack once it sends one, else \"<Crew> is
+   working\", then how long the turn has run, counting up each second."
+  [{:keys [now turn-started-at ack] :as state}]
   (let [crew (or (:session-crew state) (:new-crew state) "The crew")
-        lines (text-setting state :thinking)
-        index (mod (quot (or (:now state) 0) 4000) (count lines))]
+        elapsed (when (and now turn-started-at) (timestamps/duration-text (- now turn-started-at)))]
     [:div.thinking {:style {:color (crew-color crew)} :role "status"}
      [:span.dots {:aria-hidden "true"} [:i] [:i] [:i]]
-     " " (if-let [ack (:ack state)] [:span.ack-line ack]
-           [:span.playful (interpolate (nth lines index) {:crew (str/capitalize crew)})])]))
+     [:span.status-text
+      (if ack [:span.ack-line ack] [:span.status-crew (str (str/capitalize crew) " is working")])
+      (when elapsed [:span.status-elapsed " · " elapsed])]]))
 
 (defn- settings-sheet [state]
   [:div.settings-backdrop {:on {:click [[:settings/close]]}}

@@ -1,5 +1,5 @@
 {:id       :isaac.lido
- :version  "0.1.20"
+ :version  "0.1.21"
  :builtin? true
  :factory  isaac.foundation.module.protocol/module
  :handbook "isaac/lido/handbook.md"
@@ -24,8 +24,7 @@
                                            :text {:type :map
                                            :schema {:title {:type :string} :greeting {:type :string}
                                                     :empty-line {:type :string} :placeholder {:type :string}
-                                                    :starters {:type :seq :spec {:type :string}}
-                                                    :thinking {:type :seq :spec {:type :string}}}}}}}}
+                                                    :starters {:type :seq :spec {:type :string}}}}}}}}
 
  :isaac.agent/comm {:lido {:namespace isaac.lido.comm}}
 

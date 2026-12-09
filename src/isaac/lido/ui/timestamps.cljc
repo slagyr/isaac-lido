@@ -55,3 +55,23 @@
   (let [day (day-text at now zone)
         time (time-label at zone)]
     (if (= "Today" day) time (str day " " time))))
+
+(defn duration-text
+  "A span of milliseconds, short: 42s, 3m 10s, 1h 4m."
+  [ms]
+  (let [secs (max 0 (quot (long ms) 1000))
+        h (quot secs 3600) m (quot (mod secs 3600) 60) s (mod secs 60)]
+    (cond (pos? h) (str h "h" (when (pos? m) (str " " m "m")))
+          (pos? m) (str m "m" (when (pos? s) (str " " s "s")))
+          :else (str s "s"))))
+
+(defn tokens-text
+  "A token count, short: 850 tokens, 1.2k tokens, 18k tokens, 1.4M tokens."
+  [n]
+  (let [one-decimal (fn [x] (let [r (/ (Math/round (* 10.0 x)) 10.0)]
+                              (if (== r (Math/floor r)) (str (long r)) (str r))))]
+    (str (cond (>= n 1000000) (str (one-decimal (/ n 1000000.0)) "M")
+               (>= n 10000) (str (Math/round (/ n 1000.0)) "k")
+               (>= n 1000) (str (one-decimal (/ n 1000.0)) "k")
+               :else (str n))
+         " tokens")))

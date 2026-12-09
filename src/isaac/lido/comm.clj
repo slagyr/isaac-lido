@@ -58,6 +58,13 @@
 (defn- emit! [publish event]
   (publish (assoc event :at (str (java.time.Instant/now)))))
 
+(defn turn-tokens
+  "The tokens a turn used, prompt plus output, when its result reports usage."
+  [result]
+  (let [{:keys [prompt-tokens output-tokens]} (:usage result)
+        total (+ (or prompt-tokens 0) (or output-tokens 0))]
+    (when (pos? total) total)))
+
 (deftype LidoComm [publish])
 
 (extend LidoComm comm/Comm
@@ -84,6 +91,7 @@
                          (emit! (.-publish this)
                           (cond-> {:type "turn-end" :session session}
                             (:model result) (assoc :model (:model result))
+                            (turn-tokens result) (assoc :tokens (turn-tokens result))
                             (get-in result [:dispatch :model])
                             (assoc :dispatch "routed" :reason (get-in result [:dispatch :reason]))
                             (get-in result [:dispatch :fallback])

@@ -58,7 +58,6 @@ returns the effective text map. Missing keys use the built-in defaults:
 | `config:lido.text.empty-line` | `{crew} is here. What's on your mind?` | Crew name |
 | `config:lido.text.placeholder` | none (a `❯` prompt only) | Composer |
 | `config:lido.text.starters` | `["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]` | Starter prompts |
-| `config:lido.text.thinking` | `["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]` | Crew name |
 
 For example: `{:lido {:text {:title "Galley" :placeholder "What's cooking?"}}}`.
 
@@ -121,8 +120,8 @@ server answers `202` as soon as it starts the turn; it does not wait for the
 model. The page reads a single authenticated `GET /lido/api/events` stream
 (`application/x-ndjson`) shared by all its open pages. Each line is a JSON
 object. `turn-start` marks the start; a `dispatch/ack` bulletin shows the
-crew’s short italic acknowledgement beside its avatar, replacing the playful
-thinking line while the wave continues. It stays visible for this page visit
+crew’s short italic acknowledgement beside its avatar, replacing "<Crew> is
+working" on the working line, which also counts the turn's time up each second. It stays visible for this page visit
 but is not saved to the chronicle. Compaction start shows a quiet note;
 compaction failure shows its text. Other bulletins are ignored by the page.
 `chatter` grows a pending assistant

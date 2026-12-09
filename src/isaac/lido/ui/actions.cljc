@@ -42,13 +42,14 @@
   [state]
   (update state :messages (fn [messages] (mapv #(dissoc % :pending?) messages))))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command subagent label]}]
+(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command subagent label tokens]}]
   (if (not= session (:current state))
     state
     (let [state (if (= false (:transcript/pinned? state))
                   (assoc state :transcript/new-messages? true) state)]
       (case type
-      "turn-start" (assoc state :busy? true :ack nil :subagents [])
+      "turn-start" (cond-> (assoc state :busy? true :ack nil :subagents [])
+                     (not (:busy? state)) (assoc :turn-started-at (:now state)))
       "subagent" (if (and subagent label (#{"running" "done" "failed"} status))
                    (let [chip {:id subagent :label label :status status}
                          chips (vec (or (:subagents state) []))
@@ -81,6 +82,7 @@
                    (update :messages (fn [messages]
                                        (conj (pop messages)
                                              (cond-> (assoc (last messages) :model model)
+                                               (and (number? tokens) (pos? tokens)) (assoc :tokens tokens)
                                                (and (= "routed" dispatch) reason) (assoc :reason reason))))))
       state))))
 
@@ -218,7 +220,7 @@
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
     :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
                     (-> (assoc state :draft "" :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil
-                               :transcript/pinned? true :transcript/new-messages? false :subagents [])
+                               :transcript/pinned? true :transcript/new-messages? false :subagents [] :turn-started-at (:now state))
                         (update :messages conj (cond-> {:role :user :text (:draft state)}
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
                                                                             :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z")))))) state)

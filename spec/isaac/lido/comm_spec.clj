@@ -31,6 +31,13 @@
       (protocol/on-turn-end channel "beacon" {:model "echo"})
       (should= [{:type "turn-end" :session "beacon" :model "echo"}] (without-at @events))))
 
+  (it "counts the turn's tokens, prompt plus output, when its result reports usage"
+    (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+      (protocol/on-turn-end channel "beacon" {:model "echo" :usage {:prompt-tokens 18000 :output-tokens 342}})
+      (protocol/on-turn-end channel "beacon" {:model "echo" :usage {:prompt-tokens 0 :output-tokens 0}})
+      (should= [{:type "turn-end" :session "beacon" :model "echo" :tokens 18342}
+                {:type "turn-end" :session "beacon" :model "echo"}] (without-at @events))))
+
   (it "names the routed model and the dispatcher reason"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (protocol/on-turn-end channel "beacon" {:model "echo" :dispatch {:model "echo" :reason "a plain question"}})

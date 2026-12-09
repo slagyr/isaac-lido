@@ -22,6 +22,7 @@ Feature: A page that opens mid-turn knows the crew is working
       | text | Lit and steady. | echo  |
     And grover holds its next reply for 1500 ms
     And the Isaac server is started
+    And the client opens the Lido event stream
     When the client sends POST "/lido/api/sessions/lido-beacon/messages" with body:
       """
       {"text": "Is the beacon lit?"}
@@ -50,5 +51,5 @@ Feature: A page that opens mid-turn knows the crew is working
       {:crew "cordelia" :messages [] :busy true}
       """
     Then the page shows:
-      | element       | text                 |
-      | span.playful  | Cordelia is working… |
+      | element          | text                |
+      | span.status-crew | Cordelia is working |

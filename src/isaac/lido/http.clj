@@ -87,8 +87,7 @@
 (def DEFAULT-TEXT
   {:title "Isaac" :greeting "Good {part-of-day}"
    :empty-line "{crew} is here. What's on your mind?"
-   :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]
-   :thinking ["{crew} is working…" "{crew} is thinking…" "{crew} is looking around…"]})
+   :starters ["What did the crew get done today?" "Anything waiting on me?" "Surprise me"]})
 
 (defn- branding-config [request]
   (:lido (or (:config request) (config/snapshot "Lido HTTP request entry"))))

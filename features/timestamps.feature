@@ -1,8 +1,9 @@
 Feature: Timestamps in the conversation
   Every message carries the time it was written, in UTC (`at`, ending in Z).
   The final reply of each turn ends with a small line: when it was written,
-  in the reader's time zone, and the model that wrote it ("1:50 PM ·
-  sprint"). Today shows the time alone; earlier days add "Yesterday", the
+  in the reader's time zone, the model that wrote it, how long the turn took
+  from the reader's message, and the tokens it used ("1:50 PM · sprint · 1m
+  · 18k tokens"). Today shows the time alone; earlier days add "Yesterday", the
   weekday within a week, or the date, and the day follows the page's clock
   without a reload. Only the final reply records its model, so replies
   written mid-turn get no line. Nothing pops up on hover: it would cover
@@ -63,17 +64,17 @@ Feature: Timestamps in the conversation
       1796679000000
       """
     And the page holds the messages:
-      | role      | text                      | model  | at                   |
-      | user      | Is the beacon lit?        |        | 2026-12-07T19:58:00Z |
-      | assistant | Checking the log first.   |        | 2026-12-07T19:58:10Z |
-      | assistant | Lit and steady.           | sprint | 2026-12-07T19:59:00Z |
-      | user      | Refill the north lantern. |        | 2026-12-07T20:49:00Z |
-      | assistant | Refilled.                 | sprint | 2026-12-07T20:50:00Z |
+      | role      | text                      | model  | tokens | at                   |
+      | user      | Is the beacon lit?        |        |        | 2026-12-07T19:58:00Z |
+      | assistant | Checking the log first.   |        |        | 2026-12-07T19:58:10Z |
+      | assistant | Lit and steady.           | sprint | 18342  | 2026-12-07T19:59:30Z |
+      | user      | Refill the north lantern. |        |        | 2026-12-07T20:49:00Z |
+      | assistant | Refilled.                 | sprint | 4210   | 2026-12-07T21:52:05Z |
     When the page renders the conversation
     Then the page shows:
-      | element        | text              |
-      | div.reply-meta | 12:59 PM · sprint |
-      | div.reply-meta | 1:50 PM · sprint  |
+      | element        | text                                    |
+      | div.reply-meta | 12:59 PM · sprint · 1m 30s · 18k tokens |
+      | div.reply-meta | 2:52 PM · sprint · 1h 3m · 4.2k tokens  |
 
   Scenario: the line's day follows the clock without a reload
     Given the page has session "lido-beacon" open with "cordelia"

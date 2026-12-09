@@ -401,7 +401,7 @@
         (should= false (.-defaultPrevented space))
         (should= true (:title-editing? @sut/store)))))
 
-  (it "shows the crew's italic ack instead of the playful line while the wave continues"
+  (it "shows the crew's italic ack instead of \"<Crew> is working\" while the dots continue"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
                              :session-crew "cordelia" :busy? true))
     (sut/stream-event! {:type "bulletin" :session "lido-beacon" :kind "dispatch/ack" :text "On it."})
@@ -411,7 +411,7 @@
       (should= "C" (text-of el ".message.ack .avatar"))
       (should= "var(--crew-5)" (.. ack -style -color))
       (should= "On it." (text-of el ".thinking .ack-line"))
-      (should= nil (.querySelector el ".thinking .playful"))
+      (should= nil (.querySelector el ".thinking .status-crew"))
       (should (.querySelector el ".thinking .dots")))
     (sut/stream-event! {:type "reply" :session "lido-beacon" :text "Done."})
     (should= nil (.querySelector (mounted) ".thinking .ack-line"))

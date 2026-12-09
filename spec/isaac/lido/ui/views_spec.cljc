@@ -80,7 +80,7 @@
                                 :time-zone "America/Denver" :now 1796679000000})
           metas (filter #(and (vector? %) (= :div.reply-meta (first %)))
                         (tree-seq #(or (vector? %) (seq? %)) seq tree))]
-      (should= ["1:08 PM · sprint"] (map last metas))))
+      (should= ["1:08 PM · sprint · 10m"] (map last metas))))
 
   (it "names the day before the time on earlier days, and the model alone without a time"
     (let [zone "America/Denver" at "2026-12-07T19:58:00Z"]
@@ -88,6 +88,24 @@
       (should= "Yesterday 12:58 PM" (timestamps/meta-time at 1796742000000 zone))
       (should= "Dec 7 12:58 PM" (timestamps/meta-time at 1797444000000 zone))
       (should= "sprint" (last (find-first :div.reply-meta (sut/transcript {:messages [{:role :assistant :text "Lit" :model "sprint"}]}))))))
+
+  (it "adds the turn's length from the reader's message and the tokens it used"
+    (let [tree (sut/transcript {:messages [{:role :user :text "First" :at "2026-12-07T19:58:00Z"}
+                                          {:role :assistant :text "Second" :model "sprint" :tokens 18342 :at "2026-12-07T20:01:10Z"}]
+                                :time-zone "America/Denver" :now 1796679000000})]
+      (should= "1:01 PM · sprint · 3m 10s · 18k tokens" (last (find-first :div.reply-meta tree)))))
+
+  (it "writes durations and token counts short"
+    (should= ["0s" "42s" "3m" "3m 10s" "1h" "1h 4m"]
+             (map timestamps/duration-text [400 42000 180000 190000 3600000 3840000]))
+    (should= ["850 tokens" "1k tokens" "4.2k tokens" "18k tokens" "1.2M tokens"]
+             (map timestamps/tokens-text [850 1000 4210 18342 1204511])))
+
+  (it "says the crew is working and counts the turn's time"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :current "beacon" :session-crew "cordelia"
+                                :busy? true :now 1796679074000 :turn-started-at 1796679000000) [])]
+      (should= "Cordelia is working" (last (find-first :span.status-crew tree)))
+      (should= [" · " "1m 14s"] (rest (find-first :span.status-elapsed tree)))))
 
   (it "puts no line on a reply still streaming"
     (should-not (find-first :div.reply-meta (sut/transcript {:messages [{:role :assistant :text "Lit" :model "sprint" :pending? true}]}))))

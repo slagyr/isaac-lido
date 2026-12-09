@@ -27,6 +27,22 @@
                     (sut/apply-action [:message/send] {}))]
       (should= "2026-12-07T19:58:00Z" (get-in state [:messages 0 :at]))))
 
+  (it "puts the turn's tokens on its final reply at turn end"
+    (let [state (-> (assoc sut/initial-state :current "beacon")
+                    (sut/apply-action [:stream/event] {:value {:type "reply" :session "beacon" :text "Lit"}})
+                    (sut/apply-action [:stream/event] {:value {:type "turn-end" :session "beacon" :model "sprint" :tokens 18342}}))]
+      (should= {:role :assistant :text "Lit" :model "sprint" :tokens 18342} (get-in state [:messages 0]))))
+
+  (it "starts the turn's clock when the reader sends, and keeps it when the turn starts"
+    (let [state (-> (assoc sut/initial-state :current "beacon" :draft "Lit?" :now 1000)
+                    (sut/apply-action [:message/send] {})
+                    (sut/apply-action [:time/tick] {:value 4000})
+                    (sut/apply-action [:stream/event] {:value {:type "turn-start" :session "beacon"}}))]
+      (should= 1000 (:turn-started-at state)))
+    (let [state (-> (assoc sut/initial-state :current "beacon" :now 7000)
+                    (sut/apply-action [:stream/event] {:value {:type "turn-start" :session "beacon"}}))]
+      (should= 7000 (:turn-started-at state))))
+
   (it "dates messages from their own stream event, not a later turn-end"
     (let [state (-> (assoc sut/initial-state :current "beacon")
                     (sut/apply-action [:stream/event] {:value {:type "chatter" :session "beacon" :text "Lit"
