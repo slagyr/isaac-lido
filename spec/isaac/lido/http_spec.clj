@@ -145,15 +145,17 @@
 
 (describe "Lido session HTTP"
   (it "passes the query to the session search and records sent sessions"
-    (let [calls (atom [])]
+    (let [calls (atom [])
+          dispatched (promise)]
       (with-redefs [store/registered-store (fn [] :sessions)
                     store/get-session (fn [_ id] {:id id :crew "cordelia"})
                     isaac.lido.sessions/list-sessions (fn [_ q] (swap! calls conj q) [])
                     isaac.lido.sessions/remember-opened! (fn [id] (swap! calls conj id))
-                    agent/dispatch! (fn [_] nil)]
+                    agent/dispatch! (fn [charge] (deliver dispatched charge))]
         (should= 200 (:status (sut/list-sessions-handler {:query-string "q=HARBOR"})))
         (should= ["HARBOR"] @calls)
         (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
+        (should= "Ahoy" (:input (deref dispatched 2000 nil)))
         (should= ["HARBOR" "beacon"] @calls))))
 
   (it "validates pagination query values and caps the requested limit at 200"
@@ -226,14 +228,18 @@
 
 (describe "slash command dispatch"
   (it "publishes the bridge's answer as a named command and leaves ordinary turns alone"
-    (let [charges (atom [])]
+    (let [slash (promise)
+          ordinary (promise)]
       (with-redefs [store/registered-store (fn [] :sessions)
                     store/get-session (fn [_ id] {:id id :crew "cordelia"})
                     isaac.lido.sessions/remember-opened! (fn [_] nil)
-                    agent/dispatch! (fn [charge] (swap! charges conj charge))]
+                    agent/dispatch! (fn [charge]
+                                      (deliver (get {"/model echo" slash "Hello" ordinary} (:input charge)) charge))]
         (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"/model echo\"}"})
         (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Hello\"}"})
-        (loop [remaining 100000] (when (and (< (count @charges) 2) (pos? remaining)) (recur (dec remaining))))
-        (should= 2 (count @charges))
-        (should= "model" (isaac.lido.comm/command-name (:comm (first @charges))))
-        (should= nil (isaac.lido.comm/command-name (:comm (second @charges))))))))
+        (let [slash-charge (deref slash 2000 nil)
+              ordinary-charge (deref ordinary 2000 nil)]
+          (should= "/model echo" (:input slash-charge))
+          (should= "Hello" (:input ordinary-charge))
+          (should= "model" (isaac.lido.comm/command-name (:comm slash-charge)))
+          (should= nil (isaac.lido.comm/command-name (:comm ordinary-charge))))))))

@@ -44,7 +44,15 @@
 
 (declare capture-rejection!)
 
+(defn- leave-stream! []
+  (swap! app/stream-generation inc)
+  (when-let [retry @app/stream-retry] (js/clearTimeout retry))
+  (reset! app/stream-retry nil)
+  (when-let [reader @app/stream-reader] (.cancel reader))
+  (reset! app/stream-reader nil))
+
 (defn- capture-history! []
+  (leave-stream!)
   (let [el (js/document.createElement "div")]
     (set! (.. el -style -height) "300px")
     (set! (.. el -style -width) "600px")
@@ -72,6 +80,7 @@
         (.dispatchEvent transcript (js/Event. "scroll" #js {:bubbles false}))))))
 
 (defn- capture-rejection! []
+  (leave-stream!)
   (.setItem js/localStorage "isaac.lido/token" "refused")
   (when-state! ::rejected :auth-message
     (fn [state]
@@ -80,6 +89,7 @@
   (app/mount! (js/document.createElement "div")))
 
 (defn- create-session! [el]
+  (leave-stream!)
   (.dispatchEvent (.querySelector el ".new-session")
                   (js/Event. "click" #js {:bubbles true}))
   (when-state! ::created #(= "lido-new" (:current %))
@@ -140,6 +150,7 @@
                   (create-session! el))))))))))
 
 (defn- open-session! [el]
+  (leave-stream!)
   (.click (.querySelector el ".crew-head"))
   (when-state! ::crew-loaded #(seq (get-in % [:crew-sessions "cordelia" :sessions]))
     (fn [_] (.dispatchEvent (.querySelector el ".crew-sessions a")
@@ -165,7 +176,7 @@
                    (reset! widget-authorization authorization)
                    (.setItem js/localStorage "isaac.lido/token" "phone-secret")
                    (let [el (js/document.createElement "div")]
-                     (when-state! ::loaded #(seq (:crews %))
+                     (when-state! ::loaded #(and (seq (:crews %)) (seq (:sessions %)))
                        (fn [state]
                          (reset! loaded-state state)
                          (js/setTimeout
