@@ -100,6 +100,8 @@
     :view :transcript
     :sections
     [{:title "Code" :state (f/open [{:role :assistant :text f/reply}])}
+     {:title "Steps with code"
+      :state (f/open [{:role :assistant :text "1. Check the north lantern:\n   ```sh\n   bb lantern --pier north\n   ```\n2. Log the fuel\n\n   Note the remaining supply.\n3. Test the wick"}])}
      {:title "Copy button" :meta "Hover or focus the code to reveal the copy button."
       :state (f/open [{:role :assistant :text f/reply}])}
      {:title "Gherkin and a list" :state (f/open [{:role :assistant :text f/gherkin-reply}])}

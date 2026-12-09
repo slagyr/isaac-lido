@@ -116,6 +116,47 @@
   (and (not (str/blank? line))
        (not (re-find #"^(?:```|#{1,6}\s|\s*[-*+]\s|\s*\d+\.\s|> )" line))))
 
+(defn- code-block [content language]
+  [:div.code-block
+   [:button.copy-code {:type "button" :aria-label "Copy code" :on {:click [[:code/copy]]}}
+    [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
+   [:pre (into [:code] (highlight content language))]])
+
+(defn- list-marker [line]
+  (when-let [[_ indent marker text] (and line (re-matches #"^( *)([-*+]|\d+\.) +(.*)$" line))]
+    {:indent (count indent) :content-indent (+ (count indent) (count marker) 1)
+     :type (if (re-matches #"\d+\." marker) :ol :ul) :text text}))
+
+(defn- indented? [line indent]
+  (and (not (str/blank? line))
+       (>= (count (re-find #"^ *" line)) indent)))
+
+(defn- item-tail [lines content-indent]
+  (loop [remaining lines collected []]
+    (let [line (first remaining)]
+      (cond
+        (nil? line) [collected remaining]
+        (str/blank? line)
+        (if (indented? (first (drop-while str/blank? remaining)) content-indent)
+          (recur (rest remaining) (conj collected ""))
+          [collected remaining])
+        (indented? line content-indent)
+        (recur (rest remaining) (conj collected (subs line content-indent)))
+        :else [collected remaining]))))
+
+(declare render)
+
+(defn- markdown-list [lines]
+  (let [{:keys [indent type]} (list-marker (first lines))]
+    (loop [remaining lines items []]
+      (let [marker (list-marker (first remaining))]
+        (if (and marker (= indent (:indent marker)) (= type (:type marker)))
+          (let [[tail next-lines] (item-tail (rest remaining) (:content-indent marker))
+                children (if (seq tail) (render (str/join "\n" tail)) [])
+                item (into (into [:li] (inline (:text marker))) children)]
+            (recur next-lines (conj items item)))
+          [(into [type] items) remaining])))))
+
 (defn render [text]
   (let [lines (str/split (or text "") #"\r?\n" -1)]
     (loop [lines lines result [] paragraph-lines []]
@@ -134,18 +175,12 @@
                   [code tail] (split-with #(not (str/starts-with? % "```")) (rest lines))
                   tail (if (seq tail) (rest tail) tail)
                   content (str/join "\n" code)]
-              (recur tail (conj flush [:div.code-block
-                                 [:button.copy-code {:type "button" :aria-label "Copy code" :on {:click [[:code/copy]]}}
-                                  [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
-                                 (into [:pre] [(into [:code] (highlight content language))])]) []))
+              (recur tail (conj flush (code-block content language)) []))
             heading (recur (rest lines) (conj flush (into [(keyword (str "h" (count (second heading))))]
                                                          (inline (nth heading 2)))) [])
-            (re-matches #"^\s*[-*+]\s+.+" line)
-            (let [[items tail] (split-with #(re-matches #"^\s*[-*+]\s+.+" %) lines)]
-              (recur tail (conj flush (into [:ul] (map #(into [:li] (inline (str/replace % #"^\s*[-*+]\s+" ""))) items))) []))
-            (re-matches #"^\s*\d+\.\s+.+" line)
-            (let [[items tail] (split-with #(re-matches #"^\s*\d+\.\s+.+" %) lines)]
-              (recur tail (conj flush (into [:ol] (map #(into [:li] (inline (str/replace % #"^\s*\d+\.\s+" ""))) items))) []))
+            (list-marker line)
+            (let [[list tail] (markdown-list lines)]
+              (recur tail (conj flush list) []))
             (str/starts-with? line "> ")
             (let [[items tail] (split-with #(str/starts-with? % "> ") lines)]
               (recur tail (conj flush (into [:blockquote] (inline (str/join " " (map #(subs % 2) items))))) []))

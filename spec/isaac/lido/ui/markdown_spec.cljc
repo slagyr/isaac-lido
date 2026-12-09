@@ -20,6 +20,34 @@
     (let [tree (sut/render "- carrots\n- radishes\n> dawn")]
       (should (tag? :ul tree))
       (should (tag? :blockquote tree))))
+  (it "keeps a fenced command under the first numbered step and continues counting"
+    (let [tree (sut/render "1. Check the lantern:\n   ```sh\n   bb lantern --pier north\n   ```\n2. Log the fuel\n3. Check the fog horn")
+          list (first tree)]
+      (should= :ol (first list))
+      (should= 3 (count (rest list)))
+      (should (tag? :div.code-block (second list)))
+      (should (tag? :button.copy-code (second list)))
+      (should (tag? :pre (second list)))
+      (should= [:code "bb lantern --pier north"] (first (filter #(and (vector? %) (= :code (first %))) (nodes (second list)))))))
+  (it "colors a language fence under a bullet"
+    (let [tree (sut/render "- Plant seeds\n  ```clojure\n  (def crop {:peas 3})\n  ```\n- Water seeds")]
+      (should= 2 (count (rest (first tree))))
+      (should (tag? :span.tok-keyword (second (first tree))))
+      (should (tag? :span.tok-number (second (first tree))))))
+  (it "keeps a second indented paragraph in its item"
+    (let [tree (sut/render "1. Check the lantern\n\n   Fuel lasts until dawn.\n2. Log the fuel")]
+      (should= 2 (count (rest (first tree))))
+      (should (tag? :p (second (first tree))))))
+  (it "nests a list one level inside its parent item"
+    (let [tree (sut/render "- Check the lantern\n  - Fill the tank\n  - Test the wick\n- Log the fuel")]
+      (should= 2 (count (rest (first tree))))
+      (should= 2 (count (rest (first (filter #(and (vector? %) (= :ul (first %)))
+                                               (rest (nodes (second (first tree)))))))))))
+  (it "ends a list before a column-zero fence"
+    (let [tree (sut/render "1. Check the lantern\n```sh\nbb lantern\n```\nAfterward")]
+      (should= [:ol [:li "Check the lantern"]] (first tree))
+      (should= :div.code-block (first (second tree)))
+      (should= [:p "Afterward"] (last tree))))
   (it "opens links without access to the opener"
     (should= [[:p [:a {:href "https://example.com" :target "_blank" :rel "noopener"} "catalog"]]]
              (sut/render "[catalog](https://example.com)")))

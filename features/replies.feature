@@ -114,7 +114,6 @@ Feature: Replies read like a page
       | td      | src/seeds.clj  |
       | td      | 7              |
 
-  @wip
   Scenario: a code block inside a numbered list stays a code block and the list keeps counting
     Given the page holds a reply from "cordelia":
       """
