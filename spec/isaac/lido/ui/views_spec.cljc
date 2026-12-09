@@ -199,3 +199,16 @@
       (should= [[:sidebar/resize-start]] (get-in (find-first :div.sidebar-resizer tree) [1 :on :pointerdown]))
       (should= [[:sidebar/width-reset]] (get-in (find-first :div.sidebar-resizer tree) [1 :on :dblclick]))
       (should= "320px" (get-in tree [1 :style :--sidebar-width])))))
+
+(describe "split view dialogs"
+  (it "opens settings and search once for the page, not in every pane"
+    (let [sessions (mapv #(hash-map :id (str "s" %) :label (str "S" %) :crew "cordelia") (range 3))
+          state (-> (assoc actions/initial-state :token "t" :sessions sessions)
+                    (actions/apply-action [:session/open "s0"] {})
+                    (actions/apply-action [:layout/set "3"] {})
+                    (assoc :settings-open? true :search-open? true))
+          count-of (fn [tag tree] (count (filter #(and (vector? %) (= tag (first %)))
+                                                 (tree-seq #(or (vector? %) (seq? %)) seq tree))))
+          tree (sut/page state [])]
+      (should= 3 (count-of :section.pane tree))
+      (should= 1 (count-of :section.settings-sheet tree)))))

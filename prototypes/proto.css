@@ -42,3 +42,13 @@ body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-fami
 .proto-screen.desktop { width: 1180px; height: 720px; }
 .proto-screen.phone { width: 390px; height: 720px; }
 .proto-screen.split { width: 100%; max-width: 1440px; aspect-ratio: 16 / 10; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; margin: .5rem 0 2rem; }
+.icon-card { margin: 0; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); }
+.icon-sizes { display: flex; align-items: center; gap: 1rem; min-height: 40px; color: var(--accent); }
+.icon-sample { display: inline-grid; place-items: center; }
+.icon-sample svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-sample svg [fill="currentColor"] { fill: currentColor; stroke: none; }
+.icon-sample.ink { color: var(--ink); margin-left: auto; }
+.glyph-sample { line-height: 1; color: var(--accent); }
+.icon-card figcaption { display: flex; flex-direction: column; gap: .15rem; margin-top: .6rem; font-size: .85rem; color: var(--muted); }
+.icon-card figcaption strong { color: var(--ink); font-family: 'JetBrains Mono', monospace; font-weight: 500; }

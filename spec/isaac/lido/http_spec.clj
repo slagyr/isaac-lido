@@ -1,5 +1,6 @@
 (ns isaac.lido.http-spec
   (:require [cheshire.core :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
@@ -15,7 +16,21 @@
 
 (defn- content-type [response] (get-in response [:headers "Content-Type"]))
 
+(defn- body-bytes [response]
+  (with-open [in (io/input-stream (let [b (:body response)] (if (string? b) (.getBytes b "UTF-8") b)))
+              out (java.io.ByteArrayOutputStream.)]
+    (io/copy in out) (vec (.toByteArray out))))
+
 (describe "Lido HTTP handlers"
+
+  (it "serves a public image byte for byte (2026-12-08: the favicon went out as text and broke)"
+    (let [response (sut/public-handler {:route-params {:* "icons/isaac-64.png"}})
+          expected (with-open [in (io/input-stream (io/resource "isaac/lido/public/icons/isaac-64.png"))
+                               out (java.io.ByteArrayOutputStream.)]
+                     (io/copy in out) (vec (.toByteArray out)))]
+      (should= 200 (:status response))
+      (should= "image/png" (content-type response))
+      (should= expected (body-bytes response))))
 
   (context "page"
 

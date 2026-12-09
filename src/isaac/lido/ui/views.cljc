@@ -296,7 +296,7 @@
      (when (:icon state) [:img.host-icon {:src (:icon state) :alt ""}])
      [:h1 [:svg {:width "24" :height "24" :viewBox "0 0 24 24" :aria-hidden "true"}
            (if (or (< hour 6) (>= hour 18))
-             [:path {:d "M20 16a8 8 0 0 1-12-12A8 8 0 1 0 20 16" :fill "currentColor"}]
+             [:path {:d "M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.5 6.5 0 0 0 11 11z" :fill "currentColor"}]
              [:circle {:cx "12" :cy "12" :r "7" :fill "currentColor"}])]
       " " (greeting state hour)]
      [:p (interpolate (text-setting state :empty-line) {:crew (str/capitalize crew)})]
@@ -313,10 +313,30 @@
      " " (if-let [ack (:ack state)] [:span.ack-line ack]
            [:span.playful (interpolate (nth lines index) {:crew (str/capitalize crew)})])]))
 
+(defn- settings-sheet [state]
+  [:div.settings-backdrop {:on {:click [[:settings/close]]}}
+   [:section.settings-sheet {:role "dialog" :aria-modal "true" :aria-label "Settings"
+                             :on {:click [[:settings/inside]]}}
+    [:div.settings-heading [:h2 "Settings"]
+     [:button.settings-close {:type "button" :aria-label "Close settings" :on {:click [[:settings/close]]}} "×"]]
+    [:label {:for "theme"} "Appearance"]
+    [:select {:id "theme" :aria-label "Appearance" :value (or (:theme state) "system")
+              :on {:change [[:settings/theme]]}}
+     (for [[value label] [["system" "System"] ["light" "Light"] ["dark" "Dark"]]]
+       [:option {:replicant/key value :value value :selected (= value (or (:theme state) "system"))} label])]
+    [:label {:for "preferred-crew"} "New sessions talk to"]
+    [:select {:id "preferred-crew" :aria-label "New sessions talk to" :value (or (:preferred-crew state) "")
+              :on {:change [[:settings/crew]]}}
+     [:option {:value "" :selected (nil? (:preferred-crew state))}
+      (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")")))]
+     (for [crew (:crews state)]
+       [:option {:replicant/key crew :value crew :selected (= crew (:preferred-crew state))} crew])]]])
+
 (declare page)
 
 (defn- pane-view [state index pane widgets]
-  (let [pane-state (merge (apply dissoc state :panes :layout actions/PANE-KEYS) pane)]
+  ;; The page's dialogs (settings, search) open once for the page, not in every pane.
+  (let [pane-state (merge (apply dissoc state :panes :layout :settings-open? :search-open? actions/PANE-KEYS) pane)]
     [:section.pane {:replicant/key index :class (str (when (= index (:focused state)) "focused ")
                                               (when (= 2 (second (actions/layout-shape (:layout state)))) (when (<= 3 (first (actions/layout-shape (:layout state)))) "compact"))
                                               (when (nil? (:current pane)) "empty-pane"))
@@ -353,7 +373,9 @@
         [:div.split-grid {:style (let [[cols rows] (or (actions/layout-shape (:layout state)) [1 1])]
                                    {:grid-template-columns (str "repeat(" cols ", minmax(0, 1fr))")
                                     :grid-template-rows (str "repeat(" rows ", minmax(0, 1fr))")})}
-         (map-indexed #(pane-view state %1 %2 widgets) (:panes state))]]
+         (map-indexed #(pane-view state %1 %2 widgets) (:panes state))]
+        (when (:search-open? state) (search-dialog state))
+        (when (:settings-open? state) (settings-sheet state))]
        [:main.conversation
       [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
       [:div.pane-title-pill (avatar (:session-crew state))
@@ -366,24 +388,7 @@
          (when-let [crew (or (:session-crew state) (:new-crew state))]
            [:span.session-crew {:class "pane-crew"} crew])]
       (when (:search-open? state) (search-dialog state))
-      (when (:settings-open? state)
-        [:div.settings-backdrop {:on {:click [[:settings/close]]}}
-         [:section.settings-sheet {:role "dialog" :aria-modal "true" :aria-label "Settings"
-                                   :on {:click [[:settings/inside]]}}
-          [:div.settings-heading [:h2 "Settings"]
-           [:button.settings-close {:type "button" :aria-label "Close settings" :on {:click [[:settings/close]]}} "×"]]
-          [:label {:for "theme"} "Appearance"]
-          [:select {:id "theme" :aria-label "Appearance" :value (or (:theme state) "system")
-                    :on {:change [[:settings/theme]]}}
-           (for [[value label] [["system" "System"] ["light" "Light"] ["dark" "Dark"]]]
-             [:option {:replicant/key value :value value :selected (= value (or (:theme state) "system"))} label])]
-          [:label {:for "preferred-crew"} "New sessions talk to"]
-          [:select {:id "preferred-crew" :aria-label "New sessions talk to" :value (or (:preferred-crew state) "")
-                    :on {:change [[:settings/crew]]}}
-           [:option {:value "" :selected (nil? (:preferred-crew state))}
-            (str "Host default" (when (:host-crew state) (str " (" (:host-crew state) ")")))]
-           (for [crew (:crews state)]
-             [:option {:replicant/key crew :value crew :selected (= crew (:preferred-crew state))} crew])]]])
+      (when (:settings-open? state) (settings-sheet state))
       (cond (:session/not-found state)
             [:section.home.not-found [:h2.not-found "Session not found"]
              [:p (:session/not-found state)]

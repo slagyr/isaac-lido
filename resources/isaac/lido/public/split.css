@@ -118,3 +118,7 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .layout-options { gap: .45rem; }
 .layout-option { padding: .45rem .5rem; border-radius: .5rem; }
 .layout-option:hover { background: var(--bg); }
+/* Header and rail icon buttons: square, icon dead center (an inline svg sits on the text baseline). */
+.sessions-head > button, .sessions-head .layout-button, .sessions-rail > button, .sessions-rail .layout-button {
+  display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; min-width: 0; min-height: 0; padding: 0; }
+.sessions-head button svg, .sessions-rail button svg { display: block; margin: 0; }

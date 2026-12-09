@@ -50,7 +50,8 @@
     {:status  200
      :headers {"Content-Type"  (get content-types (extension resource-path) "application/octet-stream")
                "Cache-Control" "no-cache"}
-     :body    (slurp url)}
+     ;; Bytes, not text: slurp would turn every image byte that isn't valid UTF-8 into U+FFFD.
+     :body    (java.io.ByteArrayInputStream. (with-open [in (io/input-stream url)] (.readAllBytes in)))}
     not-found))
 
 (defn- rest-path [request] (get-in request [:route-params :*]))

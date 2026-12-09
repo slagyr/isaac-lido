@@ -6,6 +6,7 @@
   (:require [clojure.string :as str]
             [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.views :as views]
+            [lido.proto.icons :as icons]
             [lido.proto.pages :as pages]
             [lido.proto.screens :as screens]
             [replicant.dom :as r]))
@@ -72,7 +73,8 @@
              [:li {:replicant/key id} [:a {:href (str "#" id) :class (when (= id current) "current")} label]])]])
    [:div.proto-group [:h2 "Whole page"]
     [:ul [:li [:a {:href "#screens" :class (when (= "screens" current) "current")} "Screens"]]]]
-]])
+   [:div.proto-group [:h2 "Library"]
+    [:ul [:li [:a {:href "#icons" :class (when (= "icons" current) "current")} "Icons"]]]]])
 
 (defn- view [{:keys [route widths states]}]
   (let [page (some #(when (= route (:id %)) %) pages/pages)]
@@ -89,7 +91,7 @@
         [:div
          [:header.proto-page-header [:h1 (:label page)] [:p.proto-lede (:lede page)]]
          (map-indexed (fn [i section] (specimen page i section widths states)) (:sections page))]
-        (screens-page widths))]]))
+        (if (= "icons" route) (icons/page) (screens-page widths)))]]))
 
 (defn- render! [] (r/render (js/document.getElementById "app") (view @app)))
 
