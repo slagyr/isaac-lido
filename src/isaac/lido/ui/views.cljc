@@ -343,6 +343,7 @@
        (session-list state))
      (if (and (:panes state) (> (count (:panes state)) 1))
        [:main.split-main
+        [:button.menu-button {:type "button" :aria-label "Sessions" :on {:click [[:menu/toggle]]}} "☰"]
         [:div.split-grid {:style {:grid-template-columns (str "repeat(" (case (:layout state) 3 3 6 3 2 2 4 2 1) ", minmax(0, 1fr))")
                                   :grid-template-rows (str "repeat(" (if (#{4 6} (:layout state)) 2 1) ", minmax(0, 1fr))")}}
          (map-indexed #(pane-view state %1 %2 widgets) (:panes state))]]

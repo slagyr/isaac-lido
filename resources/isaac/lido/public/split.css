@@ -77,3 +77,33 @@
   background: transparent; color: var(--muted); }
 .sessions .account-button:hover { background: var(--panel); color: var(--ink); }
 .sessions .account-button svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; }
+/* Account at the sidebar foot: its menu is part of the drawer. It opens in place above
+   the button and the crew list gives up the room; in the rail it opens up and out. */
+.sessions .account { display: flex; flex-direction: column-reverse; align-items: stretch; margin-left: 0; }
+.sessions .user-menu { position: static; min-width: 0; margin: 0 0 .35rem; padding: .35rem 0 0;
+  background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.sessions .user-menu-item { border-radius: .5rem; padding: .5rem .6rem; }
+.sessions .user-menu-item:hover { background: var(--panel); }
+.sessions-rail .account { position: relative; }
+.sessions-rail .user-menu { top: auto; bottom: 0; right: auto; left: calc(100% + .4rem); }
+.sessions-rail .user-menu { min-width: 10rem; }
+.sessions-rail .user-menu .user-menu-item { width: 100%; padding: .45rem .6rem; color: var(--ink); white-space: nowrap; text-align: left; border-radius: .5rem; }
+/* Phone, drawer shut: Account floats top right, so its menu drops down as before. */
+@media (max-width: 760px) {
+  .sessions:not(.visible) .account { flex-direction: column; align-items: flex-end; }
+  .sessions:not(.visible) .user-menu { position: absolute; top: 100%; right: 0; min-width: 10rem; margin: .35rem 0 0;
+    padding: .4rem; background: var(--panel); border: 1px solid var(--line); border-radius: .75rem;
+    box-shadow: 0 8px 24px var(--shadow-menu); }
+}
+/* Phone: the ☰ (open sessions) sits top left, so the pane title starts after it; one pane, so no ×. */
+@media (max-width: 760px) {
+  .split-main, .conversation { position: relative; }
+  .menu-button { position: absolute; top: .45rem; left: .5rem; z-index: 5; width: 2.5rem; height: 2.5rem;
+    padding: 0; border-radius: 999px; background: var(--panel); }
+  .pane-title-pill, .conversation > .pane-title-pill { left: 3.4rem; max-width: calc(100% - 7rem); }
+  .split-grid .pane-close { display: none; }
+}
+@media (max-width: 760px) {
+  .split-grid { padding: 0; }
+  .split-grid .pane { border: 0; border-radius: 0; box-shadow: none; }
+}

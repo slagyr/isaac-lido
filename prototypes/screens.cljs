@@ -24,7 +24,11 @@
          {:key "split-empty" :title "Split view: empty slot"
           :state (-> (split-state 6) (actions/apply-action [:pane/close 5] {}))}
          {:key "split-rail" :title "Split view: sidebar rail"
-          :state (split-state 6 {:sidebar-collapsed? true})}]
+          :state (split-state 6 {:sidebar-collapsed? true})}
+         {:key "account-open" :title "Account menu open (sidebar)"
+          :state (split-state 1 {:user-menu-open? true})}
+         {:key "account-open-rail" :title "Account menu open (rail)"
+          :state (split-state 1 {:user-menu-open? true :sidebar-collapsed? true})}]
         (concat (for [n [1 2 3 4 6]]
                   {:key (str "split-" n) :title (str "Split view: " n " pane" (when (> n 1) "s"))
                    :state (split-state n)})
