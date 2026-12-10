@@ -321,15 +321,15 @@
         [:button {:replicant/key prompt :type "button" :on {:click [[:starter/send prompt]]}} prompt])]]))
 
 (defn- thinking
-  "While the crew works: the crew's ack once it sends one, else \"<Crew> is
-   working\", then how long the turn has run, counting up each second."
-  [{:keys [now turn-started-at ack] :as state}]
+  "While the crew works: \"<Crew> is working\" and how long the turn has run,
+   counting up each second. The crew's ack shows once, in the conversation, not here."
+  [{:keys [now turn-started-at] :as state}]
   (let [crew (or (:session-crew state) (:new-crew state) "The crew")
         elapsed (when (and now turn-started-at) (timestamps/duration-text (- now turn-started-at)))]
     [:div.thinking {:style {:color (crew-color crew)} :role "status"}
      [:span.dots {:aria-hidden "true"} [:i] [:i] [:i]]
      [:span.status-text
-      (if ack [:span.ack-line ack] [:span.status-crew (str (str/capitalize crew) " is working")])
+      [:span.status-crew (str (str/capitalize crew) " is working")]
       (when elapsed [:span.status-elapsed " · " elapsed])]]))
 
 (defn- settings-sheet [state]

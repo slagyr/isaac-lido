@@ -120,8 +120,9 @@ server answers `202` as soon as it starts the turn; it does not wait for the
 model. The page reads a single authenticated `GET /lido/api/events` stream
 (`application/x-ndjson`) shared by all its open pages. Each line is a JSON
 object. `turn-start` marks the start; a `dispatch/ack` bulletin shows the
-crew’s short italic acknowledgement beside its avatar, replacing "<Crew> is
-working" on the working line, which also counts the turn's time up each second. It stays visible for this page visit
+crew’s short italic acknowledgement once, beside its avatar in the
+conversation; the working line keeps saying "<Crew> is working" and counts the
+turn's time up each second. The acknowledgement stays visible for this page visit
 but is not saved to the chronicle. Compaction start shows a quiet note;
 compaction failure shows its text. Other bulletins are ignored by the page.
 `chatter` grows a pending assistant

@@ -118,7 +118,7 @@
       :state (f/open [{:role :assistant :text "| File | Owner | Last updated | Status | Description |\n| --- | --- | --- | --- | --- |\n| `src/marigold/beacon.clj` | cordelia | 2026-12-08 | ready | Beacon switch and fuel state |\n| `src/marigold/tender.clj` | atticus | 2026-12-07 | pending | Dusk alert and lantern schedule |"}])}]}
 
    {:id "working" :group "Conversation" :label "Working"
-    :lede "The line under the conversation while the crew works: \"<Crew> is working\" (or its ack, once it sends one) and how long the turn has run, counting up each second."
+    :lede "The line under the conversation while the crew works: \"<Crew> is working\" and how long the turn has run, counting up each second. The crew's ack shows once, in the conversation, not on this line."
     :view :thinking
     :sections
     [{:title "Just sent" :state (f/open [f/question] {:busy? true :now ts-now :turn-started-at (- ts-now 3000)})}
