@@ -307,6 +307,7 @@
     (case action
       :route/changed (restore-grid state (or (first args) (:value event) "/lido"))
       :layout-menu/toggle (update state :layout-menu? not)
+      :layout-menu/close (assoc state :layout-menu? false)
       :sidebar/toggle (update state :sidebar-collapsed? not)
       :sidebar/width (assoc state :sidebar-width
                             (-> (or (first args) (:value event)) double (max 200.0) (min 480.0) #?(:clj Math/round :cljs js/Math.round) int))

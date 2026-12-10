@@ -7,6 +7,7 @@
     (let [open (sut/apply-action sut/initial-state [:user-menu/toggle] {})]
       (should= true (:user-menu-open? open))
       (should= false (:user-menu-open? (sut/apply-action open [:user-menu/close] {})))
+      (should= false (:layout-menu? (sut/apply-action (assoc open :layout-menu? true) [:layout-menu/close] {})))
       (should= false (:user-menu-open? (sut/apply-action open [:settings/open] {})))
       (should= false (:user-menu-open? (sut/apply-action open [:sign-out] {})))))
   (it "loads host branding and clears it when absent"

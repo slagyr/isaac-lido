@@ -59,7 +59,7 @@
 
 (defn- layout-menu [state]
   [:div.layout-menu
-   [:button.layout-button {:type "button" :aria-label "Layout" :aria-expanded (boolean (:layout-menu? state))
+   [:button.layout-button {:type "button" :aria-label "Layout" :title "Sessions on screen" :aria-expanded (boolean (:layout-menu? state))
                             :on {:click [[:layout-menu/toggle]]}} (icon :grid)]
    (when (:layout-menu? state)
      [:div.layout-popover [:p.layout-heading "Sessions on screen"]
@@ -95,10 +95,10 @@
    [:header.sessions-head
     [:span.site-title (get text :title "Isaac")]
     (when (:icon state) [:img.host-icon {:src (:icon state) :alt ""}])
-    [:button.new-session {:type "button" :aria-label "New session" :on {:click [[:session/new]]}} (icon :plus)]
-    [:button.search-button {:type "button" :aria-label "Search" :on {:click [[:search/open]]}} (icon :search)]
+    [:button.new-session {:type "button" :aria-label "New session" :title "New session" :on {:click [[:session/new]]}} (icon :plus)]
+    [:button.search-button {:type "button" :aria-label "Search" :title "Search sessions" :on {:click [[:search/open]]}} (icon :search)]
     (layout-menu state)
-    [:button.collapse-sidebar {:type "button" :aria-label "Hide sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]]
+    [:button.collapse-sidebar {:type "button" :aria-label "Hide sessions" :title "Hide sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]]
    [:ul.crew-list
     (for [crew crews
           :let [open? (= crew open-crew)
@@ -381,9 +381,9 @@
                  (:sidebar-width state) (assoc :style {:--sidebar-width (str (:sidebar-width state) "px")}))
      (if (:sidebar-collapsed? state)
        [:nav.sessions-rail
-        [:button {:type "button" :aria-label "Show sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]
-        [:button {:type "button" :aria-label "New session" :on {:click [[:session/new]]}} (icon :plus)]
-        [:button {:type "button" :aria-label "Search" :on {:click [[:search/open]]}} (icon :search)]
+        [:button {:type "button" :aria-label "Show sessions" :title "Show sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]
+        [:button {:type "button" :aria-label "New session" :title "New session" :on {:click [[:session/new]]}} (icon :plus)]
+        [:button {:type "button" :aria-label "Search" :title "Search sessions" :on {:click [[:search/open]]}} (icon :search)]
         (layout-menu state) (account state)]
        (session-list state))
      (if (and (:panes state) (> (count (:panes state)) 1))

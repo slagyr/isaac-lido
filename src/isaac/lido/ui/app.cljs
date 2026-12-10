@@ -531,13 +531,17 @@
                          (.preventDefault event)
                          (cond (:settings-open? @store) (dispatch! {} [[:settings/close]])
                                (:user-menu-open? @store) (dispatch! {} [[:user-menu/close]])
-                               (:search-open? @store) (dispatch! {} [[:search/close]])))))
+                               (:search-open? @store) (dispatch! {} [[:search/close]])
+                               (:layout-menu? @store) (dispatch! {} [[:layout-menu/close]])))))
   (.addEventListener js/document "click"
                      (fn [event]
                        (when (and (:user-menu-open? @store)
                                   (not (some-> @mounted-el (.querySelector ".account")
                                                (.contains (.-target event)))))
-                         (dispatch! {} [[:user-menu/close]]))))
+                         (dispatch! {} [[:user-menu/close]]))
+                       (when (and (:layout-menu? @store)
+                                  (not (some-> (.-target event) (.closest ".layout-menu"))))
+                         (dispatch! {} [[:layout-menu/close]]))))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))

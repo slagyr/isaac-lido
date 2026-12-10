@@ -479,6 +479,22 @@
         (should= nil (.querySelector el ".user-menu")))
       (.remove el)))
 
+  (it "closes the layout menu on Escape and on a click outside it, but not inside it"
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (sut/mount-transcript! el)
+      (let [button (.querySelector el ".layout-button")]
+        (should= "Sessions on screen" (.getAttribute button "title"))
+        (.click button)
+        (.click (.querySelector el ".layout-heading"))
+        (should (.querySelector el ".layout-popover"))
+        (.click (.querySelector el ".crew-list"))
+        (should= nil (.querySelector el ".layout-popover"))
+        (.click button)
+        (.dispatchEvent js/document (js/KeyboardEvent. "keydown" #js {:key "Escape" :bubbles true}))
+        (should= nil (.querySelector el ".layout-popover")))
+      (.remove el)))
+
   (it "uses the Isaac logo as the tab icon when the host sets none"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
     (let [el (js/document.createElement "div")]
