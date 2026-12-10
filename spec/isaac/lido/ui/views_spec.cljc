@@ -175,7 +175,8 @@
         (should= "password" (get-in field [1 :type]))
         (should-contain "Token" (texts tree))
         (should-contain "Sign in" (texts tree))
-        (should-contain "isaac http auth mint <name> --scopes lido" (texts tree))
+        (should-contain "Ask whoever runs this Isaac for a Lido token." (texts tree))
+        (should-not (some #(re-find #"auth mint" (str %)) (texts tree)))
         (should-not (some #{"Beacon"} (texts tree)))))
 
     (it "shows the refusal message after a rejected token"

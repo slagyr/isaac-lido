@@ -109,7 +109,8 @@
 }
 
 /* Drawer width: drag the sidebar's right edge (double-click resets). */
-.sessions { position: relative; }
+/* Desktop only: on a phone the sessions drawer is a fixed overlay (below), not part of the grid. */
+@media (min-width: 761px) { .sessions { position: relative; } }
 .sidebar-resizer { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; z-index: 6; cursor: col-resize; touch-action: none; }
 .sidebar-resizer:hover, body.resizing-sidebar .sidebar-resizer { background: linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
 body.resizing-sidebar { cursor: col-resize; user-select: none; }
@@ -126,3 +127,17 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .sessions-head > button, .sessions-head .layout-button { width: 2rem; height: 2rem; }
 .sessions-head .site-title { margin-right: .35rem; }
 .sessions-head button svg, .sessions-rail button svg { display: block; margin: 0; }
+
+/* Phone: the sessions drawer slides over the conversation, full height (below the status bar and
+   above the home indicator), and its crew list scrolls inside it. Out of the grid, the conversation
+   is the page's only row, so the transcript stays the scroll container. */
+@media (max-width: 760px) {
+  .sessions.visible { position: fixed; top: 0; bottom: 0; left: 0; z-index: 20;
+    width: min(85vw, 20rem); padding-top: max(.75rem, env(safe-area-inset-top));
+    padding-bottom: max(.5rem, env(safe-area-inset-bottom)); overflow: hidden; }
+  .sessions:not(.visible) { position: fixed; top: 0; left: 0; height: 0; }
+  .sessions.visible .crew-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+/* iOS: the page itself never scrolls or bounces; only the transcript, drawer and menus do. */
+html, body { overflow: hidden; overscroll-behavior: none; }
+.transcript { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }

@@ -285,7 +285,7 @@
     [:input {:id "lido-token" :type "password" :value (or token-draft "")
              :on {:input [[:token/draft]]}}]
     [:button {:type "submit"} "Sign in"]]
-   [:p "Mint a token: " [:code "isaac http auth mint <name> --scopes lido"]]
+   [:p.sign-in-help "Ask whoever runs this Isaac for a Lido token."]
    (when auth-message [:p.auth-error {:role "alert"} auth-message])])
 
 (def DEFAULT-TEXT
