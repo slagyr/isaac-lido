@@ -44,7 +44,8 @@
     :lede "The turns in a conversation: the reader's message, the crew's reply, the ack while the crew works, quiet notes and errors."
     :view :transcript
     :sections
-    [{:title "The reader's message" :state (f/open [f/question])}
+    [{:title "The reader's message" :meta "No fill, a thin accent outline: it reads apart from the crew's filled bubbles."
+      :state (f/open [f/question])}
      {:title "A short reply" :state (f/open [f/question {:role :assistant :text f/short-reply}])}
      {:title "A turn's final reply"
       :meta "Ends with when it was written and the model that wrote it."

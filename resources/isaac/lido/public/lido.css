@@ -106,8 +106,9 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 /* Long paths, URLs and hashes in the reader's own words break rather than widening the conversation
    (replies already do: .reply-markdown). */
 .message.user { overflow-wrap: break-word; }
-.message.user { background: var(--user-bubble); color: var(--ink); width: fit-content;
-  max-width: min(85%, 36rem); border-bottom-right-radius: 4px; }
+/* The reader's own messages: no fill, a thin accent outline, so they read apart from the crew's filled bubbles. */
+.message.user { background: transparent; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--ink); width: fit-content; max-width: min(85%, 36rem); border-bottom-right-radius: 4px; }
 .message.assistant { background: var(--panel); width: fit-content; max-width: 100%; border-bottom-left-radius: 4px; }
 .message.ack { display: flex; align-items: center; gap: .55rem; padding: .3rem 0; font-size: .85rem;
   background: transparent; overflow-wrap: anywhere; }
@@ -387,3 +388,13 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 
 .thinking { display: flex; align-items: center; gap: .45rem; }
 .thinking .status-text { min-width: 0; }
+
+/* Scroll bars: thin, rounded, quiet until hovered; the track stays the page's own colour. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 999px;
+  border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+@supports (-moz-appearance: none) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+}
