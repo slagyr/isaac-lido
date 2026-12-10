@@ -1,5 +1,5 @@
 {:id       :isaac.lido
- :version  "0.1.26"
+ :version  "0.1.27"
  :builtin? true
  :factory  isaac.foundation.module.protocol/module
  :handbook "isaac/lido/handbook.md"
