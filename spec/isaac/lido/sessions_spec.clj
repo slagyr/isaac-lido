@@ -30,6 +30,13 @@
       (should= #{} (store/tags-of (store/get-session @store* (:id session))))
       (should= [session] (sut/list-sessions @store*))))
 
+  (it "opens a non-default crew's running session as busy from its durable marker"
+    (store/open-session! @store* "nightwatch" {:crew "atticus" :origin {:kind :lido}})
+    (store/record-turn-marker! @store* "nightwatch" {:source :cron})
+    (should= true (:busy (sut/open-session @store* "nightwatch")))
+    (store/clear-turn-marker! @store* "nightwatch")
+    (should= false (:busy (sut/open-session @store* "nightwatch"))))
+
   (it "starts without a title using the default crew and rejects a missing default"
     (let [session (sut/create-session! @store* @config nil nil)]
       (should= "cordelia" (:crew session))
@@ -194,9 +201,8 @@
         (store/open-session! @store* id {:crew "cordelia" :origin (if kind {:kind kind} {})})
         (store/append-message! @store* id {:role "user" :content "\uFFFC\u200B\uFEFF"})
         (should= expected (:label (sut/open-session @store* id)))))
-    (let [session (store/get-session @store* "session-imessage")]
-      (with-redefs [store/list-sessions (fn [_] [(assoc session :origin nil)])]
-        (should= "Session" (:label (first (sut/list-sessions @store* "session-imessage"))))))
+    (store/update-session! @store* "session-imessage" {:origin nil})
+    (should= "Session" (:label (first (sut/list-sessions @store* "session-imessage"))))
     (store/open-session! @store* "empty-lido" {:crew "cordelia" :origin {:kind :lido}})
     (should= "New session" (:label (sut/open-session @store* "empty-lido"))))
 
