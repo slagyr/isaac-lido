@@ -1,6 +1,7 @@
 (ns isaac.lido.sessions-spec
   (:require [cheshire.core :as json]
             [isaac.agent.session.store.spi :as store]
+            [isaac.agent.session.store.sidecar :as sidecar]
             [isaac.agent.turn.queue :as queue]
             [isaac.foundation.fs :as fs]
             [isaac.foundation.nexus :as nexus]
@@ -30,12 +31,26 @@
       (should= #{} (store/tags-of (store/get-session @store* (:id session))))
       (should= [session] (sut/list-sessions @store*))))
 
-  (it "opens a non-default crew's running session as busy from its durable marker"
+  (it "opens a non-default crew's running session as busy from the running folder"
     (store/open-session! @store* "nightwatch" {:crew "atticus" :origin {:kind :lido}})
-    (store/record-turn-marker! @store* "nightwatch" {:source :cron})
+    (store/mark-in-flight! @store* "nightwatch")
     (should= true (:busy (sut/open-session @store* "nightwatch")))
-    (store/clear-turn-marker! @store* "nightwatch")
+    (store/clear-in-flight! @store* "nightwatch")
     (should= false (:busy (sut/open-session @store* "nightwatch"))))
+
+  (it "agrees with a fresh CLI-style store on a running session"
+    (let [owner (sidecar/create-store "/tmp/lido-spec" @filesystem)
+          reader (sidecar/create-store "/tmp/lido-spec" @filesystem)]
+      (store/open-session! owner "nightwatch" {:crew "atticus" :origin {:kind :lido}})
+      (try
+        (should (store/mark-in-flight! owner "nightwatch"))
+        (store/record-turn-marker! owner "nightwatch" {:source :lido})
+        (should= true (:busy (sut/open-session reader "nightwatch")))
+        (should= true (store/running-turn? reader "nightwatch"))
+        (finally (store/clear-in-flight! owner "nightwatch")
+                 (store/clear-turn-marker! owner "nightwatch")))
+      (should= false (:busy (sut/open-session reader "nightwatch")))
+      (should-not (store/running-turn? reader "nightwatch"))))
 
   (it "starts without a title using the default crew and rejects a missing default"
     (let [session (sut/create-session! @store* @config nil nil)]
