@@ -110,7 +110,11 @@
         (concat
         (when (#{"user" "assistant"} role)
           (when-let [text (not-empty (transcript/content->text content))]
-            [(cond-> {:role role :text text :at at}
+            [(cond-> (if (and (= "user" role) (:origin message))
+                       {:role "system" :text (if (= "timer" (some-> (get-in message [:origin :kind]) name))
+                                               (str "Timer fired: " text)
+                                               (str "Non-user prompt: " text)) :at at}
+                       {:role role :text text :at at})
                (and (= "assistant" role) (:model message)) (assoc :model (:model message))
                (and (= "assistant" role) (pos? (get-in message [:usage :total-tokens] 0)))
                (assoc :tokens (get-in message [:usage :total-tokens])))]))

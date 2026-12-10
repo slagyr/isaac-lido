@@ -18,7 +18,6 @@ Feature: A prompt that did not come from the user shows as a small system line (
       | name        | crew     |
       | lido-beacon | cordelia |
 
-  @wip
   Scenario: a fired timer opens as a system line, not a user message
     Given session "lido-beacon" has transcript:
       | type    | message.role | message.content   | message.origin.kind | message.origin.handle |

@@ -22,6 +22,13 @@
     (should= "2026-12-07T19:58:00Z" (sut/utc-time "2026-12-07T19:58:00"))
     (should= "2026-12-07T19:58:00+01:00" (sut/utc-time "2026-12-07T19:58:00+01:00")))
 
+  (it "opens a timer note as a system line rather than a user message"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Check the beacon."
+                                               :origin {:kind :timer :handle "timer-7"}})
+    (should= [{:role "system" :text "Timer fired: Check the beacon."}]
+             (without-at (:messages (sut/open-session @store* "beacon")))))
+
   (it "creates a titled Lido session with the chosen crew"
     (let [session (sut/create-session! @store* @config "Beacon" "atticus")]
       (should= "Beacon" (:title session))
