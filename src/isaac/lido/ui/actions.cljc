@@ -91,7 +91,7 @@
     (into [preferred] (remove #{preferred} crews))
     crews))
 
-(def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil
+(def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil :sign-in-methods [{:type "token"}] :me nil
                     :crews [] :crew-updated {} :open-crew nil :crew-sessions {} :new-crew nil :search "" :search-open? false :picker? false :menu? false :commands {} :command-menu-index 0 :command-menu-closed? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false :command-turn? false})
 
 (defn route [path]
@@ -291,12 +291,14 @@
     :menu/toggle (update state :menu? not)
     :time/tick (assoc state :now value)
     :time-zone/set (assoc state :time-zone value)
+    :sign-in/methods (assoc state :sign-in-methods value)
+    :me/loaded (assoc state :me value)
     :token/draft (assoc state :token-draft (or value ""))
     :sign-in/submit (if (seq (:token-draft state))
                       (assoc state :token (:token-draft state) :auth-message nil :token-draft "")
                       state)
-    :sign-out (assoc state :token nil :token-draft "" :auth-message nil :user-menu-open? false)
-    :auth/rejected (assoc state :token nil :token-draft "" :auth-message "That token was refused.")
+    :sign-out (assoc state :token nil :token-draft "" :auth-message nil :user-menu-open? false :me nil)
+    :auth/rejected (assoc state :token nil :token-draft "" :auth-message "That token was refused." :me nil)
     state))
 
 

@@ -542,3 +542,11 @@
       (should= "p0" (get-in opened [:panes 0 :current]))
       (should= "p1" (get-in opened [:panes 1 :current]))
       (should= "scout" (get-in opened [:panes 2 :current])))))
+
+(describe "sign-in methods and person"
+  (it "records the methods and signed-in person"
+    (let [state (-> sut/initial-state
+                    (sut/apply-action [:sign-in/methods] {:value [{:type "oidc"}]})
+                    (sut/apply-action [:me/loaded] {:value {:name "Ada"}}))]
+      (should= [{:type "oidc"}] (:sign-in-methods state))
+      (should= {:name "Ada"} (:me state)))))

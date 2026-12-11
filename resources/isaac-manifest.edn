@@ -19,12 +19,15 @@
                                                  :validations [:present?]}}}}}}
 
  :isaac.config/schema
- {:lido {:schema {:type :map :schema {:icon {:type :string}
+ {:lido {:schema {:type :map :schema {:sign-in {:type :seq :spec {:type :keyword}}
+                                           :icon {:type :string}
                                            :colors {:type :map :key-spec {:type :string} :value-spec {:type :string}}
                                            :text {:type :map
                                            :schema {:title {:type :string} :greeting {:type :string}
                                                     :empty-line {:type :string} :placeholder {:type :string}
                                                     :starters {:type :seq :spec {:type :string}}}}}}}}
+
+ :isaac.config/check {:lido-sign-in {:fn isaac.lido.http/validate-sign-in}}
 
  :isaac.agent/comm {:lido {:namespace isaac.lido.comm}}
 
@@ -36,15 +39,17 @@
   {:method :get :path "/lido/icon" :handler isaac.lido.http/icon-handler :scope :lido :public true}
   {:method :get :path "/lido/public/*" :handler isaac.lido.http/public-handler :scope :lido :public true}
   {:method :get :path "/lido/ui/*" :handler isaac.lido.http/ui-handler :scope :lido :public true}
-  {:method :get :path "/lido/api/settings" :handler isaac.lido.http/settings-handler :scope :lido}
-  {:method :get :path "/lido/api/events" :handler isaac.lido.http/events-handler :scope :lido}
-  {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/message-handler :scope :lido}
-  {:method :get :path "/lido/api/commands" :handler isaac.lido.http/commands-handler :scope :lido}
-  {:method :get :path "/lido/api/sessions/:id/commands" :handler isaac.lido.http/session-commands-handler :scope :lido}
-  {:method :get :path "/lido/api/sessions" :handler isaac.lido.http/list-sessions-handler :scope :lido}
-  {:method :post :path "/lido/api/sessions" :handler isaac.lido.http/create-session-handler :scope :lido}
-  {:method :post :path "/lido/api/sessions/:id/title" :handler isaac.lido.http/rename-session-handler :scope :lido}
-  {:method :get :path "/lido/api/sessions/:id" :handler isaac.lido.http/open-session-handler :scope :lido}
-  {:method :get :path "/lido/api/crews" :handler isaac.lido.http/crews-handler :scope :lido}
-  {:method :get :path "/lido/api/widgets" :handler isaac.lido.http/widgets-handler :scope :lido}
+  {:method :get :path "/lido/sign-in" :handler isaac.lido.http/sign-in-handler :scope :lido :public true}
+  {:method :get :path "/lido/api/me" :handler isaac.lido.http/api-me-handler :scope :lido}
+  {:method :get :path "/lido/api/settings" :handler isaac.lido.http/api-settings-handler :scope :lido}
+  {:method :get :path "/lido/api/events" :handler isaac.lido.http/api-events-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/api-message-handler :scope :lido}
+  {:method :get :path "/lido/api/commands" :handler isaac.lido.http/api-commands-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions/:id/commands" :handler isaac.lido.http/api-session-commands-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions" :handler isaac.lido.http/api-list-sessions-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions" :handler isaac.lido.http/api-create-session-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions/:id/title" :handler isaac.lido.http/api-rename-session-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions/:id" :handler isaac.lido.http/api-open-session-handler :scope :lido}
+  {:method :get :path "/lido/api/crews" :handler isaac.lido.http/api-crews-handler :scope :lido}
+  {:method :get :path "/lido/api/widgets" :handler isaac.lido.http/api-widgets-handler :scope :lido}
   {:method :get :path "/lido/widget/*" :handler isaac.lido.http/widget-script-handler :scope :lido :public true}]}

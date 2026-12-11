@@ -7,6 +7,7 @@
             [isaac.agent.api :as agent]
             [isaac.agent.session.store.spi :as store]
             [isaac.lido.http :as sut]
+            [isaac.lido.sessions :as sessions]
             [isaac.lido.widgets :as widgets]
             [speclj.core :refer :all]))
 
@@ -243,3 +244,39 @@
           (should= "Hello" (:input ordinary-charge))
           (should= "model" (isaac.lido.comm/command-name (:comm slash-charge)))
           (should= nil (isaac.lido.comm/command-name (:comm ordinary-charge))))))))
+
+(describe "Lido sign-in doors"
+  (it "advertises exactly the methods the host offers in their order"
+    (let [config {:lido {:sign-in [:lantern :token]}
+                  :http {:auth {:identity {:lantern {:issuer "https://accounts.google.com"
+                                                    :audience [:google :client-id]}}}}
+                  :google {:client-id "abc.apps.googleusercontent.com"}}]
+      (should= {"methods" [{"type" "oidc" "id" "lantern" "issuer" "https://accounts.google.com"
+                             "client-id" "abc.apps.googleusercontent.com"}
+                            {"type" "token"}]}
+               (json/parse-string (:body (sut/sign-in-handler {:config config}))))
+      (should= {"methods" [{"type" "token"}]}
+               (json/parse-string (:body (sut/sign-in-handler {:config {}}))))))
+
+  (it "reports a verified OIDC person, using their principal id when the display name is absent"
+    (should= {"id" "ada@harbor.test" "name" "ada@harbor.test" "email" "ada@harbor.test"
+              "picture" nil "method" "lantern"}
+             (json/parse-string (:body (sut/me-handler {:isaac/principal {:name "ada@harbor.test"
+                                                                            :email "ada@harbor.test" :via :lantern}})))))
+
+  (it "refuses API requests from a method not listed by Lido"
+    (should= 403 (:status (sut/api-handler (fn [_] {:status 200}) {:uri "/lido/api/widgets" :request-method :get
+                                            :isaac/principal {:via :lantern}
+                                            :config {:lido {:sign-in [:token]}}}))))
+
+  (it "attributes a message to the signed-in person"
+    (let [charge (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    agent/dispatch! (fn [request] (deliver charge request))
+                    sessions/remember-opened! (fn [_] nil)]
+        (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"
+                              :isaac/principal {:name "ada@harbor.test" :email "ada@harbor.test"
+                                                :display-name "Ada" :via :lantern}})
+        (should= {:kind :http :id "ada@harbor.test" :name "Ada" :email "ada@harbor.test"}
+                 (:from (deref charge 1000 nil)))))))

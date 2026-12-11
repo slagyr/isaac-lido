@@ -179,6 +179,13 @@
         (should-not (some #(re-find #"auth mint" (str %)) (texts tree)))
         (should-not (some #{"Beacon"} (texts tree)))))
 
+    (it "offers Google without a token field when Google alone is configured"
+      (let [tree (sut/page (assoc actions/initial-state :sign-in-methods
+                                  [{:type "oidc" :id "google" :issuer "https://accounts.google.com"
+                                    :client-id "example.apps.googleusercontent.com"}]) [])]
+        (should= nil (find-first :input tree))
+        (should-contain "Sign in with Google" (texts tree))))
+
     (it "shows the refusal message after a rejected token"
       (should-contain "That token was refused."
                       (texts (sut/page (assoc actions/initial-state :auth-message "That token was refused.") [])))))

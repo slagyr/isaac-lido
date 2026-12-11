@@ -12,6 +12,8 @@
             [isaac.lido.comm :as comm]
             [isaac.lido.sessions :as sessions]
             [isaac.lido.widgets :as widgets]
+            [isaac.http.auth :as auth]
+            [isaac.http.oidc :as oidc]
             [org.httpkit.server :as httpkit])
   (:import (java.util.concurrent Executors TimeUnit)))
 
@@ -83,6 +85,37 @@
 
 (defn- json-response [status value]
   {:status status :headers {"Content-Type" "application/json"} :body (json/generate-string value)})
+
+(defn- cfg [request]
+  (or (:config request) (config/snapshot "Lido HTTP request entry")))
+
+(defn sign-in-methods [config]
+  (mapv (fn [id]
+          (if (= :token id)
+            {:type "token"}
+            (let [rule (some #(when (= id (:id %)) %) (auth/identity-rules config))
+                  resolved (oidc/resolve-rule rule config)]
+              {:type "oidc" :id (name id) :issuer (:issuer resolved) :client-id (:audience resolved)})))
+        (get-in config [:lido :sign-in] [:token])))
+
+(defn sign-in-handler [request]
+  (json-response 200 {:methods (sign-in-methods (cfg request))}))
+
+(defn me-handler [request]
+  (let [{:keys [name display-name email picture via]} (:isaac/principal request)]
+    (json-response 200 {:id name :name (or display-name name) :email email
+                        :picture picture :method (some-> via clojure.core/name)})))
+
+(defn api-handler [handler request]
+  (if (some #{(get-in request [:isaac/principal :via])} (get-in (cfg request) [:lido :sign-in] [:token]))
+    (handler request)
+    (json-response 403 {:error "sign-in method not allowed for Lido"})))
+
+(defn validate-sign-in [{:keys [config]}]
+  (let [known (into #{:token} (map :id (auth/identity-rules config)))]
+    {:errors (vec (for [id (get-in config [:lido :sign-in] [:token])
+                        :when (not (contains? known id))]
+                    {:key "lido.sign-in" :value (str "unknown sign-in method " id)}))}))
 
 (def DEFAULT-TEXT
   {:title "Isaac" :greeting "Good {part-of-day}"
@@ -208,7 +241,11 @@
                 (do (sessions/remember-opened! id)
                     (.execute turn-executor
                               ^Runnable (fn [] (agent/dispatch! {:session-key id :input text :crew (:crew session)
-                                                                 :origin {:kind :lido} :comm (if (str/starts-with? text "/")
+                                                                 :origin {:kind :lido}
+                                                                 :from (let [{:keys [name display-name email]} (:isaac/principal request)]
+                                                                         (cond-> {:kind :http :id name :name (or display-name name)}
+                                                                           email (assoc :email email)))
+                                                                 :comm (if (str/starts-with? text "/")
                                                                                            (comm/live-command (or (second (re-find #"^/([^\s]+)" text)) ""))
                                                                                            comm/live)
                                                                  :config (or (:config request) (config/snapshot "Lido HTTP request entry"))})))
@@ -236,3 +273,18 @@
                   (send! {:type "heartbeat"})
                   (httpkit/on-close channel (fn [_] (reset! closed? true)
                                               (unsubscribe) (.cancel heartbeat false)))))}))
+
+;; All API doors share the same method policy; the host still authenticates and
+;; checks :lido scope before invoking these route handlers.
+(defn api-settings-handler [request] (api-handler settings-handler request))
+(defn api-events-handler [request] (api-handler events-handler request))
+(defn api-message-handler [request] (api-handler message-handler request))
+(defn api-commands-handler [request] (api-handler commands-handler request))
+(defn api-session-commands-handler [request] (api-handler session-commands-handler request))
+(defn api-list-sessions-handler [request] (api-handler list-sessions-handler request))
+(defn api-create-session-handler [request] (api-handler create-session-handler request))
+(defn api-rename-session-handler [request] (api-handler rename-session-handler request))
+(defn api-open-session-handler [request] (api-handler open-session-handler request))
+(defn api-crews-handler [request] (api-handler crews-handler request))
+(defn api-widgets-handler [request] (api-handler widgets-handler request))
+(defn api-me-handler [request] (api-handler me-handler request))

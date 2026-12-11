@@ -80,6 +80,10 @@
                             :on {:click [[:user-menu/toggle]]}} (icon :account)]
    (when (:user-menu-open? state)
      [:div.user-menu
+      (when-let [me (:me state)]
+        [:div.user-menu-who
+         (when-let [picture (:picture me)] [:img {:src picture :alt ""}])
+         (or (:name me) (:id me))])
       [:button.user-menu-item {:type "button" :on {:click [[:settings/open]]}} "Settings"]
       [:button.user-menu-item {:type "button" :on {:click [[:sign-out]]}} "Sign out"]])])
 
@@ -277,15 +281,22 @@
      (for [{:keys [id title view]} widgets]
        [:section.widget {:replicant/key (str id)} [:h3 title] view])]))
 
-(defn sign-in [{:keys [token-draft auth-message]}]
+(defn sign-in [{:keys [token-draft auth-message sign-in-methods]}]
   [:main.sign-in
    [:h1 "Sign in"]
-   [:form {:on {:submit [[:sign-in/submit]]}}
+   (for [{:keys [type issuer id client-id]} sign-in-methods
+         :when (and (= "oidc" type) (= "https://accounts.google.com" issuer))]
+     [:div.sign-in-google {:replicant/key id}
+      [:p.sign-in-with "Sign in with Google"]
+      [:div.google-button {:data-client-id client-id}]])
+   (when (some #(= "token" (:type %)) sign-in-methods)
+     [:div
+      [:form {:on {:submit [[:sign-in/submit]]}}
     [:label {:for "lido-token"} "Token"]
     [:input {:id "lido-token" :type "password" :value (or token-draft "")
              :on {:input [[:token/draft]]}}]
     [:button {:type "submit"} "Sign in"]]
-   [:p.sign-in-help "Ask whoever runs this Isaac for a Lido token."]
+      [:p.sign-in-help "Ask whoever runs this Isaac for a Lido token."]])
    (when auth-message [:p.auth-error {:role "alert"} auth-message])])
 
 (def DEFAULT-TEXT
