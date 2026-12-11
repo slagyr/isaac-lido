@@ -209,6 +209,8 @@
      [:pre.command-output text]]
     (= :note (keyword role)) [:div.message.note text]
     :else [:div.message {:class (name role)}
+           (when (and (= :user (keyword role)) (:sender message))
+             [:span.message-sender (:sender message)])
            (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
            (when pending? [:span.caret {:aria-hidden "true"} "▍"])
            (when (and (= :assistant (keyword role)) (not pending?)) (reply-meta message zone now asked-at))]))

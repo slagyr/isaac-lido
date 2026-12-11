@@ -115,6 +115,8 @@
                                                (str "Timer fired: " text)
                                                (str "Non-user prompt: " text)) :at at}
                        {:role role :text text :at at})
+               (and (= "user" role) (not (:origin message)) (get-in message [:from :id]))
+               (assoc :sender (or (get-in message [:from :name]) (get-in message [:from :id])))
                (and (= "assistant" role) (:model message)) (assoc :model (:model message))
                (and (= "assistant" role) (pos? (get-in message [:usage :total-tokens] 0)))
                (assoc :tokens (get-in message [:usage :total-tokens])))]))

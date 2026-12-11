@@ -110,6 +110,7 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
    the text a step softer than full ink, so light-on-dark isn't glaring. */
 .message.user { background: transparent; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
   color: color-mix(in srgb, var(--ink) 78%, var(--bg)); width: fit-content; max-width: min(85%, 36rem); border-bottom-right-radius: 4px; }
+.message-sender { display: block; font-size: .75rem; font-weight: 600; color: var(--muted); }
 .message.assistant { background: var(--panel); width: fit-content; max-width: 100%; border-bottom-left-radius: 4px; }
 .message.ack { display: flex; align-items: center; gap: .55rem; padding: .3rem 0; font-size: .85rem;
   background: transparent; overflow-wrap: anywhere; }

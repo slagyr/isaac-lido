@@ -29,6 +29,18 @@
     (should= [{:role "system" :text "Timer fired: Check the beacon."}]
              (without-at (:messages (sut/open-session @store* "beacon")))))
 
+  (it "names the outside sender, falling back to their id, and leaves unnamed messages alone"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Hello" :from {:id "ada" :name "Ada Lovelace"}})
+    (store/append-message! @store* "beacon" {:role "user" :content "Hi" :from {:id "phone"}})
+    (store/append-message! @store* "beacon" {:role "user" :content "Unattributed"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Reply" :from {:id "cordelia"}})
+    (should= [{:role "user" :text "Hello" :sender "Ada Lovelace"}
+              {:role "user" :text "Hi" :sender "phone"}
+              {:role "user" :text "Unattributed"}
+              {:role "assistant" :text "Reply"}]
+             (without-at (:messages (sut/open-session @store* "beacon")))))
+
   (it "creates a titled Lido session with the chosen crew"
     (let [session (sut/create-session! @store* @config "Beacon" "atticus")]
       (should= "Beacon" (:title session))

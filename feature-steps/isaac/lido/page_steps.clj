@@ -27,6 +27,7 @@
                          (seq (:summary m)) (assoc :summary (:summary m))
                          (seq (:status m)) (assoc :status (:status m))
                          (seq (:text m)) (assoc :text (:text m))
+                         (seq (:sender m)) (assoc :sender (:sender m))
                          (seq (:model m)) (assoc :model (:model m))
                          (seq (:tokens m)) (assoc :tokens (parse-long (:tokens m)))
                          (seq (:at m)) (assoc :at (:at m))))) (:rows table))))

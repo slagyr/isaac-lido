@@ -19,7 +19,6 @@ Feature: Lido shows who sent each message
       | soul  | You are Cordelia |
     And principal "phone" is configured with secret "phone-secret" and scopes "lido"
 
-  @wip
   Scenario: an opened session says who sent each message
     Given the following sessions exist:
       | name        | crew     |
@@ -45,7 +44,6 @@ Feature: Lido shows who sent each message
       | messages.0.text   | "Is the beacon lit?" |
       | messages.0.sender | "phone"              |
 
-  @wip
   Scenario: the page shows the sender above a message
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
