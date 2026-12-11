@@ -48,8 +48,14 @@
     (let [state (if (= false (:transcript/pinned? state))
                   (assoc state :transcript/new-messages? true) state)]
       (case type
-      "turn-start" (cond-> (assoc state :busy? true :ack nil :subagents [])
-                     (not (:busy? state)) (assoc :turn-started-at (:now state)))
+      ;; A prompt sent while the crew worked waited in :queued; its turn starting brings it into the conversation.
+      ;; The turn for the page's own send (:awaiting-start?) starts first; only a later start takes a queued prompt.
+      "turn-start" (cond-> (assoc state :busy? true :ack nil :subagents [] :awaiting-start? false)
+                     (not (:busy? state)) (assoc :turn-started-at (:now state))
+                     (and (seq (:queued state)) (not (:awaiting-start? state))) (-> (update :messages conj (cond-> {:role :user :text (:text (first (:queued state)))}
+                                                                         at (assoc :at at)))
+                                               (update :queued #(vec (rest %)))
+                                               (assoc :started? true :last-sent (:text (first (:queued state))))))
       "subagent" (if (and subagent label (#{"running" "done" "failed"} status))
                    (let [chip {:id subagent :label label :status status}
                          chips (vec (or (:subagents state) []))
@@ -110,7 +116,7 @@
   [:current :messages :draft :busy? :ack :started? :command-turn? :last-sent
    :session-title :session-label :session-crew :session/not-found :session/before
    :session/history-loading? :session/loading? :transcript/pinned? :transcript/new-messages?
-   :title-editing? :title-draft :open-runs :subagents :new-crew :picker? :command-menu-index
+   :title-editing? :title-draft :open-runs :subagents :queued :awaiting-start? :new-crew :picker? :command-menu-index
    :command-menu-closed?])
 
 (defn- pane [state] (select-keys state PANE-KEYS))
@@ -218,20 +224,30 @@
                                :transcript/new-messages? (and (> value 4) (:transcript/new-messages? state)))
     :transcript/scrolled-up (assoc state :transcript/pinned? false)
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
-    :message/send (if (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
-                    (-> (assoc state :draft "" :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil
+    :message/send (cond
+                    (and (seq (:draft state)) (:busy? state) (:current state))
+                    (-> (assoc state :draft "" :command-menu-closed? true)
+                        (update :queued (fnil conj []) {:text (:draft state)}))
+                    (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
+                    (-> (assoc state :draft "" :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil :awaiting-start? true
                                :transcript/pinned? true :transcript/new-messages? false :subagents [] :turn-started-at (:now state))
                         (update :messages conj (cond-> {:role :user :text (:draft state)}
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
-                                                                            :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z")))))) state)
+                                                                            :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z"))))))
+                    :else state)
     ;; The server never took the message (it was restarting, or the network dropped): take it back
     ;; out of the conversation, stop the working line, and put the text back in the composer.
-    :message/failed (let [text value
+    :message/failed (if (some #(= value (:text %)) (:queued state))
+                      (let [queued (vec (:queued state))
+                            at (last (keep-indexed (fn [i q] (when (= value (:text q)) i)) queued))]
+                        (assoc state :queued (into (subvec queued 0 at) (subvec queued (inc at)))
+                                     :draft (if (str/blank? (:draft state)) value (:draft state))))
+                    (let [text value
                           index (last (keep-indexed (fn [i m] (when (and (= :user (keyword (:role m))) (= text (:text m))) i))
                                                     (:messages state)))]
                       (cond-> (assoc state :busy? false :started? false :turn-started-at nil
                                      :draft (if (str/blank? (:draft state)) text (:draft state)))
-                        index (update :messages #(into (subvec (vec %) 0 index) (subvec (vec %) (inc index))))))
+                        index (update :messages #(into (subvec (vec %) 0 index) (subvec (vec %) (inc index)))))))
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
@@ -271,10 +287,10 @@
                                      (or (:route-crew state)
                                          (when (some #{(:preferred-crew state)} (:crews value)) (:preferred-crew state))
                                          (:default value))))
-    :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :subagents [] :menu? false :busy? false :command-turn? false :ack nil
+    :session/open (assoc state :queued [] :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :subagents [] :menu? false :busy? false :command-turn? false :ack nil
                                :session/before nil :session/history-loading? false :session/loading? true
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/close (assoc state :queued [] :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
     :session/history-loading (assoc state :session/history-loading? true)
     :session/history-loaded (-> state
                                 (update :messages #(into (vec (:messages value)) %))

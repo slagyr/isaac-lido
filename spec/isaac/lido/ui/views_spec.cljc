@@ -168,6 +168,13 @@
     (it "renders nothing when no widgets are installed"
       (should-not (sut/widget-panel []))))
 
+  (it "shows queued prompts above the composer and keeps send available while the crew works"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :current "beacon" :busy? true :draft "More"
+                                :queued [{:text "Also check the cron"}]) [])]
+      (should-contain "Queued" (texts tree))
+      (should-contain "Also check the cron" (texts tree))
+      (should= false (get-in (find-first :button.phone-send tree) [1 :disabled]))))
+
   (it "shows the page's flash note"
     (let [tree (sut/page (assoc actions/initial-state :token "t" :flash {:id 3 :text "Copied to clipboard"}) [])]
       (should= :div.flash (first (find-first :div.flash tree)))

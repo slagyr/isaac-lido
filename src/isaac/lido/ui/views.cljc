@@ -258,8 +258,18 @@
 
 (declare text-setting)
 
-(defn composer [{:keys [draft busy?] :as state}]
+(defn- queued-prompts
+  "Prompts sent while the crew worked: they wait here, in order, until their turn starts."
+  [{:keys [queued]}]
+  (when (seq queued)
+    [:ul.queued {:aria-label "Queued messages"}
+     (map-indexed (fn [index {:keys [text]}]
+                    [:li.queued-prompt {:replicant/key index}
+                     [:span.queued-label "Queued"] [:span.queued-text text]]) queued)]))
+
+(defn composer [{:keys [draft] :as state}]
   [:div.composer-wrap
+   (queued-prompts state)
    (when-let [matches (seq (actions/command-matches state))]
      [:div.command-menu {:role "listbox" :aria-label "Slash commands"}
       (map-indexed (fn [index {:keys [name description params]}]
@@ -277,7 +287,7 @@
     [:textarea (cond-> {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
                         :aria-label "Message" :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}
                  (text-setting state :placeholder) (assoc :placeholder (text-setting state :placeholder)))]]
-   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (or (str/blank? draft) busy?)} "➤"]]
+   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (str/blank? draft)} "➤"]]
    (subagents state)])
 
 (defn widget-panel [widgets]

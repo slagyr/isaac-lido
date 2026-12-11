@@ -17,6 +17,37 @@
           toggled (sut/apply-action state [:tool/toggle "a"] {})]
       (should= [true nil] (mapv :open? (:messages toggled))))))
 
+(defn- working []
+  (-> (assoc sut/initial-state :token "t" :current "beacon" :messages [] :draft "First")
+      (sut/apply-action [:message/send] {})))
+
+(defn- turn [state type]
+  (sut/apply-action state [:stream/event] {:value {:type type :session "beacon"}}))
+
+(defn- queued []
+  (sut/apply-action (assoc (turn (working) "turn-start") :draft "Second") [:message/send] {}))
+
+(describe "sending while the crew works"
+  (it "queues the prompt instead of refusing it"
+    (let [state (queued)]
+      (should= "" (:draft state))
+      (should= [{:text "Second"}] (:queued state))
+      (should= ["First"] (mapv :text (:messages state)))))
+  (it "brings the queued prompt into the conversation when its turn starts"
+    (let [next-turn (-> (queued) (turn "turn-end") (turn "turn-start"))]
+      (should= [] (:queued next-turn))
+      (should= ["First" "Second"] (mapv :text (:messages next-turn)))
+      (should= true (:busy? next-turn))))
+  (it "does not hand a queued prompt to the start of the page's own turn"
+    (let [own-start (-> (sut/apply-action (assoc (working) :draft "Second") [:message/send] {}) (turn "turn-start"))]
+      (should= [{:text "Second"}] (:queued own-start))
+      (should= ["First"] (mapv :text (:messages own-start)))))
+  (it "puts a queued prompt the server never took back in the composer"
+    (let [failed (sut/apply-action (queued) [:message/failed "beacon"] {:value "Second"})]
+      (should= [] (:queued failed))
+      (should= "Second" (:draft failed))
+      (should= true (:busy? failed)))))
+
 (describe "a message the server never took"
   (it "leaves the conversation, stops the working line and goes back to the composer"
     (let [sent (-> (assoc sut/initial-state :token "t" :current "beacon" :messages [{:role "assistant" :text "Hi"}] :draft "Status?")

@@ -129,10 +129,13 @@
       :state (f/open [f/question f/read-call f/running-call] {:busy? true :now ts-now :turn-started-at (- ts-now 3790000)})}]}
 
    {:id "composer" :group "Page" :label "Composer"
-    :lede "Writing to the crew selected in the sidebar."
+    :lede "Writing to the crew selected in the sidebar. While the crew works, a sent prompt waits above the composer, marked Queued, until its turn starts."
     :view :composer
     :sections
     [{:title "A new session" :state (f/state {})}
+     {:title "Prompts queued while the crew works"
+      :state (f/open [f/question] {:busy? true :queued [{:text "Also check whether the 04:00 sweep ran"}
+                                                         {:text "And tell me when the beacon bean lands"}]})}
      {:title "An open session" :state (f/open [])}
      {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel."})}
      {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}

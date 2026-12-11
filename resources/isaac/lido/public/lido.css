@@ -409,3 +409,9 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
   font-size: .85rem; box-shadow: 0 4px 16px var(--shadow-menu); pointer-events: none;
   animation: flash-fade 1.6s ease forwards; }
 @keyframes flash-fade { 0% { opacity: 0; transform: translate(-50%, .3rem); } 10%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+/* Prompts sent while the crew works wait above the composer until their turn starts. */
+.queued { list-style: none; margin: .5rem 0 .4rem; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+.queued-prompt { display: flex; gap: .5rem; align-items: baseline; padding: .35rem .6rem; border-radius: .5rem;
+  border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent); color: var(--muted); font-size: .88rem; }
+.queued-label { flex: none; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.queued-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
