@@ -26,6 +26,7 @@
 (defonce search-state (atom nil))
 (defonce cleared-state (atom nil))
 (defonce search-opened-state (atom nil))
+(defonce send-failed-state (atom nil))
 
 (defn console-output []
   (.-textContent (js/document.getElementById "out")))
@@ -79,13 +80,30 @@
                 (capture-rejection!)) 0)))
         (.dispatchEvent transcript (js/Event. "scroll" #js {:bubbles false}))))))
 
+(defn- capture-send-failure!
+  "Send to a server that is restarting: the request fails."
+  []
+  (leave-stream!)
+  (swap! app/store assoc :token "phone-secret" :auth-message nil :current "lido-restarting"
+         :draft "Status?" :messages [] :busy? false)
+  (when-state! ::send-failed #(and (not (:busy? %)) (= "Status?" (:draft %)) (:flash %))
+    (fn [state]
+      (reset! send-failed-state state)
+      (run-specs!)))
+  (app/dispatch! {} [[:message/send]])
+  ;; Never hang the run: after two seconds report whatever state the page reached.
+  (js/setTimeout (fn [] (when-not @send-failed-state
+                          (remove-watch app/store ::send-failed)
+                          (reset! send-failed-state (assoc @app/store :timed-out true))
+                          (run-specs!))) 2000))
+
 (defn- capture-rejection! []
   (leave-stream!)
   (.setItem js/localStorage "isaac.lido/token" "refused")
   (when-state! ::rejected :auth-message
     (fn [state]
       (reset! rejected-state state)
-      (run-specs!)))
+      (capture-send-failure!)))
   (app/mount! (js/document.createElement "div")))
 
 (defn- create-session! [el]

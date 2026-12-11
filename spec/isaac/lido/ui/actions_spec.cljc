@@ -17,6 +17,27 @@
           toggled (sut/apply-action state [:tool/toggle "a"] {})]
       (should= [true nil] (mapv :open? (:messages toggled))))))
 
+(describe "a message the server never took"
+  (it "leaves the conversation, stops the working line and goes back to the composer"
+    (let [sent (-> (assoc sut/initial-state :token "t" :current "beacon" :messages [{:role "assistant" :text "Hi"}] :draft "Status?")
+                   (sut/apply-action [:message/send] {}))
+          failed (sut/apply-action sent [:message/failed "beacon"] {:value "Status?"})]
+      (should= true (:busy? sent))
+      (should= false (:busy? failed))
+      (should= "Status?" (:draft failed))
+      (should= [{:role "assistant" :text "Hi"}] (:messages failed))))
+  (it "keeps what the composer already holds and finds the message's own pane"
+    (let [state (sut/apply-action (assoc sut/initial-state :token "t")
+                                  [:route/changed "/lido/sessions/harbor?panes=beacon,harbor&layout=2"] {})
+          state (assoc-in state [:panes 0 :messages] [{:role :user :text "Status?"}])
+          state (assoc-in state [:panes 0 :busy?] true)
+          state (assoc-in state [:panes 0 :draft] "Next thought")
+          failed (sut/apply-action state [:message/failed "beacon"] {:value "Status?"})]
+      (should= [] (get-in failed [:panes 0 :messages]))
+      (should= false (get-in failed [:panes 0 :busy?]))
+      (should= "Next thought" (get-in failed [:panes 0 :draft]))
+      (should= "harbor" (:current failed)))))
+
 (describe "session loading"
   (it "marks a session loading until its page arrives"
     (let [opening (sut/apply-action (assoc sut/initial-state :token "t") [:session/open "beacon"] {})]

@@ -436,4 +436,5 @@
       (when-not (:session/not-found state) (composer state))])
      (widget-panel widgets)
      (when-let [flash (:flash state)]
-       [:div.flash {:replicant/key (:id flash) :role "status"} (:text flash)])]))
+       [:div.flash (cond-> {:replicant/key (:id flash) :role "status"}
+                    (:ms flash) (assoc :style {:animation-duration (str (:ms flash) "ms")})) (:text flash)])]))

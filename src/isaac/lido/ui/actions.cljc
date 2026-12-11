@@ -224,6 +224,14 @@
                         (update :messages conj (cond-> {:role :user :text (:draft state)}
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
                                                                             :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z")))))) state)
+    ;; The server never took the message (it was restarting, or the network dropped): take it back
+    ;; out of the conversation, stop the working line, and put the text back in the composer.
+    :message/failed (let [text value
+                          index (last (keep-indexed (fn [i m] (when (and (= :user (keyword (:role m))) (= text (:text m))) i))
+                                                    (:messages state)))]
+                      (cond-> (assoc state :busy? false :started? false :turn-started-at nil
+                                     :draft (if (str/blank? (:draft state)) text (:draft state)))
+                        index (update :messages #(into (subvec (vec %) 0 index) (subvec (vec %) (inc index))))))
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))
     :tool-run/toggle (toggle-run state (first _args))
@@ -368,6 +376,10 @@
                              (let [changed (apply-focused-action (show-pane state index) command event)]
                                (show-pane (assoc-in state [:panes index] (pane changed)) focused)) state)
                            (apply-focused-action state command event))
+      :message/failed (if-let [index (first (keep-indexed (fn [i p] (when (= (:current p) (first args)) i)) panes))]
+                        (let [updated (apply-focused-action (show-pane state index) [:message/failed] event)]
+                          (show-pane (assoc-in state [:panes index] (pane updated)) focused))
+                        (if (= (:current state) (first args)) (apply-focused-action state [:message/failed] event) state))
       :session/pane-loaded (if-let [index (first (keep-indexed (fn [i p] (when (= (:current p) (first args)) i)) panes))]
                              (let [updated (apply-focused-action (show-pane state index) [:session/loaded] event)]
                                (show-pane (assoc-in state [:panes index] (pane updated)) focused))

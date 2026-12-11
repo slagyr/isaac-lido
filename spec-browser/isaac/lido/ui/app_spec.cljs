@@ -750,6 +750,15 @@
       (.click (.querySelector el ".tool-head"))
       (should= 1 (.-length (.querySelectorAll el ".tool-result"))))))
 
+(describe "a send the server never took, in the browser"
+  (it "puts the message back in the composer, stops working and says so"
+    (let [state @harness/send-failed-state]
+      (should= nil (when (:timed-out state) (select-keys state [:busy? :draft :flash :current :token :messages :auth-message])))
+      (should= false (:busy? state))
+      (should= "Status?" (:draft state))
+      (should= [] (vec (:messages state)))
+      (should= "Not sent: Isaac didn't answer. Your message is back in the composer." (get-in state [:flash :text])))))
+
 (describe "copy on select in the browser"
   (it "copies selected conversation text, but not a selection in the composer"
     (let [el (js/document.createElement "div")

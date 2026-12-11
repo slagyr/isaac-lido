@@ -94,9 +94,13 @@
                       (persist-token! nil))
                  #(when-let [el @mounted-el] (render! el @store))))
 
-(defn- api! [token path options done & [not-found]]
-  (let [headers (merge {"Authorization" (str "Bearer " token)} (:headers options))]
-    (-> (js/fetch path (clj->js (assoc options :headers headers)))
+(defn- api!
+  "Fetch `path` with the token and hand the JSON body to `done`. A failure goes to the console,
+   and to `(:on-error options)` when the caller needs to know."
+  [token path options done & [not-found]]
+  (let [headers (merge {"Authorization" (str "Bearer " token)} (:headers options))
+        on-error (:on-error options)]
+    (-> (js/fetch path (clj->js (-> options (dissoc :on-error) (assoc :headers headers))))
         (.then (fn [response]
                  (if (#{401 403} (.-status response))
                    (do (swap! store actions/apply-action [:auth/rejected] {})
@@ -107,7 +111,9 @@
                          (js/Promise.resolve #js {:not-found true})
                          (throw (js/Error. (str "HTTP " (.-status response) " for " path))))))))
         (.then #(when % (done (js->clj % :keywordize-keys true))))
-        (.catch #(js/console.error (str "Lido request failed: " %))))))
+        (.catch (fn [error]
+                  (js/console.error (str "Lido request failed: " error))
+                  (when on-error (on-error error)))))))
 
 (defn- load-sign-in-methods! []
   (-> (js/fetch "/lido/sign-in")
@@ -243,7 +249,7 @@
       (.replaceState js/history nil "" path)
       (.pushState js/history nil "" path))))
 
-(declare send-message!)
+(declare send-message! flash!)
 
 (defn- create-session! [token crew text]
   (api! token "/lido/api/sessions"
@@ -271,7 +277,10 @@
 (defn- send-message! [token id text]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
         {:method "POST" :headers {"Content-Type" "application/json"}
-         :body (js/JSON.stringify (clj->js {:text text}))}
+         :body (js/JSON.stringify (clj->js {:text text}))
+         :on-error (fn [_]
+                     (swap! store actions/apply-action [:message/failed id] {:value text})
+                     (flash! "Not sent: Isaac didn't answer. Your message is back in the composer." 6000))}
         (fn [_] nil)))
 
 (defonce stream-generation (atom 0))
@@ -345,11 +354,12 @@
 (defonce flash-count (atom 0))
 
 (defn flash!
-  "Show `text` briefly in the page's flash."
-  [text]
-  (let [id (swap! flash-count inc)]
-    (swap! store actions/apply-action [:flash/show] {:value {:id id :text text}})
-    (js/setTimeout #(swap! store actions/apply-action [:flash/clear id] {}) 1600)))
+  "Show `text` briefly in the page's flash: 1.6 seconds, or `ms`."
+  ([text] (flash! text 1600))
+  ([text ms]
+   (let [id (swap! flash-count inc)]
+     (swap! store actions/apply-action [:flash/show] {:value {:id id :text text :ms ms}})
+     (js/setTimeout #(swap! store actions/apply-action [:flash/clear id] {}) ms))))
 
 (defn copy-selection!
   "Copy the page's selected text to the clipboard, unless the selection is in a field."

@@ -77,6 +77,8 @@
     {:status 200 :headers {"Content-Type" "application/json"}
      :body "{\"before\":null,\"messages\":[{\"role\":\"user\",\"text\":\"Older beacon report\"}]}"}
     (= uri "/lido/api/sessions/lido-beacon") {:status 200 :headers {"Content-Type" "application/json"} :body conversation}
+    ;; A server that is restarting: the proxy in front of it answers for it.
+    (= uri "/lido/api/sessions/lido-restarting/messages") {:status 502 :body "Bad Gateway"}
     (= uri "/lido/api/sessions/harbor")
     (do (reset! opened-harbor true)
         {:status 200 :headers {"Content-Type" "application/json"} :body "{\"messages\":[]}"})
