@@ -168,6 +168,16 @@
     (it "renders nothing when no widgets are installed"
       (should-not (sut/widget-panel []))))
 
+  (it "shows the page's flash note"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :flash {:id 3 :text "Copied to clipboard"}) [])]
+      (should= :div.flash (first (find-first :div.flash tree)))
+      (should-contain "Copied to clipboard" (texts tree))))
+
+  (it "shows a session loading instead of its start"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :current "beacon" :session/loading? true) [])]
+      (should-contain "Loading the conversation…" (texts tree))
+      (should-not-contain "Start of the session" (texts tree))))
+
   (context "sign-in"
     (it "asks for a token without exposing the sessions or widgets"
       (let [tree (sut/page actions/initial-state [{:id :marigold/beacon :title "Beacon" :view [:p "Lit"]}])

@@ -109,7 +109,7 @@
 (def PANE-KEYS
   [:current :messages :draft :busy? :ack :started? :command-turn? :last-sent
    :session-title :session-label :session-crew :session/not-found :session/before
-   :session/history-loading? :transcript/pinned? :transcript/new-messages?
+   :session/history-loading? :session/loading? :transcript/pinned? :transcript/new-messages?
    :title-editing? :title-draft :open-runs :subagents :new-crew :picker? :command-menu-index
    :command-menu-closed?])
 
@@ -171,7 +171,7 @@
         index (or (first (keep-indexed #(when (and focused-id (= focused-id %2)) %1) ids)) 0)
         base (apply-focused-action state destination {})
         panes (mapv (fn [id] (if (= id focused-id) (pane base)
-                                  (assoc (empty-pane base) :current id))) ids)]
+                                  (assoc (empty-pane base) :current id :session/loading? true))) ids)]
     (if (= n 1) (dissoc base :panes :layout :focused)
         (show-pane (assoc base :panes panes :layout layout :layout-menu? false) index))))
 
@@ -204,7 +204,7 @@
                      (cond-> (apply-action state destination {})
                        (= :session/new (first destination)) (assoc :route-crew (second destination))))
     :session/not-found (if (or (= (:current state) (or (first _args) value)) (nil? (:current state)))
-                         (assoc state :current nil :session/not-found (or (first _args) value) :messages []) state)
+                         (assoc state :current nil :session/not-found (or (first _args) value) :messages [] :session/loading? false) state)
     :draft/set (assoc state :draft (or value "") :command-menu-closed? false :command-menu-index 0)
     :commands/loaded (assoc-in state [:commands (or (:current state) (:new-crew state))] (:commands value))
     :command/close (assoc state :command-menu-closed? true :command-menu-index nil)
@@ -255,7 +255,7 @@
     :crew-sessions/loaded (assoc-in state [:crew-sessions (:crew value)] (select-keys value [:sessions :more :limit]))
     :crew-sessions/loading (assoc-in state [:crew-sessions (first _args) :loading?] true)
     :session/new (assoc state :route-crew nil :title-editing? false :session-title nil :session-label nil :session-crew nil
-                        :current nil :session/not-found nil :messages [] :subagents [] :busy? false :command-turn? false :menu? false :search-open? false
+                        :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
     :crews/loaded (assoc state :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
                          :new-crew (if (:current state)
@@ -264,23 +264,23 @@
                                          (when (some #{(:preferred-crew state)} (:crews value)) (:preferred-crew state))
                                          (:default value))))
     :session/open (assoc state :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :subagents [] :menu? false :busy? false :command-turn? false :ack nil
-                               :session/before nil :session/history-loading? false
+                               :session/before nil :session/history-loading? false :session/loading? true
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/close (assoc state :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
     :session/history-loading (assoc state :session/history-loading? true)
     :session/history-loaded (-> state
                                 (update :messages #(into (vec (:messages value)) %))
                                 (assoc :session/before (:before value) :session/history-loading? false))
     :session/history-failed (assoc state :session/history-loading? false)
     :session/loaded (assoc state :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
-                           :session/history-loading? false :transcript/pinned? true :transcript/new-messages? false
+                           :session/history-loading? false :session/loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                            :open-crew (:crew value))
     :session/created (-> state (assoc :open-crew (:crew value)) (update :sessions #(into [value] %))
                          (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                                 ;; keep the first message, sent before the session existed
                                 :messages (vec (filter #(= :user (:role %)) (:messages state)))
-                                :transcript/pinned? true :transcript/new-messages? false))
+                                :session/loading? false :transcript/pinned? true :transcript/new-messages? false))
     :crew/picker (update state :picker? not)
     :crew/pick (let [crew (or (first _args) value)]
                  (assoc state :new-crew crew :preferred-crew crew :picker? false
@@ -311,6 +311,9 @@
       :route/changed (restore-grid state (or (first args) (:value event) "/lido"))
       :layout-menu/toggle (update state :layout-menu? not)
       :layout-menu/close (assoc state :layout-menu? false)
+      ;; A brief note for the whole page ("Copied to clipboard"); it clears itself unless a newer one replaced it.
+      :flash/show (assoc state :flash (:value event))
+      :flash/clear (if (= (first args) (get-in state [:flash :id])) (dissoc state :flash) state)
       :sidebar/toggle (update state :sidebar-collapsed? not)
       :sidebar/width (assoc state :sidebar-width
                             (-> (or (first args) (:value event)) double (max 200.0) (min 480.0) #?(:clj Math/round :cljs js/Math.round) int))

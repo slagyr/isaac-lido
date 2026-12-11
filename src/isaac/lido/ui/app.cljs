@@ -318,8 +318,17 @@
                     (reload-current!)
                     (reset! stream-retry (js/setTimeout #(connect-stream! token (min 30000 (* 2 delay-ms))) delay-ms))))))))
 
-(defn- transcript-el [el]
-  (some-> el (.querySelector ".transcript")))
+(defn- transcript-el
+  "The focused conversation's transcript: the focused pane's in a split view."
+  [el]
+  (when el
+    (or (.querySelector el ".split-grid > .pane.focused .transcript")
+        (.querySelector el ".transcript"))))
+
+(defn- pane-transcripts
+  "Each pane's transcript in a split view, by pane index (nil for an empty pane)."
+  [el]
+  (mapv #(.querySelector % ".transcript") (array-seq (.querySelectorAll el ".split-grid > .pane"))))
 
 (defn- distance-from-bottom [transcript]
   (max 0 (- (.-scrollHeight transcript) (.-clientHeight transcript) (.-scrollTop transcript))))
@@ -332,6 +341,25 @@
   (when-let [transcript (transcript-el el)]
     (set! (.-scrollTop transcript) (.-scrollHeight transcript))
     (reset! last-scroll-top (.-scrollTop transcript))))
+
+(defonce flash-count (atom 0))
+
+(defn flash!
+  "Show `text` briefly in the page's flash."
+  [text]
+  (let [id (swap! flash-count inc)]
+    (swap! store actions/apply-action [:flash/show] {:value {:id id :text text}})
+    (js/setTimeout #(swap! store actions/apply-action [:flash/clear id] {}) 1600)))
+
+(defn copy-selection!
+  "Copy the page's selected text to the clipboard, unless the selection is in a field."
+  []
+  (let [text (str (.getSelection js/window))
+        field? (#{"TEXTAREA" "INPUT"} (some-> js/document .-activeElement .-tagName))]
+    (when (and (not (str/blank? text)) (not field?) (.-clipboard js/navigator))
+      (-> (.writeText (.-clipboard js/navigator) text)
+          (.then #(flash! "Copied to clipboard"))
+          (.catch (fn [_] nil))))))
 
 (defn- load-history! [transcript]
   (let [{:session/keys [before history-loading?] :keys [token current]} @store]
@@ -359,8 +387,30 @@
 
 (def DEFAULT-ICON "/lido/public/icons/isaac-64.png")
 
+(defonce pane-sessions (atom {}))
+
+(defn- at-bottom? [transcript]
+  (or (nil? transcript) (<= (distance-from-bottom transcript) 4)))
+
+(defn- scroll-other-panes!
+  "In a split view the focused pane follows its pinned state. Every other pane starts at its
+   newest message when it shows a new session or its session finishes loading, and stays at the
+   bottom when it was there before this render."
+  [el state before]
+  (let [focused (:focused state)
+        shown (into {} (map-indexed (fn [i p] [i [(:current p) (boolean (:session/loading? p))]]) (:panes state)))]
+    (doseq [[index transcript] (map-indexed vector (pane-transcripts el))
+            :when (and transcript (not= index focused))]
+      (let [[current loading?] (get shown index)
+            [was was-loading?] (get @pane-sessions index)]
+        (when (or (get before index true) (not= current was) (and was-loading? (not loading?)))
+          (set! (.-scrollTop transcript) (.-scrollHeight transcript)))))
+    (reset! pane-sessions shown)))
+
 (defn render! [el state]
-  (r/render el (views/page state (widgets/render-all state)))
+  (let [before (mapv at-bottom? (pane-transcripts el))]
+    (r/render el (views/page state (widgets/render-all state)))
+    (scroll-other-panes! el state before))
   (when-not (:token state) (offer-google!))
   (resize-composer! el)
   (when (and (:transcript/pinned? state) (transcript-el el))
@@ -617,6 +667,9 @@
                        (when (and (:layout-menu? @store)
                                   (not (some-> (.-target event) (.closest ".layout-menu"))))
                          (dispatch! {} [[:layout-menu/close]]))))
+  ;; Selecting text copies it, as in a terminal; the composer and other fields keep their own selection.
+  (.addEventListener js/document "mouseup" (fn [_] (js/setTimeout copy-selection! 0)))
+  (.addEventListener js/document "touchend" (fn [_] (js/setTimeout copy-selection! 0)))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))

@@ -2,6 +2,25 @@
   (:require [isaac.lido.ui.actions :as sut]
             [speclj.core #?(:clj :refer :cljs :refer-macros) [describe it should= should-not should-contain]]))
 
+(describe "flash"
+  (it "shows a note and clears it only when it is still the newest"
+    (let [first-note (sut/apply-action sut/initial-state [:flash/show] {:value {:id 1 :text "Copied to clipboard"}})
+          second-note (sut/apply-action first-note [:flash/show] {:value {:id 2 :text "Copied to clipboard"}})]
+      (should= "Copied to clipboard" (get-in first-note [:flash :text]))
+      (should= nil (:flash (sut/apply-action first-note [:flash/clear 1] {})))
+      (should= 2 (get-in (sut/apply-action second-note [:flash/clear 1] {}) [:flash :id])))))
+
+(describe "session loading"
+  (it "marks a session loading until its page arrives"
+    (let [opening (sut/apply-action (assoc sut/initial-state :token "t") [:session/open "beacon"] {})]
+      (should= true (:session/loading? opening))
+      (should= false (:session/loading? (sut/apply-action opening [:session/loaded] {:value {:messages []}})))
+      (should= false (:session/loading? (sut/apply-action opening [:session/not-found "beacon"] {})))))
+  (it "marks every pane a reload restores as loading"
+    (let [state (sut/apply-action (assoc sut/initial-state :token "t")
+                                  [:route/changed "/lido/sessions/harbor?panes=beacon,harbor&layout=2"] {})]
+      (should= [true true] (mapv :session/loading? (:panes state))))))
+
 (describe "account menu"
   (it "toggles and closes when settings opens or the user signs out"
     (let [open (sut/apply-action sut/initial-state [:user-menu/toggle] {})]

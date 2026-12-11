@@ -733,7 +733,64 @@
       (should= nil (.querySelector el ".thinking"))
       (should= false (:busy? @sut/store)))))
 
+(describe "copy on select in the browser"
+  (it "copies selected conversation text, but not a selection in the composer"
+    (let [el (js/document.createElement "div")
+          copied (atom [])
+          original (.getOwnPropertyDescriptor js/Object js/navigator "clipboard")]
+      (set! (.-innerHTML el) "<p class='said'>Tide at noon</p><textarea>draft text</textarea>")
+      (.appendChild (.-body js/document) el)
+      (.defineProperty js/Object js/navigator "clipboard"
+                       #js {:configurable true
+                            :value #js {:writeText (fn [text] (swap! copied conj text) (js/Promise.resolve nil))}})
+      (try
+        (let [range (js/document.createRange)]
+          (.selectNodeContents range (.querySelector el ".said"))
+          (.removeAllRanges (.getSelection js/window))
+          (.addRange (.getSelection js/window) range)
+          (sut/copy-selection!)
+          (should= ["Tide at noon"] @copied)
+          (let [field (.querySelector el "textarea")]
+            (.focus field)
+            (.select field)
+            (sut/copy-selection!)
+            (should= ["Tide at noon"] @copied)))
+        (finally
+          (if original
+            (.defineProperty js/Object js/navigator "clipboard" original)
+            (js-delete js/navigator "clipboard"))
+          (.removeAllRanges (.getSelection js/window))
+          (.remove el)))))
+  (it "flashes a note and clears it"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (sut/flash! "Copied to clipboard")
+    (should= "Copied to clipboard" (get-in @sut/store [:flash :text]))))
+
 (describe "split view in the browser"
+  (it "shows each pane loading, then opens every pane at its newest message"
+    (.replaceState js/history nil "" "/lido")
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (let [el (js/document.createElement "div")
+          page (fn [label] {:messages (mapv #(hash-map :role "assistant" :text (str label " update " %)) (range 30))})]
+      (.appendChild (.-body js/document) el)
+      (try
+        (with-redefs [sut/open-session! (fn [_ _] nil)]
+          (sut/mount-transcript! el)
+          (sut/dispatch! {} [[:route/changed "/lido/sessions/harbor?panes=lido-beacon,harbor&layout=2"]]))
+        (should= 2 (.-length (.querySelectorAll el ".session-loading")))
+        (should= nil (.querySelector el ".session-start"))
+        (doseq [transcript (array-seq (.querySelectorAll el ".transcript"))]
+          (set! (.. transcript -style -height) "120px")
+          (set! (.. transcript -style -overflowY) "auto")
+          (set! (.. transcript -style -flex) "none"))
+        (swap! sut/store actions/apply-action [:session/pane-loaded "lido-beacon"] {:value (page "Beacon")})
+        (swap! sut/store actions/apply-action [:session/pane-loaded "harbor"] {:value (page "Harbor")})
+        (should= 0 (.-length (.querySelectorAll el ".session-loading")))
+        (should= [true true]
+                 (mapv #(and (< 120 (.-scrollHeight %))
+                             (= (- (.-scrollHeight %) (.-clientHeight %)) (.-scrollTop %)))
+                       (array-seq (.querySelectorAll el ".transcript"))))
+        (finally (.remove el)))))
   (it "changing layouts replaces the URL and opening a session pushes a new grid"
     (.replaceState js/history nil "" "/lido/sessions/lido-beacon")
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"

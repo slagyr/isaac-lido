@@ -228,8 +228,11 @@
                                               :touchmove [[:transcript/touch-move]]
                                               :keydown [[:transcript/key]]}}
      (when (:session/history-loading? state) [:div.history-loading "Loading earlier messages…"])
-     (when (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
-       [:div.session-start "Start of the session"]) ]
+     (cond
+       (and (:current state) (:session/loading? state))
+       [:div.session-loading {:role "status"} [:span.dots {:aria-hidden "true"} [:i] [:i] [:i]] "Loading the conversation…"]
+       (and (:current state) (nil? (:session/before state)) (not (:session/history-loading? state)))
+       [:div.session-start "Start of the session"])]
      ;; A turn runs from the reader's message to the reply that names its model.
      (loop [units (seq (transcript-units messages)) asked-at nil out []]
        (if-let [unit (first units)]
@@ -431,4 +434,6 @@
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
       (when (and (:busy? state) (not (str/starts-with? (or (:last-sent state) "") "/"))) (thinking state))
       (when-not (:session/not-found state) (composer state))])
-     (widget-panel widgets)]))
+     (widget-panel widgets)
+     (when-let [flash (:flash state)]
+       [:div.flash {:replicant/key (:id flash) :role "status"} (:text flash)])]))
