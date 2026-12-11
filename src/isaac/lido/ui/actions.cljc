@@ -6,13 +6,13 @@
 
 (defn- settle-tool [messages id status result]
   (mapv (fn [message]
-          (if (and (= :tool (:role message)) (= id (:id message)))
+          (if (and (= :tool (keyword (:role message))) (= id (:id message)))
             (assoc message :status status :result result :open? (= "error" status))
             message)) messages))
 
 (defn- toggle-tool [messages id]
   (mapv (fn [message]
-          (if (and (= :tool (:role message)) (= id (:id message)))
+          (if (and (= :tool (keyword (:role message))) (= id (:id message)))
             (update message :open? not) message)) messages))
 
 (defn- toggle-run [state id]

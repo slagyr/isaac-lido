@@ -10,6 +10,13 @@
       (should= nil (:flash (sut/apply-action first-note [:flash/clear 1] {})))
       (should= 2 (get-in (sut/apply-action second-note [:flash/clear 1] {}) [:flash :id])))))
 
+(describe "tool rows from history"
+  (it "open and settle by id though history names the role with a string"
+    (let [state (assoc sut/initial-state :messages [{:role "tool" :id "a" :tool "exec" :summary "ls"}
+                                                    {:role "tool" :id "b" :tool "exec" :summary "pwd"}])
+          toggled (sut/apply-action state [:tool/toggle "a"] {})]
+      (should= [true nil] (mapv :open? (:messages toggled))))))
+
 (describe "session loading"
   (it "marks a session loading until its page arrives"
     (let [opening (sut/apply-action (assoc sut/initial-state :token "t") [:session/open "beacon"] {})]

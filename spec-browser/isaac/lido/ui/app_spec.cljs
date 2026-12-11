@@ -733,6 +733,23 @@
       (should= nil (.querySelector el ".thinking"))
       (should= false (:busy? @sut/store)))))
 
+(describe "tool runs reopened from history in the browser"
+  (it "expands only the run that was clicked"
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "beacon"))
+    (let [el (js/document.createElement "div")
+          expanded (fn [] (mapv #(= "true" (.getAttribute % "aria-expanded")) (array-seq (.querySelectorAll el ".tool-run"))))]
+      (sut/mount-transcript! el)
+      (swap! sut/store actions/apply-action [:session/loaded]
+             {:value {:messages [{:role "user" :text "Find lettuce"}
+                                 {:role "tool" :id "a" :tool "fs__grep" :summary "grep lettuce" :status "ok" :result "found"}
+                                 {:role "assistant" :text "Found it"}
+                                 {:role "tool" :id "b" :tool "fs__read" :summary "read garden.txt" :status "ok" :result "kale"}
+                                 {:role "assistant" :text "Read it"}]}})
+      (.click (.querySelector el ".tool-run"))
+      (should= [true false] (expanded))
+      (.click (.querySelector el ".tool-head"))
+      (should= 1 (.-length (.querySelectorAll el ".tool-result"))))))
+
 (describe "copy on select in the browser"
   (it "copies selected conversation text, but not a selection in the composer"
     (let [el (js/document.createElement "div")

@@ -121,7 +121,7 @@
                (and (= "assistant" role) (pos? (get-in message [:usage :total-tokens] 0)))
                (assoc :tokens (get-in message [:usage :total-tokens])))]))
         (for [call (transcript/tool-calls message)]
-          (merge {:role "tool" :tool (:name call) :summary (comm/tool-summary call) :at at}
+          (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
                  (get results (:id call)))))))))
 
 (defn- message-page [entries {:keys [before limit] :or {limit 50}}]

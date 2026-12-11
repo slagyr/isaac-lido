@@ -211,8 +211,8 @@
     (store/append-message! @store* "beacon" {:role "toolResult" :id "a" :content "found lettuce"})
     (store/append-message! @store* "beacon" {:role "assistant" :content "Found it"})
     (should= [{:role "user" :text "Find lettuce"}
-              {:role "tool" :tool "fs__grep" :summary "grep \"lettuce\" in src" :status "ok" :result "found lettuce"}
-              {:role "tool" :tool "fs__read" :summary "read garden.txt"}
+              {:role "tool" :id "a" :tool "fs__grep" :summary "grep \"lettuce\" in src" :status "ok" :result "found lettuce"}
+              {:role "tool" :id "b" :tool "fs__read" :summary "read garden.txt"}
               {:role "assistant" :text "Found it"}]
              (without-at (:messages (sut/open-session @store* "beacon")))))
 
