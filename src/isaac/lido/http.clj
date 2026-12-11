@@ -246,9 +246,12 @@
                     (.execute turn-executor
                               ^Runnable (fn [] (agent/dispatch! {:session-key id :input text :crew (:crew session)
                                                                  :origin {:kind :lido}
-                                                                 :from (let [{:keys [name display-name email]} (:isaac/principal request)]
-                                                                         (cond-> {:kind :http :id name :name (or display-name name)}
-                                                                           email (assoc :email email)))
+                                                                 :from (let [{:keys [name display-name email via]} (:isaac/principal request)]
+                                                                         (if (= :token via)
+                                                                           {:kind :http :id name}
+                                                                           (cond-> {:kind :handle :comm :lido :id name
+                                                                                    :name (or display-name name) :authenticated true}
+                                                                             email (assoc :email email))))
                                                                  :comm (if (str/starts-with? text "/")
                                                                                            (comm/live-command (or (second (re-find #"^/([^\s]+)" text)) ""))
                                                                                            comm/live)

@@ -281,5 +281,17 @@
         (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"
                               :isaac/principal {:name "ada@harbor.test" :email "ada@harbor.test"
                                                 :display-name "Ada" :via :lantern}})
-        (should= {:kind :http :id "ada@harbor.test" :name "Ada" :email "ada@harbor.test"}
+        (should= {:kind :handle :comm :lido :id "ada@harbor.test" :name "Ada" :email "ada@harbor.test" :authenticated true}
+                 (:from (deref charge 1000 nil)))))))
+
+(describe "Lido token turn attribution"
+  (it "retains an HTTP identity for pasted-token callers"
+    (let [charge (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    agent/dispatch! (fn [request] (deliver charge request))
+                    sessions/remember-opened! (fn [_] nil)]
+        (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"
+                              :isaac/principal {:name "phone" :via :token}})
+        (should= {:kind :http :id "phone"}
                  (:from (deref charge 1000 nil)))))))
