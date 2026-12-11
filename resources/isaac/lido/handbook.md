@@ -25,6 +25,8 @@ always requires the `:lido` scope:
 | `GET` | `/lido/sessions/*`, `/lido/crews/*` | Session and new-session page shells | Public-eligible |
 | `GET` | `/lido/public/*` | The stylesheet and the vendored Scittle runtime | Public-eligible |
 | `GET` | `/lido/ui/*` | The page's own ClojureScript namespaces, as source | Public-eligible |
+| `GET` | `/lido/sign-in` | Listed sign-in methods and public client IDs | Public-eligible |
+| `GET` | `/lido/api/me` | Signed-in person and sign-in method | `:lido` identity required |
 | `GET` | `/lido/api/settings` | Effective page text with defaults | `:lido` token required |
 | `GET` | `/lido/api/widgets` | The installed widgets, as JSON | `:lido` token required |
 | `GET` | `/lido/widget/<id>` | One widget's script | Public-eligible |
@@ -42,6 +44,33 @@ page's Token field to sign in. The browser keeps the token in local storage
 ```
 isaac http auth mint phone --scopes lido
 ```
+
+### Sign-in methods
+
+The optional `lido.sign-in` vector selects the methods offered by the page and
+allowed on every `/lido/api/*` door. Without it, only `[:token]` is allowed.
+`:token` means a pasted token for any `http.auth.principals` entry with the
+`:lido` scope. Other names refer to rules defined **once** under
+`http.auth.identity`; an unknown name fails config validation. An OIDC rule
+can allow-list email claims and must grant `:lido`. For example:
+
+```clojure
+{:lido {:sign-in [:token :harbor-google]}
+ :http {:public #{"/lido" "/lido/sign-in" "/lido/public/*" "/lido/ui/*"}
+        :auth {:identity {:harbor-google
+                          {:issuer "https://accounts.google.com"
+                           :jwks "https://www.googleapis.com/oauth2/v3/certs"
+                           :audience "<web OAuth client ID>"
+                           :claims {:email_verified true :email #{"ada@harbor.test"}}
+                           :principal {:name-claim :email :scopes #{:lido}}}}}}}
+```
+
+Open the `/lido/sign-in` door explicitly in `http.public` alongside the page
+and scripts. For Google, create a **Web application** OAuth client in Google
+Cloud at install time and list the host's origin (scheme, host, and port) as
+an **authorized JavaScript origin**. Put its client ID in the rule's audience.
+The browser uses the short-lived Google ID token as a bearer and refreshes it
+before expiration; Lido does not mint a separate session token.
 
 **How to verify.** Open `/lido` on the HTTP host in a browser. The session list reads "No sessions yet." if there are no sessions, and no widget panel appears until a widget is installed.
 
@@ -96,6 +125,33 @@ people authorized to read all of them:
 | `POST` | `/lido/api/sessions` | Start a session with JSON `{}` (default crew) or `{"crew":"cordelia"}`; title optional |
 | `GET` | `/lido/api/sessions/<id>` | Open any existing session and read user/assistant messages and paired tool calls |
 | `GET` | `/lido/api/crews` | List sorted crew ids and the configured default |
+
+### Sign-in methods
+
+The optional `lido.sign-in` vector selects the methods offered by the page and
+allowed on every `/lido/api/*` door. Without it, only `[:token]` is allowed.
+`:token` means a pasted token for any `http.auth.principals` entry with the
+`:lido` scope. Other names refer to rules defined **once** under
+`http.auth.identity`; an unknown name fails config validation. An OIDC rule
+can allow-list email claims and must grant `:lido`. For example:
+
+```clojure
+{:lido {:sign-in [:token :harbor-google]}
+ :http {:public #{"/lido" "/lido/sign-in" "/lido/public/*" "/lido/ui/*"}
+        :auth {:identity {:harbor-google
+                          {:issuer "https://accounts.google.com"
+                           :jwks "https://www.googleapis.com/oauth2/v3/certs"
+                           :audience "<web OAuth client ID>"
+                           :claims {:email_verified true :email #{"ada@harbor.test"}}
+                           :principal {:name-claim :email :scopes #{:lido}}}}}}}
+```
+
+Open the `/lido/sign-in` door explicitly in `http.public` alongside the page
+and scripts. For Google, create a **Web application** OAuth client in Google
+Cloud at install time and list the host's origin (scheme, host, and port) as
+an **authorized JavaScript origin**. Put its client ID in the rule's audience.
+The browser uses the short-lived Google ID token as a bearer and refreshes it
+before expiration; Lido does not mint a separate session token.
 
 **How to verify.** With a Lido-scoped token, request `/lido/api/sessions` and
 check that the newly created title appears. Opening a session started by another
@@ -189,6 +245,33 @@ Either way the rest of the page keeps working.
 **How to change it.** Install or remove the module that contributes the
 widget. When two modules contribute the same widget id, the one later in
 module order wins.
+
+### Sign-in methods
+
+The optional `lido.sign-in` vector selects the methods offered by the page and
+allowed on every `/lido/api/*` door. Without it, only `[:token]` is allowed.
+`:token` means a pasted token for any `http.auth.principals` entry with the
+`:lido` scope. Other names refer to rules defined **once** under
+`http.auth.identity`; an unknown name fails config validation. An OIDC rule
+can allow-list email claims and must grant `:lido`. For example:
+
+```clojure
+{:lido {:sign-in [:token :harbor-google]}
+ :http {:public #{"/lido" "/lido/sign-in" "/lido/public/*" "/lido/ui/*"}
+        :auth {:identity {:harbor-google
+                          {:issuer "https://accounts.google.com"
+                           :jwks "https://www.googleapis.com/oauth2/v3/certs"
+                           :audience "<web OAuth client ID>"
+                           :claims {:email_verified true :email #{"ada@harbor.test"}}
+                           :principal {:name-claim :email :scopes #{:lido}}}}}}}
+```
+
+Open the `/lido/sign-in` door explicitly in `http.public` alongside the page
+and scripts. For Google, create a **Web application** OAuth client in Google
+Cloud at install time and list the host's origin (scheme, host, and port) as
+an **authorized JavaScript origin**. Put its client ID in the rule's audience.
+The browser uses the short-lived Google ID token as a bearer and refreshes it
+before expiration; Lido does not mint a separate session token.
 
 **How to verify.** `/lido/api/widgets` lists every installed widget with its
 id, title and script URL.

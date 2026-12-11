@@ -32,7 +32,6 @@ Feature: Signing in to Lido
     And no OIDC trust rule is registered by any module
     And the JWKS stub serves the issuer key
 
-  @wip
   Scenario: the page learns which sign-in methods to offer before anyone is signed in
     Given config:
       | lido.sign-in | [:token :lantern-staff] |
@@ -47,7 +46,6 @@ Feature: Signing in to Lido
       | methods.1.issuer    | "https://accounts.lantern.test" |
       | methods.1.client-id | "projects/harbor/topics/push"   |
 
-  @wip
   Scenario: every listed method opens Lido
     Given config:
       | lido.sign-in | [:token :lantern-staff] |
@@ -59,7 +57,6 @@ Feature: Signing in to Lido
     When the client sends GET "/lido/api/widgets" with header "Authorization: Bearer phone-secret"
     Then the response status is 200
 
-  @wip
   Scenario: with no methods listed, Lido accepts the pasted token only
     Given the Isaac server is started
     And a signed JWT bearer with claims:
@@ -69,7 +66,6 @@ Feature: Signing in to Lido
     When the client sends GET "/lido/api/widgets" with header "Authorization: Bearer phone-secret"
     Then the response status is 200
 
-  @wip
   Scenario: a host that lists only the trust rule refuses the pasted token
     Given config:
       | lido.sign-in | [:lantern-staff] |
@@ -77,7 +73,6 @@ Feature: Signing in to Lido
     When the client sends GET "/lido/api/widgets" with header "Authorization: Bearer phone-secret"
     Then the response status is 403
 
-  @wip
   Scenario: Lido tells the page who is signed in
     Given config:
       | lido.sign-in | [:token :lantern-staff] |
@@ -102,7 +97,6 @@ Feature: Signing in to Lido
       | name   | "phone"  |
       | method | "token"  |
 
-  @wip
   Scenario: a message records the signed-in person as the one who started the turn
     Given the following sessions exist:
       | name        | crew     |
@@ -124,7 +118,6 @@ Feature: Signing in to Lido
       | from.kind | http  |
       | from.id   | phone |
 
-  @wip
   Scenario: unknown sign-in methods fail config validation
     Given config:
       | lido.sign-in | [:token :foghorn] |
@@ -134,7 +127,6 @@ Feature: Signing in to Lido
       | lido\.sign-in.*foghorn |
     And the exit code is 1
 
-  @wip
   Scenario: the sign-in page offers each method the host lists
     When the page applies the action [:sign-out]
     And the page applies the action [:sign-in/methods] with:
@@ -146,7 +138,6 @@ Feature: Signing in to Lido
       | label                | Token               |
       | p.sign-in-with       | Sign in with Google |
 
-  @wip
   Scenario: the user menu names who is signed in
     Given the page has session "lido-beacon" open with "cordelia"
     When the page applies the action [:me/loaded] with:

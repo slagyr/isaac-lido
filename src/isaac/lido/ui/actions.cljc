@@ -293,6 +293,7 @@
     :time-zone/set (assoc state :time-zone value)
     :sign-in/methods (assoc state :sign-in-methods value)
     :me/loaded (assoc state :me value)
+    :sign-in/credential (assoc state :token value :auth-message nil)
     :token/draft (assoc state :token-draft (or value ""))
     :sign-in/submit (if (seq (:token-draft state))
                       (assoc state :token (:token-draft state) :auth-message nil :token-draft "")

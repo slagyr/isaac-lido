@@ -264,6 +264,9 @@
              (json/parse-string (:body (sut/me-handler {:isaac/principal {:name "ada@harbor.test"
                                                                             :email "ada@harbor.test" :via :lantern}})))))
 
+  (it "keeps unauthenticated development hosts working without an auth policy"
+    (should= 200 (:status (sut/api-handler (fn [_] {:status 200}) {:config {}}))))
+
   (it "refuses API requests from a method not listed by Lido"
     (should= 403 (:status (sut/api-handler (fn [_] {:status 200}) {:uri "/lido/api/widgets" :request-method :get
                                             :isaac/principal {:via :lantern}

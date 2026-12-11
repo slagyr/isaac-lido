@@ -51,6 +51,8 @@
     {:status 200 :headers {"Content-Type" "application/json"}
      :body "{\"commands\":[{\"name\":\"crew\",\"description\":\"Show or switch crew\"},{\"name\":\"status\",\"description\":\"Show session status\"}]}"}
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
+    (= uri "/lido/sign-in") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"methods\":[{\"type\":\"token\"}]}"}
+    (= uri "/lido/api/me") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"id\":\"phone\",\"name\":\"phone\",\"method\":\"token\"}"}
     (= uri "/lido/api/settings") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"text\":{}}"}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}
                                  :body "{\"crews\":[\"cordelia\",\"atticus\"],\"default\":\"cordelia\"}"}

@@ -107,7 +107,11 @@
                         :picture picture :method (some-> via clojure.core/name)})))
 
 (defn api-handler [handler request]
-  (if (some #{(get-in request [:isaac/principal :via])} (get-in (cfg request) [:lido :sign-in] [:token]))
+  (if (or (and (nil? (:isaac/principal request))
+               (empty? (get-in (cfg request) [:http :auth :identity]))
+               (empty? (get-in (cfg request) [:http :auth :principals]))
+               (empty? (get-in (cfg request) [:http :auth :token])))
+          (some #{(get-in request [:isaac/principal :via])} (get-in (cfg request) [:lido :sign-in] [:token])))
     (handler request)
     (json-response 403 {:error "sign-in method not allowed for Lido"})))
 

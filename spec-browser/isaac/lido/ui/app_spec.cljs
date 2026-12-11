@@ -25,6 +25,14 @@
           (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
           (widgets/clear!))
 
+  (it "renders only Google when token sign-in is not allowed"
+    (reset! sut/store (assoc actions/initial-state :token nil :sign-in-methods
+                             [{:type "oidc" :id "google" :issuer "https://accounts.google.com"
+                               :client-id "google.apps.googleusercontent.com"}]))
+    (let [el (mounted)]
+      (should= nil (.querySelector el ".sign-in input"))
+      (should= "Sign in with Google" (text-of el ".sign-in-with"))))
+
   (it "opens linked sessions in place, but leaves modified clicks to the browser"
     (reset! sut/store (assoc actions/initial-state :token "phone-secret" :crews ["cordelia"]
                              :open-crew "cordelia" :crew-sessions {"cordelia" {:sessions [{:id "beacon" :label "Beacon"}]}}))

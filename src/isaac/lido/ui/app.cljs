@@ -109,6 +109,73 @@
         (.then #(when % (done (js->clj % :keywordize-keys true))))
         (.catch #(js/console.error (str "Lido request failed: " %))))))
 
+(defn- load-sign-in-methods! []
+  (-> (js/fetch "/lido/sign-in")
+      (.then (fn [response]
+               (if (.-ok response) (.json response)
+                   (throw (js/Error. (str "HTTP " (.-status response) " for /lido/sign-in"))))))
+      (.then (fn [body]
+               (dispatch! {} [[:sign-in/methods (.-methods body)]])))
+      (.catch #(js/console.error (str "Lido sign-in methods failed: " %)))))
+
+(defonce google-script (atom nil))
+(defonce google-client (atom nil))
+(defonce google-refresh-timer (atom nil))
+
+(defn- google-method [state]
+  (some #(when (and (= "oidc" (:type %)) (= "https://accounts.google.com" (:issuer %))) %)
+        (:sign-in-methods state)))
+
+(defn- google-token-expiry [token]
+  (try
+    (let [part (second (str/split token #"\."))
+          payload (js/JSON.parse (js/atob (-> part (str/replace "-" "+") (str/replace "_" "/"))))]
+      (.-exp payload))
+    (catch :default _ nil)))
+
+(defn- schedule-google-refresh! [token]
+  (when @google-refresh-timer (js/clearTimeout @google-refresh-timer))
+  (when-let [expiry (google-token-expiry token)]
+    (reset! google-refresh-timer
+            (js/setTimeout #(when (and (:token @store) (.-google js/window))
+                              (.. js/google -accounts -id (prompt)))
+                           (max 1000 (- (* 1000 expiry) (.now js/Date) 60000))))))
+
+(defn- google-credential! [response]
+  (let [token (.-credential response)]
+    (when (seq token)
+      (schedule-google-refresh! token)
+      (dispatch! {} [[:sign-in/credential token]]))))
+
+(defn- load-google-script! []
+  (or @google-script
+      (let [script (.createElement js/document "script")]
+        (.setAttribute script "src" "https://accounts.google.com/gsi/client")
+        (.setAttribute script "async" "")
+        (reset! google-script
+                (js/Promise. (fn [resolve reject]
+                               (.addEventListener script "load" (fn [_] (resolve true)))
+                               (.addEventListener script "error" (fn [_] (reject (js/Error. "Google sign-in unavailable")))))))
+        (.appendChild (.-head js/document) script)
+        @google-script)))
+
+(defn- offer-google! []
+  (when-let [{:keys [client-id]} (google-method @store)]
+    (when (and (not (:token @store)) client-id)
+      (-> (load-google-script!)
+          (.then (fn [_]
+                   (when-let [button (some-> @mounted-el (.querySelector ".google-button"))]
+                     (when (and (not (:token @store)) (not= @google-client client-id))
+                       (.. js/google -accounts -id
+                           (initialize (clj->js {:client_id client-id :callback google-credential!
+                                                 :auto_select true})))
+                       (reset! google-client client-id))
+                     (when (and (not (:token @store)) (not= "true" (.getAttribute button "data-rendered")))
+                       (.. js/google -accounts -id (renderButton button (clj->js {:theme "outline" :size "large"})))
+                       (.setAttribute button "data-rendered" "true")
+                       (.. js/google -accounts -id (prompt))))))
+          (.catch #(js/console.error (str "Google sign-in failed: " %)))))))
+
 (defonce search-timer (atom nil))
 (defonce search-generation (atom 0))
 
@@ -294,6 +361,7 @@
 
 (defn render! [el state]
   (r/render el (views/page state (widgets/render-all state)))
+  (when-not (:token state) (offer-google!))
   (resize-composer! el)
   (when (and (:transcript/pinned? state) (transcript-el el))
     (scroll-bottom! el))
@@ -473,6 +541,11 @@
         (when (= :crew/pick (first action))
           (swap! store assoc :preferred-crew (:new-crew after))
           (persist-settings! @store))
+        (when (= :sign-out (first action))
+          (when @google-refresh-timer (js/clearTimeout @google-refresh-timer))
+          (when (.-google js/window) (.. js/google -accounts -id (disableAutoSelect))))
+        (when (and (:token before) (nil? (:token after)))
+          (load-sign-in-methods!))
         (when (and (nil? (:token before)) (:token after))
           (connect-stream! (:token after) 1000))
         (when (and (:token before) (nil? (:token after)))
@@ -511,7 +584,9 @@
               (load-session-list! (:token after)))))
         (when (and (nil? (:token before)) (:token after))
           (load-widgets! (:token after))
-          (load-sessions! (:token after))))))))
+          (load-sessions! (:token after))
+          (api! (:token after) "/lido/api/me" {}
+                #(swap! store actions/apply-action [:me/loaded] {:value %}))))))))
 
 (defn mount! [el]
   (reset! mounted-el el)
@@ -546,6 +621,10 @@
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))
   (.addEventListener js/window "focus" (fn [] (reload-current!)))
+  (if-not (:token @store)
+    (load-sign-in-methods!)
+    (api! (:token @store) "/lido/api/me" {}
+          #(swap! store actions/apply-action [:me/loaded] {:value %})))
   (when (:token @store)
     (when (:new-crew @store) (load-commands! (:token @store) nil (:new-crew @store)))
     (connect-stream! (:token @store) 1000)
