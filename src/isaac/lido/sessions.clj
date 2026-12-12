@@ -109,7 +109,8 @@
       (when (= "message" (:type entry))
         (concat
         (when (#{"user" "assistant"} role)
-          (when-let [text (not-empty (transcript/content->text content))]
+          (when (or (not-empty (transcript/content->text content)) (and (= "user" role) (seq (:attachments message))))
+            (let [text (or (transcript/content->text content) "")]
             [(cond-> (if (and (= "user" role) (:origin message))
                        {:role "system" :text (if (= "timer" (some-> (get-in message [:origin :kind]) name))
                                                (str "Timer fired: " text)
@@ -119,7 +120,14 @@
                (assoc :sender (or (get-in message [:from :name]) (get-in message [:from :id])))
                (and (= "assistant" role) (:model message)) (assoc :model (:model message))
                (and (= "assistant" role) (pos? (get-in message [:usage :total-tokens] 0)))
-               (assoc :tokens (get-in message [:usage :total-tokens])))]))
+               (assoc :tokens (get-in message [:usage :total-tokens]))
+               (and (= "user" role) (seq (:attachments message)))
+               (assoc :attachments (mapv (fn [{:keys [path name media-type bytes] :as ref}]
+                                            (if-let [file-name (some-> path java.io.File. .getName)]
+                                              (if (and name (.endsWith file-name (str "-" name))
+                                                       (re-matches #"[0-9a-f]{12}" (subs file-name 0 12)))
+                                                {:id (subs file-name 0 12) :name name :media-type media-type :bytes bytes}
+                                                ref) ref)) (:attachments message))))])))
         (for [call (transcript/tool-calls message)]
           (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
                  (get results (:id call)))))))))

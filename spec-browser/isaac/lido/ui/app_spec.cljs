@@ -890,3 +890,80 @@
       (.click (.querySelector el ".subagent"))
       (should= ["beacon" "scout"] (mapv :current (:panes @sut/store)))
       (should= "Fetch tides" (:session-label @sut/store)))))
+
+(defn- immediate-response [value]
+  (let [current (atom value)
+        chain #js {}]
+    (aset chain "then" (fn [callback]
+                          (reset! current (callback @current))
+                          chain))
+    (aset chain "catch" (fn [_] chain))
+    chain))
+
+(defn- paste-image! [el]
+  (let [file (js/File. #js ["image"] "lamp.png" #js {:type "image/png"})]
+    (.dispatchEvent (.querySelector el ".composer")
+                    (doto (js/Event. "paste" #js {:bubbles true :cancelable true})
+                      (aset "clipboardData" #js {:files #js [file]})))))
+
+(describe "composer files in the browser"
+  (before (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "beacon")))
+  (it "pasting an image uploads its thumbnail, waits for completion, then sends its id and shows the image"
+    (let [requests (atom [])
+          upload (atom nil)
+          xhr (fn []
+                (let [request (js/EventTarget.)]
+                  (aset request "upload" (js/EventTarget.))
+                  (aset request "open" (fn [method url] (swap! requests conj [method url])))
+                  (aset request "setRequestHeader" (fn [name value] (swap! requests conj [name value])))
+                  (aset request "send" (fn [file] (reset! upload [request file])))
+                  request))]
+      (with-redefs [sut/upload-request xhr
+                    sut/request-json (fn [url options]
+                                       (swap! requests conj [url options])
+                                       (immediate-response
+                                         (if (str/includes? url "/attachments/")
+                                           #js {:ok true :blob (fn [] (js/Blob. #js ["image"] #js {:type "image/png"}))}
+                                           #js {:ok true :status 202 :json (fn [] #js {:session "beacon"})})))]
+        (let [el (js/document.createElement "div")]
+          (sut/mount-transcript! el)
+          (paste-image! el)
+          (should= "lamp.png" (text-of el ".attachment-chip span"))
+          (should (.querySelector el ".attachment-chip img"))
+          (should= ["POST" "/lido/api/sessions/beacon/attachments"] (first @requests))
+          (should= ["Authorization" "Bearer phone-secret"] (second @requests))
+          (should= "lamp.png" (.-name (second @upload)))
+          (should= true (.-disabled (.querySelector el ".phone-send")))
+          (sut/dispatch! {} [[:message/send]])
+          (should= [] (:messages @sut/store))
+          (should= 1 (count (:attachments @sut/store)))
+          (aset (first @upload) "status" 201)
+          (aset (first @upload) "responseText" "{\"id\":\"abc\",\"name\":\"lamp.png\",\"media-type\":\"image/png\",\"bytes\":5}")
+          (.dispatchEvent (first @upload) (js/Event. "load"))
+          (should= false (.-disabled (.querySelector el ".phone-send")))
+          (sut/dispatch! {} [[:message/send]])
+          (should= "" (get-in @sut/store [:messages 0 :text]))
+          (should= "abc" (get-in @sut/store [:messages 0 :attachments 0 :id]))
+          (let [[url options] (last (filter #(str/ends-with? (first %) "/messages") @requests))
+                img (.querySelector el ".message.user .message-attachment img")]
+            (should= "/lido/api/sessions/beacon/messages" url)
+            (should= ["abc"] (js->clj (.-attachments (js/JSON.parse (.-body options)))))
+            (should= "/lido/api/sessions/beacon/attachments/abc-lamp.png" (.getAttribute img "data-attachment"))
+            (should (str/starts-with? (.-src img) "blob:"))
+            (should (some (fn [[path opts]]
+                            (and (= path (.getAttribute img "data-attachment"))
+                                 (= "Bearer phone-secret" (aget (.-headers opts) "Authorization"))))
+                          @requests)))))))
+  (it "removing an image clears its chip and disables Send"
+    (with-redefs [sut/upload-request (fn [] (let [request (js/EventTarget.)]
+                                          (aset request "upload" (js/EventTarget.))
+                                          (aset request "open" (fn [& _]))
+                                          (aset request "setRequestHeader" (fn [& _]))
+                                          (aset request "send" (fn [& _]))
+                                          request))]
+      (let [el (js/document.createElement "div")]
+        (sut/mount-transcript! el)
+        (paste-image! el)
+        (.click (.querySelector el ".attachment-chip button"))
+        (should= nil (.querySelector el ".attachment-chip"))
+        (should= true (.-disabled (.querySelector el ".phone-send")))))))

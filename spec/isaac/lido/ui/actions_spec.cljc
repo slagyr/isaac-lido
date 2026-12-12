@@ -628,3 +628,19 @@
                     (sut/apply-action [:me/loaded] {:value {:name "Ada"}}))]
       (should= [{:type "oidc"}] (:sign-in-methods state))
       (should= {:name "Ada"} (:me state)))))
+
+(describe "files in the composer"
+  (it "waits for upload and sends an attachment without text"
+    (let [uploading (sut/apply-action (assoc sut/initial-state :current "beacon") [:attachment/add]
+                                     {:value {:local-id "a" :name "lamp.png" :media-type "image/png" :progress 0}})
+          waiting (sut/apply-action uploading [:message/send] {})
+          ready (sut/apply-action uploading [:attachment/uploaded "a"]
+                                  {:value {:id "f3" :name "lamp.png" :media-type "image/png"}})
+          sent (sut/apply-action ready [:message/send] {})]
+      (should= uploading waiting)
+      (should= "f3" (get-in ready [:attachments 0 :id]))
+      (should= [] (:attachments sent))
+      (should= "f3" (get-in sent [:messages 0 :attachments 0 :id]))))
+  (it "removes a file from the composer"
+    (let [state (assoc sut/initial-state :attachments [{:local-id "a"} {:local-id "b"}])]
+      (should= [{:local-id "b"}] (:attachments (sut/apply-action state [:attachment/remove "a"] {}))))))

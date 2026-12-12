@@ -46,6 +46,9 @@
     :sections
     [{:title "The reader's message" :meta "No fill, a thin accent outline and softer text: it reads apart from the crew's filled bubbles without glaring."
       :state (f/open [f/question])}
+     {:title "A photo in the conversation"
+      :state (f/open [{:role :user :text "Look at the lantern" :attachments
+                       [{:id "abc123abc123" :name "lantern.png" :media-type "image/png"}]}])}
      {:title "A short reply" :state (f/open [f/question {:role :assistant :text f/short-reply}])}
      {:title "A turn's final reply"
       :meta "Ends with when it was written and the model that wrote it."
@@ -136,6 +139,10 @@
      {:title "Prompts queued while the crew works"
       :state (f/open [f/question] {:busy? true :queued [{:text "Also check whether the 04:00 sweep ran"}
                                                          {:text "And tell me when the beacon bean lands"}]})}
+     {:title "Two attached files" :state (f/open [] {:attachments
+       [{:local-id "a" :id "abc123abc123" :name "lantern.png" :media-type "image/png"
+         :preview "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23dbad42'/%3E%3C/svg%3E"}
+        {:local-id "b" :name "watch.pdf" :media-type "application/pdf" :progress 65}]})}
      {:title "An open session" :state (f/open [])}
      {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel."})}
      {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}

@@ -43,6 +43,8 @@
   {:method :get :path "/lido/api/me" :handler isaac.lido.http/api-me-handler :scope :lido}
   {:method :get :path "/lido/api/settings" :handler isaac.lido.http/api-settings-handler :scope :lido}
   {:method :get :path "/lido/api/events" :handler isaac.lido.http/api-events-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions/:id/attachments" :handler isaac.lido.http/api-upload-attachment-handler :scope :lido}
+  {:method :get :path "/lido/api/sessions/:id/attachments/:name" :handler isaac.lido.http/api-attachment-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/api-message-handler :scope :lido}
   {:method :get :path "/lido/api/commands" :handler isaac.lido.http/api-commands-handler :scope :lido}
   {:method :get :path "/lido/api/sessions/:id/commands" :handler isaac.lido.http/api-session-commands-handler :scope :lido}

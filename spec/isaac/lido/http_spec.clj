@@ -295,3 +295,69 @@
                               :isaac/principal {:name "phone" :via :token}})
         (should= {:kind :http :id "phone"}
                  (:from (deref charge 1000 nil)))))))
+
+(describe "Lido attachments"
+  (it "saves a binary upload and reads it back only in its own session"
+    (let [root (.getCanonicalPath (io/file "target/lido-attachment-spec"))
+          request {:route-params {:id "beacon"} :headers {"content-type" "image/png" "x-file-name" "lamp.png"}
+                   :body (java.io.ByteArrayInputStream. (byte-array [0 1 -1]))}]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] (when (#{"beacon" "other"} id) {:id id :crew "cordelia"}))
+                    config/root (fn [] root)]
+        (let [response (sut/upload-attachment-handler request)
+              attachment (json/parse-string (:body response) true)
+              name (str (:id attachment) "-" (:name attachment))]
+          (should= 201 (:status response))
+          (should= {:name "lamp.png" :media-type "image/png" :bytes 3} (dissoc attachment :id))
+          (should= [0 1 -1] (body-bytes (sut/attachment-handler {:route-params {:id "beacon" :name name}})))
+          (should= 404 (:status (sut/attachment-handler {:route-params {:id "other" :name name}})))
+          (should= 404 (:status (sut/attachment-handler {:route-params {:id "beacon" :name "../session.edn"}})))))))
+
+  (it "preserves an uploaded custom MIME type in dispatch and refuses unknown ids"
+    (let [root (.getCanonicalPath (io/file "target/lido-custom-mime-spec"))
+          dispatched (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    config/root (fn [] root)
+                    agent/dispatch! (fn [charge] (deliver dispatched charge))
+                    sessions/remember-opened! (fn [_] nil)]
+        (let [response (sut/upload-attachment-handler
+                         {:route-params {:id "beacon"} :headers {"x-file-name" "sketch.tiff"
+                                                               "content-type" "image/tiff"}
+                          :body (java.io.ByteArrayInputStream. (byte-array [1 2]))})
+              id (:id (json/parse-string (:body response) true))]
+          (should= 400 (:status (sut/message-handler {:route-params {:id "beacon"}
+                                                      :body "{\"text\":\"Hello\",\"attachments\":[\"bogus\"]}"})))
+          (should= 202 (:status (sut/message-handler
+                                 {:route-params {:id "beacon"}
+                                  :body (json/generate-string {:text "Inspect" :attachments [id]})})))
+          (should= "image/tiff" (get-in (deref dispatched 1000 nil) [:attachments 0 :media-type]))))))
+
+  (it "rejects unsafe names and files over 20 MB"
+    (with-redefs [store/registered-store (fn [] :sessions)
+                  store/get-session (fn [_ id] {:id id :crew "cordelia"})]
+      (doseq [name ["../secrets" ".hidden" "a\\b"]]
+        (should= 400 (:status (sut/upload-attachment-handler
+                                {:route-params {:id "beacon"} :headers {"x-file-name" name}
+                                 :body (java.io.ByteArrayInputStream. (byte-array [1]))}))))
+      (should= 413 (:status (sut/upload-attachment-handler
+                              {:route-params {:id "beacon"} :headers {"x-file-name" "large.bin" "content-length" "20971521"}})))))
+
+  (it "dispatches an attachment-only message but refuses an id from another session"
+    (let [root (.getCanonicalPath (io/file "target/lido-attachment-dispatch-spec"))
+          dispatched (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] (when (#{"beacon" "other"} id) {:id id :crew "cordelia"}))
+                    config/root (fn [] root)
+                    agent/dispatch! (fn [charge] (deliver dispatched charge))
+                    sessions/remember-opened! (fn [_] nil)]
+        (let [upload (sut/upload-attachment-handler {:route-params {:id "beacon"}
+                                                      :headers {"x-file-name" "lamp.png" "content-type" "image/png"}
+                                                      :body (java.io.ByteArrayInputStream. (byte-array [42]))})
+              id (:id (json/parse-string (:body upload) true))
+              body (json/generate-string {:text "" :attachments [id]})]
+          (should= 400 (:status (sut/message-handler {:route-params {:id "other"} :body body})))
+          (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body body})))
+          (should= [{:path (str root "/sessions/cordelia/beacon/attachments/" id "-lamp.png")
+                     :name "lamp.png" :media-type "image/png" :bytes 1}]
+                   (:attachments (deref dispatched 1000 nil))))))))

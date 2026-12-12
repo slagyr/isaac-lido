@@ -257,3 +257,15 @@
           tree (sut/page state [])]
       (should= 3 (count-of :section.pane tree))
       (should= 1 (count-of :section.settings-sheet tree)))))
+
+(describe "attachment views"
+  (it "shows two composer chips and a thumbnail in the conversation"
+    (let [state {:draft "" :current "beacon" :token "secret"
+                 :attachments [{:local-id "a" :name "lamp.png" :media-type "image/png" :progress 50}
+                               {:local-id "b" :name "log.txt" :media-type "text/plain" :id "b"}]}
+          composer (sut/composer state)
+          transcript (sut/transcript (assoc state :messages [{:role :user :text "" :attachments [{:id "a" :name "lamp.png" :media-type "image/png"}]}]))]
+      (should-contain "lamp.png" (pr-str composer))
+      (should-contain "log.txt" (pr-str composer))
+      (should-contain ":attachment/remove" (pr-str composer))
+      (should-contain "/attachments/a-lamp.png" (pr-str transcript)))))

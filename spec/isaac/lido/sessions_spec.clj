@@ -275,3 +275,14 @@
     (store/update-session! @store* "scout" {:title "Tide charts"})
     (should= "Tide charts" (:label (sut/child-label @store* "scout")))
     (should= nil (sut/child-label @store* "missing"))))
+
+(describe "attachments in session history"
+  (with filesystem (fs/mem-fs))
+  (with store* (nexus/-with-nested-nexus {:fs @filesystem} (store/create "/tmp/lido-attachments-spec" :memory)))
+  (around [example] (nexus/-with-nested-nexus {:fs @filesystem} (example)))
+  (it "shows an attachment-only user message in history"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content ""
+                                              :attachments [{:path "/tmp/lido-attachments-spec/sessions/cordelia/beacon/attachments/abcdef123456-lamp.png" :name "lamp.png" :media-type "image/png" :bytes 1}]})
+    (should= [{:id "abcdef123456" :name "lamp.png" :media-type "image/png" :bytes 1}]
+             (get-in (sut/open-session @store* "beacon") [:messages 0 :attachments]))))

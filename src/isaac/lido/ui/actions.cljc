@@ -52,7 +52,7 @@
       ;; The turn for the page's own send (:awaiting-start?) starts first; only a later start takes a queued prompt.
       "turn-start" (cond-> (assoc state :busy? true :ack nil :subagents [] :awaiting-start? false)
                      (not (:busy? state)) (assoc :turn-started-at (:now state))
-                     (and (seq (:queued state)) (not (:awaiting-start? state))) (-> (update :messages conj (cond-> {:role :user :text (:text (first (:queued state)))}
+                     (and (seq (:queued state)) (not (:awaiting-start? state))) (-> (update :messages conj (cond-> (cond-> {:role :user :text (:text (first (:queued state)))} (seq (:attachments (first (:queued state)))) (assoc :attachments (:attachments (first (:queued state)))))
                                                                          at (assoc :at at)))
                                                (update :queued #(vec (rest %)))
                                                (assoc :started? true :last-sent (:text (first (:queued state))))))
@@ -97,7 +97,7 @@
     (into [preferred] (remove #{preferred} crews))
     crews))
 
-(def initial-state {:sessions [] :current nil :messages [] :draft "" :token nil :token-draft "" :auth-message nil :sign-in-methods [{:type "token"}] :me nil
+(def initial-state {:sessions [] :current nil :messages [] :draft "" :attachments [] :token nil :token-draft "" :auth-message nil :sign-in-methods [{:type "token"}] :me nil
                     :crews [] :crew-updated {} :open-crew nil :crew-sessions {} :new-crew nil :search "" :search-open? false :picker? false :menu? false :commands {} :command-menu-index 0 :command-menu-closed? false :user-menu-open? false :settings-open? false :host-crew nil :open-runs #{} :transcript/pinned? true :transcript/new-messages? false :session/before nil :session/history-loading? false :command-turn? false})
 
 (defn route [path]
@@ -113,7 +113,7 @@
 (declare apply-action apply-focused-action)
 
 (def PANE-KEYS
-  [:current :messages :draft :busy? :ack :started? :command-turn? :last-sent
+  [:current :messages :draft :attachments :busy? :ack :started? :command-turn? :last-sent
    :session-title :session-label :session-crew :session/not-found :session/before
    :session/history-loading? :session/loading? :transcript/pinned? :transcript/new-messages?
    :title-editing? :title-draft :open-runs :subagents :queued :awaiting-start? :new-crew :picker? :command-menu-index
@@ -224,14 +224,22 @@
                                :transcript/new-messages? (and (> value 4) (:transcript/new-messages? state)))
     :transcript/scrolled-up (assoc state :transcript/pinned? false)
     :transcript/jump-to-bottom (assoc state :transcript/pinned? true :transcript/new-messages? false)
+    :attachment/add (update state :attachments (fnil conj []) value)
+    :attachment/remove (update state :attachments (fn [items] (vec (remove #(= (first _args) (:local-id %)) items))))
+    :attachment/progress (update state :attachments (fn [items] (mapv #(if (= (:local-id %) (first _args)) (assoc % :progress value) %) items)))
+    :attachment/uploaded (update state :attachments (fn [items] (mapv #(if (= (:local-id %) (first _args))
+                                                                              (merge % value {:progress 100}) %) items)))
+    :attachment/error (update state :attachments (fn [items] (mapv #(if (= (:local-id %) (first _args))
+                                                                           (assoc % :error value) %) items)))
     :message/send (cond
-                    (and (seq (:draft state)) (:busy? state) (:current state))
-                    (-> (assoc state :draft "" :command-menu-closed? true)
-                        (update :queued (fnil conj []) {:text (:draft state)}))
-                    (and (seq (:draft state)) (not (:busy? state)) (or (:current state) (:new-crew state)))
-                    (-> (assoc state :draft "" :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil :awaiting-start? true
+                    (some #(nil? (:id %)) (:attachments state)) state
+                    (and (or (seq (:draft state)) (seq (:attachments state))) (:busy? state) (:current state))
+                    (-> (assoc state :draft "" :attachments [] :command-menu-closed? true)
+                        (update :queued (fnil conj []) (cond-> {:text (:draft state)} (seq (:attachments state)) (assoc :attachments (:attachments state)))))
+                    (and (or (seq (:draft state)) (seq (:attachments state))) (not (:busy? state)) (or (:current state) (:new-crew state)))
+                    (-> (assoc state :draft "" :attachments [] :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil :awaiting-start? true
                                :transcript/pinned? true :transcript/new-messages? false :subagents [] :turn-started-at (:now state))
-                        (update :messages conj (cond-> {:role :user :text (:draft state)}
+                        (update :messages conj (cond-> (cond-> {:role :user :text (:draft state)} (seq (:attachments state)) (assoc :attachments (:attachments state)))
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
                                                                             :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z"))))))
                     :else state)
@@ -241,12 +249,14 @@
                       (let [queued (vec (:queued state))
                             at (last (keep-indexed (fn [i q] (when (= value (:text q)) i)) queued))]
                         (assoc state :queued (into (subvec queued 0 at) (subvec queued (inc at)))
-                                     :draft (if (str/blank? (:draft state)) value (:draft state))))
+                                     :draft (if (str/blank? (:draft state)) value (:draft state))
+                                     :attachments (if (empty? (:attachments state)) (:attachments (nth queued at)) (:attachments state))))
                     (let [text value
                           index (last (keep-indexed (fn [i m] (when (and (= :user (keyword (:role m))) (= text (:text m))) i))
                                                     (:messages state)))]
                       (cond-> (assoc state :busy? false :started? false :turn-started-at nil
-                                     :draft (if (str/blank? (:draft state)) text (:draft state)))
+                                     :draft (if (str/blank? (:draft state)) text (:draft state))
+                                     :attachments (if (empty? (:attachments state)) (or (:attachments (nth (:messages state) index nil)) []) (:attachments state)))
                         index (update :messages #(into (subvec (vec %) 0 index) (subvec (vec %) (inc index)))))))
     :draft/recall (if (empty? (:draft state)) (assoc state :draft (or (:last-sent state) "")) state)
     :tool/toggle (update state :messages toggle-tool (first _args))

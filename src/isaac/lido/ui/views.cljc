@@ -198,7 +198,23 @@
                                    (when (and at asked-at) (timestamps/duration-text (- (timestamps/millis at) (timestamps/millis asked-at))))
                                    (when (and tokens (pos? tokens)) (timestamps/tokens-text tokens))]))]))
 
-(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now asked-at]
+(defn attachment-url [session-id {:keys [id name]}]
+  (str "/lido/api/sessions/" #?(:cljs (js/encodeURIComponent session-id)
+                                 :clj (java.net.URLEncoder/encode (or session-id "") "UTF-8"))
+       "/attachments/" id "-" #?(:cljs (js/encodeURIComponent name)
+                                   :clj (java.net.URLEncoder/encode name "UTF-8"))))
+
+(defn- attachment-image? [attachment]
+  (str/starts-with? (or (:media-type attachment) "") "image/"))
+
+(defn- message-attachment [session-id attachment]
+  (if (attachment-image? attachment)
+    [:a.message-attachment {:href "#"
+                            :on {:click [[:attachment/open session-id attachment]]}}
+     [:img {:alt (:name attachment) :data-attachment (attachment-url session-id attachment)}]]
+    [:span.message-attachment (:name attachment)]))
+
+(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now asked-at session-id]
   (cond
     (= :ack (keyword role))
     [:div.message.ack {:style {:color (crew-color session-crew)}}
@@ -212,6 +228,9 @@
            (when (and (= :user (keyword role)) (:sender message))
              [:span.message-sender (:sender message)])
            (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
+           (when (seq (:attachments message))
+             [:div.message-attachments (for [attachment (:attachments message)]
+                                         (message-attachment session-id attachment))])
            (when pending? [:span.caret {:aria-hidden "true"} "▍"])
            (when (and (= :assistant (keyword role)) (not pending?)) (reply-meta message zone now asked-at))]))
 
@@ -242,7 +261,7 @@
                   (if (= :user role) (:at message) asked-at)
                   (conj out (if (= :tool role)
                               (tool-run unit state)
-                              (message-node message session-crew zone now asked-at)))))
+                              (message-node message session-crew zone now asked-at (:current state))))))
          out)))))
 
 (defn- crew-pill [{:keys [new-crew crews picker?]}]
@@ -281,13 +300,26 @@
                        (when (seq params)
                          [:span.command-params (str " " (str/join " " (map #(str "<" % ">") params)))])]
                       [:span.command-description description]]) matches)])
-   [:form.composer {:on {:submit [[:message/send]]}}
+   [:form.composer {:on {:submit [[:message/send]] :dragover [[:attachment/dragover]]
+                         :drop [[:attachment/drop]] :paste [[:attachment/paste]]}}
+   (when (seq (:attachments state))
+     [:div.attachment-chips
+      (for [{:keys [local-id name media-type progress error preview] :as attachment} (:attachments state)]
+        [:div.attachment-chip {:replicant/key local-id}
+         (when (and (attachment-image? attachment) preview) [:img {:src preview :alt name}])
+         [:span name]
+         (when (and (nil? (:id attachment)) (nil? error)) [:progress {:max 100 :value (or progress 0)}])
+         (when error [:span.attachment-error {:role "alert"} error])
+         [:button {:type "button" :aria-label (str "Remove " name) :on {:click [[:attachment/remove local-id]]}} "×"]])])
+   [:label.attachment-picker {:aria-label "Attach files"} "📎"
+    [:input {:type "file" :multiple true :accept "image/*,application/pdf,*/*" :on {:change [[:attachment/pick]]}}]]
    [:div.prompt-line
     [:span.prompt-mark {:aria-hidden "true"} "❯"]
     [:textarea (cond-> {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
                         :aria-label "Message" :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}
                  (text-setting state :placeholder) (assoc :placeholder (text-setting state :placeholder)))]]
-   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (str/blank? draft)} "➤"]]
+   [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (boolean (or (and (str/blank? draft) (empty? (:attachments state)))
+                                                                               (some #(nil? (:id %)) (:attachments state))))} "➤"]]
    (subagents state)])
 
 (defn widget-panel [widgets]

@@ -1,12 +1,14 @@
 (ns isaac.lido.http
   "Lido HTTP doors: page, session API, and a live NDJSON stream."
   (:require [cheshire.core :as json]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [ring.util.codec :as codec]
             [isaac.agent.api :as agent]
             [isaac.agent.slash.registry :as slash]
             [isaac.agent.session.store.spi :as store]
+            [isaac.agent.session.store.impl-common :as store-path]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
             [isaac.lido.comm :as comm]
@@ -232,19 +234,99 @@
     ^java.util.concurrent.ThreadFactory (reify java.util.concurrent.ThreadFactory
       (newThread [_ task] (doto (Thread. task "lido-turn") (.setDaemon true))))))
 
+(def MAX-ATTACHMENT-BYTES (* 20 1024 1024))
+
+(defn- attachment-dir [session]
+  (let [fs* (fs/real-fs)
+        loc (store-path/resolve-session-loc (config/root) (:id session) fs*)]
+    ;; Session membership is checked before this call. Resolve the actual store
+    ;; location rather than reconstructing a path from user-controlled names.
+    (str (or (:dir loc) (store-path/session-dir (config/root) (:crew session) (:id session))) "/attachments")))
+
+(defn- attachment-file [id attachment-id]
+  (when (and (string? attachment-id) (re-matches #"[0-9a-f]{12}" attachment-id))
+    (let [dir (io/file (attachment-dir (store/get-session (store/registered-store) id)))]
+      (some (fn [^java.io.File file]
+              (when (and (.isFile file) (str/starts-with? (.getName file) (str attachment-id "-")))
+                file)) (or (.listFiles dir) [])))))
+
+(defn- valid-file-name? [name]
+  (and (string? name) (not (str/blank? name))
+       (not (str/starts-with? name "."))
+       (not (re-find #"[/\\\p{Cntrl}]" name))))
+
+(defn upload-attachment-handler [request]
+  (let [id (get-in request [:route-params :id])
+        session (store/get-session (store/registered-store) id)
+        name (try (some-> (get-in request [:headers "x-file-name"])
+                          (java.net.URLDecoder/decode "UTF-8"))
+                  (catch IllegalArgumentException _ nil))
+        length (some-> (get-in request [:headers "content-length"]) nonnegative-integer)]
+    (cond
+      (not= id (:id session)) (json-response 404 {:error "session not found"})
+      (or (not (valid-file-name? name)) (> (count name) 200)) (json-response 400 {:error "unsafe file name"})
+      (and length (> length MAX-ATTACHMENT-BYTES)) (json-response 413 {:error "file exceeds 20 MB"})
+      :else
+      (let [bytes (with-open [in (io/input-stream (:body request))]
+                    (.readNBytes in (inc MAX-ATTACHMENT-BYTES)))]
+        (if (> (alength bytes) MAX-ATTACHMENT-BYTES)
+          (json-response 413 {:error "file exceeds 20 MB"})
+          (let [short-id (subs (str/replace (str (java.util.UUID/randomUUID)) "-" "") 0 12)
+                dir (io/file (attachment-dir session))
+                file (io/file dir (str short-id "-" name))]
+            (.mkdirs dir)
+            (with-open [out (io/output-stream file)] (.write out bytes))
+            (let [metadata {:id short-id :name name
+                            :media-type (or (get-in request [:headers "content-type"]) "application/octet-stream")
+                            :bytes (alength bytes)}]
+              (spit (io/file dir (str short-id ".edn")) (pr-str metadata))
+              (json-response 201 metadata))))))))
+
+(defn attachment-handler [request]
+  (let [id (get-in request [:route-params :id])
+        name (get-in request [:route-params :name])]
+    (if (and (= id (:id (store/get-session (store/registered-store) id)))
+             (string? name) (re-matches #"[0-9a-f]{12}-[^/\\]+" name))
+      (if-let [file (attachment-file id (subs name 0 12))]
+        (if (= name (.getName file))
+          {:status 200 :headers {"Content-Type" (or (java.net.URLConnection/guessContentTypeFromName name)
+                                                    "application/octet-stream")
+                                 "Cache-Control" "private, no-store"}
+           :body (io/input-stream file)}
+          not-found)
+        not-found)
+      not-found)))
+
 (defn message-handler [request]
   (let [id (get-in request [:route-params :id])
         session (store/get-session (store/registered-store) id)]
     (cond
       (not= id (:id session)) (json-response 404 {:error "session not found"})
-      :else (let [text (try (get (json/parse-string (if (string? (:body request))
-                                                     (:body request) (slurp (:body request)))) "text")
-                           (catch Exception _ nil))]
-              (if (or (not (string? text)) (str/blank? text))
+      :else (let [body (try (json/parse-string (if (string? (:body request))
+                                                  (:body request) (slurp (:body request))))
+                            (catch Exception _ nil))
+                  text (get body "text")
+                  ids (get body "attachments")
+                  files (when (and (vector? ids) (every? string? ids))
+                          (mapv #(attachment-file id %) ids))
+                  attachments (when (and (seq files) (every? some? files))
+                                (mapv (fn [^java.io.File file]
+                                        (let [metadata (edn/read-string (slurp (io/file (.getParentFile file)
+                                                                                 (str (subs (.getName file) 0 12) ".edn"))))]
+                                          (select-keys (assoc metadata :path (.getAbsolutePath file))
+                                                       [:path :name :media-type :bytes]))) files))]
+              (cond
+                (or (not (map? body))
+                    (and (some? text) (not (string? text)))
+                    (and (contains? body "attachments") (not (vector? ids)))
+                    (and ids (or (nil? files) (some nil? files))))
+                (json-response 400 {:error "invalid attachments or text"})
+                (and (str/blank? text) (empty? files))
                 (json-response 400 {:error "a message needs text"})
+                :else
                 (do (sessions/remember-opened! id)
                     (.execute turn-executor
-                              ^Runnable (fn [] (agent/dispatch! {:session-key id :input text :crew (:crew session)
+                              ^Runnable (fn [] (agent/dispatch! (cond-> {:session-key id :input (or text "") :crew (:crew session)
                                                                  :origin {:kind :lido}
                                                                  :from (let [{:keys [name display-name email via]} (:isaac/principal request)]
                                                                          (if (= :token via)
@@ -252,10 +334,11 @@
                                                                            (cond-> {:kind :handle :comm :lido :id name
                                                                                     :name (or display-name name) :authenticated true}
                                                                              email (assoc :email email))))
-                                                                 :comm (if (str/starts-with? text "/")
+                                                                 :comm (if (str/starts-with? (or text "") "/")
                                                                                            (comm/live-command (or (second (re-find #"^/([^\s]+)" text)) ""))
                                                                                            comm/live)
-                                                                 :config (or (:config request) (config/snapshot "Lido HTTP request entry"))})))
+                                                                 :config (or (:config request) (config/snapshot "Lido HTTP request entry"))}
+                                                            (seq attachments) (assoc :attachments attachments)))))
                     (json-response 202 {:session id})))))))
 
 (defonce ^:private heartbeat-executor (Executors/newSingleThreadScheduledExecutor
@@ -285,6 +368,8 @@
 ;; checks :lido scope before invoking these route handlers.
 (defn api-settings-handler [request] (api-handler settings-handler request))
 (defn api-events-handler [request] (api-handler events-handler request))
+(defn api-upload-attachment-handler [request] (api-handler upload-attachment-handler request))
+(defn api-attachment-handler [request] (api-handler attachment-handler request))
 (defn api-message-handler [request] (api-handler message-handler request))
 (defn api-commands-handler [request] (api-handler commands-handler request))
 (defn api-session-commands-handler [request] (api-handler session-commands-handler request))

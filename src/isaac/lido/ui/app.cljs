@@ -101,13 +101,15 @@
                       (persist-token! nil))
                  #(when-let [el @mounted-el] (render! el @store))))
 
+(defn request-json [url options] (js/fetch url options))
+
 (defn- api!
   "Fetch `path` with the token and hand the JSON body to `done`. A failure goes to the console,
    and to `(:on-error options)` when the caller needs to know."
   [token path options done & [not-found]]
   (let [headers (merge {"Authorization" (str "Bearer " token)} (:headers options))
         on-error (:on-error options)]
-    (-> (js/fetch path (clj->js (-> options (dissoc :on-error) (assoc :headers headers))))
+    (-> (request-json path (clj->js (-> options (dissoc :on-error) (assoc :headers headers))))
         (.then (fn [response]
                  (if (#{401 403} (.-status response))
                    (do (swap! store actions/apply-action [:auth/rejected] {})
@@ -256,19 +258,74 @@
       (.replaceState js/history nil "" path)
       (.pushState js/history nil "" path))))
 
-(declare send-message! flash!)
+(declare send-message! flash! create-session!)
 
-(defn- create-session! [token crew text]
+(defn- attachment-ids [files]
+  (mapv :id (filter :id files)))
+
+(defn upload-request [] (js/XMLHttpRequest.))
+
+(defn- upload-files! [token session-id files]
+  (doseq [file files]
+    (let [local-id (str (random-uuid))
+          image? (str/starts-with? (or (.-type file) "") "image/")
+          preview (when image? (js/URL.createObjectURL file))
+          xhr (upload-request)]
+      (swap! store actions/apply-action [:attachment/add]
+             {:value {:local-id local-id :name (.-name file) :media-type (.-type file)
+                      :progress 0 :preview preview}})
+      (if (> (.-size file) (* 20 1024 1024))
+        (swap! store actions/apply-action [:attachment/error local-id] {:value "File exceeds 20 MB"})
+        (do
+          (.open xhr "POST" (str "/lido/api/sessions/" (js/encodeURIComponent session-id) "/attachments"))
+          (.setRequestHeader xhr "Authorization" (str "Bearer " token))
+          (.setRequestHeader xhr "Content-Type" (or (not-empty (.-type file)) "application/octet-stream"))
+          (.setRequestHeader xhr "X-File-Name" (js/encodeURIComponent (.-name file)))
+          (.addEventListener (.-upload xhr) "progress"
+                             (fn [event] (when (.-lengthComputable event)
+                                           (swap! store actions/apply-action [:attachment/progress local-id]
+                                                  {:value (int (* 100 (/ (.-loaded event) (.-total event))))}))))
+          (.addEventListener xhr "load"
+                             (fn [] (if (<= 200 (.-status xhr) 299)
+                                      (swap! store actions/apply-action [:attachment/uploaded local-id]
+                                             {:value (js->clj (js/JSON.parse (.-responseText xhr)) :keywordize-keys true)})
+                                      (swap! store actions/apply-action [:attachment/error local-id]
+                                             {:value (str "Upload failed (" (.-status xhr) ")")}))))
+          (.addEventListener xhr "error" (fn [] (swap! store actions/apply-action [:attachment/error local-id]
+                                                      {:value "Upload failed"})))
+          (.send xhr file))))))
+
+(defn- add-files! [files]
+  (let [files (vec (array-seq files))
+        state @store]
+    (when (seq files)
+      (if-let [id (:current state)]
+        (upload-files! (:token state) id files)
+        (create-session! (:token state) (:new-crew state) nil files)))))
+
+(defn- load-attachment-images! [el state]
+  (doseq [image (array-seq (.querySelectorAll el "img[data-attachment]"))]
+    (let [url (.getAttribute image "data-attachment")]
+      (when (and (not= url (.getAttribute image "data-loaded")) (:token state))
+        (.setAttribute image "data-loaded" url)
+        (-> (request-json url #js {:headers #js {"Authorization" (str "Bearer " (:token state))}})
+            (.then (fn [response] (if (.-ok response) (.blob response) (throw (js/Error. "Attachment unavailable")))))
+            (.then (fn [blob] (let [object-url (js/URL.createObjectURL blob)]
+                                (set! (.-src image) object-url))))
+            (.catch (fn [_] (.removeAttribute image "data-loaded"))))))))
+
+
+(defn- create-session! [token crew text & [files attachments]]
   (api! token "/lido/api/sessions"
         {:method "POST" :headers {"Content-Type" "application/json"}
          :body (js/JSON.stringify (clj->js {:crew crew}))}
         (fn [session]
           (swap! store actions/apply-action [:session/created] {:value session})
           (navigate! (actions/page-url @store) true)
-          (if text
-            (do (swap! store update :messages conj {:role :user :text text})
-                (send-message! token (:id session) text))
+          (if (or text (seq attachments))
+            (send-message! token (:id session) (or text "") attachments)
             (open-session! token (:id session)))
+          (when (seq files) (upload-files! token (:id session) files))
           (refresh-crews! token)
           (load-commands! token (:id session) nil)
           (focus-composer!))))
@@ -281,10 +338,10 @@
           (when (some #{id} (map :current (or (:panes @store) [@store])))
             (swap! store actions/apply-action [:title/saved] {:value session})))))
 
-(defn- send-message! [token id text]
+(defn- send-message! [token id text attachments]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
         {:method "POST" :headers {"Content-Type" "application/json"}
-         :body (js/JSON.stringify (clj->js {:text text}))
+         :body (js/JSON.stringify (clj->js {:text text :attachments (attachment-ids attachments)}))
          :on-error (fn [_]
                      (swap! store actions/apply-action [:message/failed id] {:value text})
                      (flash! "Not sent: Isaac didn't answer. Your message is back in the composer." 6000))}
@@ -428,6 +485,7 @@
   (let [before (mapv at-bottom? (pane-transcripts el))]
     (r/render el (views/page state (widgets/render-all state)))
     (scroll-other-panes! el state before))
+  (load-attachment-images! el state)
   (when-not (:token state) (offer-google!))
   (resize-composer! el)
   (when (and (:transcript/pinned? state) (transcript-el el))
@@ -510,6 +568,23 @@
         (do (.preventDefault dom-event) (dispatch! {} [[:command/close]]))
         (and (= key "ArrowUp") (empty? (:draft @store)))
         (do (.preventDefault dom-event) (dispatch! {} [[:draft/recall]]))))
+    (when (and dom-event (#{:attachment/pick :attachment/paste :attachment/drop :attachment/dragover} action-name))
+      (when (#{:attachment/drop :attachment/dragover} action-name) (.preventDefault dom-event))
+      (when (#{:attachment/pick :attachment/paste :attachment/drop} action-name)
+        (let [files (case action-name
+                      :attachment/pick (.. dom-event -target -files)
+                      :attachment/paste (some-> dom-event .-clipboardData .-files)
+                      :attachment/drop (some-> dom-event .-dataTransfer .-files))]
+          (when (and files (pos? (.-length files)))
+            (when (= :attachment/paste action-name) (.preventDefault dom-event))
+            (add-files! files)))))
+    (when (= :attachment/open action-name)
+      (.preventDefault dom-event)
+      (let [[_ id attachment] (first handler-data)
+            url (views/attachment-url id attachment)]
+        (-> (js/fetch url #js {:headers #js {"Authorization" (str "Bearer " (:token @store))}})
+            (.then #(.blob %))
+            (.then (fn [blob] (.open js/window (js/URL.createObjectURL blob) "_blank"))))))
     (when (and title-key? dom-event)
       (cond
         (= key "Escape") (do (.preventDefault dom-event)
@@ -534,7 +609,8 @@
     (when-not (or (and (= :session/open action-name) dom-event
                        (or (.-metaKey dom-event) (.-ctrlKey dom-event) (.-shiftKey dom-event)
                            (.-altKey dom-event) (not= 0 (or (.-button dom-event) 0))))
-                  composer-key? title-key? (= :code/copy action-name)
+                  composer-key? title-key? (= :code/copy action-name) (= :attachment/open action-name)
+                  (#{:attachment/pick :attachment/paste :attachment/drop :attachment/dragover} action-name)
                   (#{:transcript/wheel :transcript/touch-start :transcript/touch-move :transcript/key} action-name))
     (doseq [action handler-data]
       (let [route-action (if (= :route/changed (first action))
@@ -578,10 +654,14 @@
         (when (and (= :transcript/scrolled (first action))
                    (<= (.-scrollTop (.-target dom-event)) 200))
           (load-history! (.-target dom-event)))
+        (when (= :attachment/remove (first action))
+          (when-let [preview (some (fn [item] (when (= (second action) (:local-id item)) (:preview item)))
+                                   (:attachments before))]
+            (js/URL.revokeObjectURL preview)))
         (when (and (= :message/send (first action)) (not= before after) (:token after))
           (if (:current before)
-            (send-message! (:token after) (:current before) (:draft before))
-            (create-session! (:token after) (:new-crew before) (:draft before)))
+            (send-message! (:token after) (:current before) (:draft before) (:attachments before))
+            (create-session! (:token after) (:new-crew before) (:draft before) nil (:attachments before)))
           (focus-composer!))
         (when (#{:session/new :crew/pick :settings/crew} (first route-action))
           (load-commands! (:token after) nil (:new-crew after)))
