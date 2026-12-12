@@ -24,7 +24,7 @@ html, body {
   background: var(--panel); color: var(--ink); font: inherit; }
 /* Google's button already says "Sign in with Google"; the label stays for screen readers only. */
 .sign-in-with { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.sign-in-google { margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.sign-in-google:not(:last-child) { margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 /* Without this a dark page gives Google's transparent frame an opaque white backdrop. */
 .google-button, .google-button iframe { color-scheme: light; }
 .google-button { min-height: 44px; }
