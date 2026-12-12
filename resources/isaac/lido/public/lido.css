@@ -436,3 +436,7 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .attachment-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .message-attachments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
 .message-attachment img { max-width: min(16rem, 75vw); max-height: 12rem; object-fit: contain; }
+/* A sub-agent's result: the sub-agent's report, set apart from the person's own messages. */
+.message.subagent { background: transparent; border-left: 2px solid var(--line); padding: .2rem 0 .2rem .8rem; margin: .4rem 0; }
+.subagent-report { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; margin-bottom: .25rem; }
+.subagent-report svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 2; }

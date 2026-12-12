@@ -214,8 +214,12 @@
      [:img {:alt (:name attachment) :data-attachment (attachment-url session-id attachment)}]]
     [:span.message-attachment (:name attachment)]))
 
-(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now asked-at session-id]
+(defn- message-node [{:keys [role text pending?] :as message} session-crew zone now asked-at session-id me-id]
   (cond
+    (= :subagent (keyword role))
+    [:div.message.subagent
+     [:div.subagent-report (icon :bot) [:span (str (or (:sender message) "A sub-agent") " reported")]]
+     (into [:div.reply-markdown] (markdown/render text))]
     (= :ack (keyword role))
     [:div.message.ack {:style {:color (crew-color session-crew)}}
      (avatar session-crew) [:em text]]
@@ -225,7 +229,9 @@
      [:pre.command-output text]]
     (= :note (keyword role)) [:div.message.note text]
     :else [:div.message {:class (name role)}
-           (when (and (= :user (keyword role)) (:sender message))
+           ;; Who sent it, unless it was the person reading.
+           (when (and (= :user (keyword role)) (:sender message)
+                      (not (and me-id (= (str me-id) (str (or (:sender-id message) (:sender message)))))))
              [:span.message-sender (:sender message)])
            (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
            (when (seq (:attachments message))
@@ -261,7 +267,8 @@
                   (if (= :user role) (:at message) asked-at)
                   (conj out (if (= :tool role)
                               (tool-run unit state)
-                              (message-node message session-crew zone now asked-at (:current state))))))
+                              (message-node message session-crew zone now asked-at (:current state)
+                                            (get-in state [:me :id]))))))
          out)))))
 
 (defn- crew-pill [{:keys [new-crew crews picker?]}]

@@ -35,10 +35,19 @@
     (store/append-message! @store* "beacon" {:role "user" :content "Hi" :from {:id "phone"}})
     (store/append-message! @store* "beacon" {:role "user" :content "Unattributed"})
     (store/append-message! @store* "beacon" {:role "assistant" :content "Reply" :from {:id "cordelia"}})
-    (should= [{:role "user" :text "Hello" :sender "Ada Lovelace"}
-              {:role "user" :text "Hi" :sender "phone"}
+    (should= [{:role "user" :text "Hello" :sender "Ada Lovelace" :sender-id "ada"}
+              {:role "user" :text "Hi" :sender "phone" :sender-id "phone"}
               {:role "user" :text "Unattributed"}
               {:role "assistant" :text "Reply"}]
+             (without-at (:messages (sut/open-session @store* "beacon")))))
+
+  (it "names a token sender by its plain id, and shows a sub-agent's result as its report"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Check the staging login" :from {:kind :http :id :phone}})
+    (store/append-message! @store* "beacon" {:role "user" :content "Signed in; at /admin."
+                                             :from {:kind :subagent :id "Quiet Thyme"}})
+    (should= [{:role "user" :text "Check the staging login" :sender "phone" :sender-id "phone"}
+              {:role "subagent" :text "Signed in; at /admin." :sender "Quiet Thyme"}]
              (without-at (:messages (sut/open-session @store* "beacon")))))
 
   (it "creates a titled Lido session with the chosen crew"

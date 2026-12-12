@@ -111,13 +111,20 @@
         (when (#{"user" "assistant"} role)
           (when (or (not-empty (transcript/content->text content)) (and (= "user" role) (seq (:attachments message))))
             (let [text (or (transcript/content->text content) "")]
-            [(cond-> (if (and (= "user" role) (:origin message))
+            [(cond-> (cond
+                       (and (= "user" role) (:origin message))
                        {:role "system" :text (if (= "timer" (some-> (get-in message [:origin :kind]) name))
                                                (str "Timer fired: " text)
                                                (str "Non-user prompt: " text)) :at at}
-                       {:role role :text text :at at})
-               (and (= "user" role) (not (:origin message)) (get-in message [:from :id]))
-               (assoc :sender (or (get-in message [:from :name]) (get-in message [:from :id])))
+                       ;; A sub-agent's result comes back as a user-side message; it is the sub-agent's report, not the person's.
+                       (and (= "user" role) (= "subagent" (some-> (get-in message [:from :kind]) name)))
+                       {:role "subagent" :text text :at at
+                        :sender (some-> (or (get-in message [:from :name]) (get-in message [:from :id])) name)}
+                       :else {:role role :text text :at at})
+               (and (= "user" role) (not (:origin message)) (get-in message [:from :id])
+                    (not= "subagent" (some-> (get-in message [:from :kind]) name)))
+               (assoc :sender (some-> (or (get-in message [:from :name]) (get-in message [:from :id])) name)
+                      :sender-id (some-> (get-in message [:from :id]) name))
                (and (= "assistant" role) (:model message)) (assoc :model (:model message))
                (and (= "assistant" role) (pos? (get-in message [:usage :total-tokens] 0)))
                (assoc :tokens (get-in message [:usage :total-tokens]))

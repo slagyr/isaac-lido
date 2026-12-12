@@ -175,6 +175,22 @@
       (should-contain "Also check the cron" (texts tree))
       (should= false (get-in (find-first :button.phone-send tree) [1 :disabled]))))
 
+  (it "names another person's message but not the reader's own"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :current "beacon" :me {:id "phone"}
+                                :messages [{:role "user" :text "Mine" :sender "phone" :sender-id "phone"}
+                                           {:role "user" :text "Theirs" :sender "Ada Lovelace" :sender-id "ada"}]) [])
+          labels (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
+                      (filter #(and (vector? %) (= :span.message-sender (first %))))
+                      (map second))]
+      (should= ["Ada Lovelace"] labels)))
+
+  (it "shows a sub-agent's result as its report, not as the reader's message"
+    (let [tree (sut/page (assoc actions/initial-state :token "t" :current "beacon"
+                                :messages [{:role "subagent" :text "Signed in; at **/admin**." :sender "Quiet Thyme"}]) [])]
+      (should (find-first :div.message.subagent tree))
+      (should-contain "Quiet Thyme reported" (texts tree))
+      (should-not (find-first :span.message-sender tree))))
+
   (it "shows the page's flash note"
     (let [tree (sut/page (assoc actions/initial-state :token "t" :flash {:id 3 :text "Copied to clipboard"}) [])]
       (should= :div.flash (first (find-first :div.flash tree)))
