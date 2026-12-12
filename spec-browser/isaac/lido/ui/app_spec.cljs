@@ -793,6 +793,29 @@
     (should= "Copied to clipboard" (get-in @sut/store [:flash :text]))))
 
 (describe "split view in the browser"
+  (it "typing goes to the pane whose box has the cursor, and focus returns to the focused pane's box"
+    (.replaceState js/history nil "" "/lido")
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (let [el (js/document.createElement "div")]
+      (.appendChild (.-body js/document) el)
+      (try
+        (with-redefs [sut/open-session! (fn [_ _] nil)]
+          (sut/mount-transcript! el)
+          (sut/dispatch! {} [[:route/changed "/lido/sessions/lido-beacon?panes=lido-beacon,harbor&layout=2"]]))
+        (swap! sut/store actions/apply-action [:session/pane-loaded "lido-beacon"] {:value {:messages []}})
+        (swap! sut/store actions/apply-action [:session/pane-loaded "harbor"] {:value {:messages []}})
+        (should= 0 (:focused @sut/store))
+        (let [boxes (vec (array-seq (.querySelectorAll el ".composer textarea")))
+              second-box (nth boxes 1)]
+          (should= (first boxes) (sut/in-focused-pane ".composer textarea"))
+          (.focus second-box)
+          (should= 1 (:focused @sut/store))
+          (should= second-box (sut/in-focused-pane ".composer textarea"))
+          (set! (.-value second-box) "Only here")
+          (.dispatchEvent second-box (js/Event. "input" #js {:bubbles true}))
+          (should= ["" "Only here"] (mapv #(or (:draft %) "") (:panes @sut/store)))
+          (should= "" (.-value (first (array-seq (.querySelectorAll el ".composer textarea"))))))
+        (finally (.remove el)))))
   (it "shows each pane loading, then opens every pane at its newest message"
     (.replaceState js/history nil "" "/lido")
     (reset! sut/store (assoc actions/initial-state :token "phone-secret"))

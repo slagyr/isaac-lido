@@ -385,7 +385,10 @@
     [:section.pane {:replicant/key index :class (str (when (= index (:focused state)) "focused ")
                                               (when (= 2 (second (actions/layout-shape (:layout state)))) (when (<= 3 (first (actions/layout-shape (:layout state)))) "compact"))
                                               (when (nil? (:current pane)) "empty-pane"))
-                    :on {:click [[:pane/focus index]]}}
+                    :on (cond-> {:click [[:pane/focus index]]}
+                          ;; The cursor entering another pane (a click or Tab into its box) makes it the focused
+                          ;; pane, so what you type goes to that pane's draft.
+                          (not= index (:focused state)) (assoc :focusin [[:pane/focus index]]))}
      (if (:current pane)
        [:div.pane-body (let [view (page pane-state (if (zero? index) widgets []))]
                          ;; page returns the outer shell; render only its conversation

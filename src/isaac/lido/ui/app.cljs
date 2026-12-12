@@ -44,9 +44,16 @@
 
 (declare mounted-el)
 
+(defn in-focused-pane
+  "The first element matching `selector` in the focused pane of a split view, else on the page."
+  [selector]
+  (when-let [el @mounted-el]
+    (or (.querySelector el (str ".split-grid > .pane.focused " selector))
+        (.querySelector el selector))))
+
 (defn- focus-composer! []
-  (when-let [textarea (some-> @mounted-el (.querySelector ".composer textarea"))]
-    (js/setTimeout #(.focus textarea) 0)))
+  ;; After a render, so a pane that just became focused has its class.
+  (js/setTimeout #(some-> (in-focused-pane ".composer textarea") (.focus)) 0))
 
 (defn- stored-sidebar []
   (try (= "true" (.getItem js/localStorage SIDEBAR-KEY)) (catch :default _ false)))
@@ -583,7 +590,7 @@
         (when (#{:settings/crew :settings/theme} (first action))
           (persist-settings! after))
         (when (= :title/edit (first action))
-          (some-> @mounted-el (.querySelector "input.session-label") (.focus)))
+          (some-> (in-focused-pane "input.session-label") (.focus)))
         (when (and (= :title/save (first action)) (:title-editing? before) (:current before))
           (swap! store actions/apply-action [:title/saved]
                  {:value {:id (:current before) :title (not-empty (str/trim (:title-draft before)))
