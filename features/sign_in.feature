@@ -149,3 +149,15 @@ Feature: Signing in to Lido
       | element            | text            |
       | div.user-menu-who  | Ada Lovelace    |
       | button.user-menu-item | Sign out     |
+
+  @wip
+  Scenario: a sign-in the server stops accepting sends the reader back to sign in, saying why
+    Given the page has session "lido-beacon" open with "cordelia"
+    When the page applies the action [:me/loaded] with:
+      """
+      {:id "ada@harbor.test" :name "Ada Lovelace" :email "ada@harbor.test" :method "lantern-staff"}
+      """
+    And the page applies the action [:auth/rejected]
+    Then the page shows:
+      | element      | text                                     |
+      | p.auth-error | Your sign-in has expired. Sign in again. |
