@@ -121,7 +121,7 @@
                (if (.-ok response) (.json response)
                    (throw (js/Error. (str "HTTP " (.-status response) " for /lido/sign-in"))))))
       (.then (fn [body]
-               (dispatch! {} [[:sign-in/methods (.-methods body)]])))
+               (dispatch! {} [[:sign-in/methods (js->clj (.-methods body) :keywordize-keys true)]])))
       (.catch #(js/console.error (str "Lido sign-in methods failed: " %)))))
 
 (defonce google-script (atom nil))
