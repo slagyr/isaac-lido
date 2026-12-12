@@ -333,7 +333,11 @@
                       (assoc state :token (:token-draft state) :auth-message nil :token-draft "")
                       state)
     :sign-out (assoc state :token nil :token-draft "" :auth-message nil :user-menu-open? false :me nil)
-    :auth/rejected (assoc state :token nil :token-draft "" :auth-message "That token was refused." :me nil)
+    :auth/rejected (assoc state :token nil :token-draft ""
+                          :auth-message (if (and (get-in state [:me :method])
+                                                 (not= "token" (get-in state [:me :method])))
+                                          "Your sign-in has expired. Sign in again."
+                                          "That token was refused.") :me nil)
     state))
 
 

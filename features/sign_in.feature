@@ -150,7 +150,6 @@ Feature: Signing in to Lido
       | div.user-menu-who  | Ada Lovelace    |
       | button.user-menu-item | Sign out     |
 
-  @wip
   Scenario: a sign-in the server stops accepting sends the reader back to sign in, saying why
     Given the page has session "lido-beacon" open with "cordelia"
     When the page applies the action [:me/loaded] with:

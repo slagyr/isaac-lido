@@ -19,6 +19,15 @@
 
 (defn- text-of [el selector] (some-> (.querySelector el selector) .-textContent))
 
+(defn- immediate-response [value]
+  (let [current (atom value)
+        chain #js {}]
+    (aset chain "then" (fn [callback]
+                          (reset! current (callback @current))
+                          chain))
+    (aset chain "catch" (fn [_] chain))
+    chain))
+
 (describe "Lido page in the browser"
 
   (before (.replaceState js/history nil "" "/lido")
@@ -299,6 +308,45 @@
     (should= nil (:token @sut/store))
     (should= "That token was refused." (:auth-message @sut/store))
     (should= nil (.getItem js/localStorage "isaac.lido/token")))
+
+  (it "a refused event stream forgets the signed-in credential without retrying"
+    (doseq [status [401 403]]
+      (let [el (js/document.createElement "div")
+            response #js {:ok false :status status}
+            chain (immediate-response response)]
+        (reset! sut/store (assoc actions/initial-state :token "expired" :me {:method "google"}))
+        (.setItem js/localStorage sut/TOKEN-KEY "expired")
+        (reset! sut/stream-retry nil)
+        (with-redefs [sut/stream-request (fn [_ _] chain)]
+          (sut/mount-transcript! el)
+          (sut/connect-stream! "expired" 1000)
+          (should= nil (:token @sut/store))
+          (should= "Your sign-in has expired. Sign in again." (:auth-message @sut/store))
+          (should= nil (.getItem js/localStorage sut/TOKEN-KEY))
+          (should= nil @sut/stream-retry)))))
+
+  (it "a reloaded Google sign-in initializes renewal and stores its new credential"
+    (let [old-google (.-google js/window)
+          initialized (atom nil)
+          token (str "header." (js/btoa (js/JSON.stringify #js {:iss "https://accounts.google.com" :exp (+ 3600 (js/Math.floor (/ (.now js/Date) 1000)))})) ".signature")
+          credential (str "header." (js/btoa (js/JSON.stringify #js {:exp (+ 7200 (js/Math.floor (/ (.now js/Date) 1000)))})) ".signature")]
+      (try
+        (aset js/window "google" #js {:accounts #js {:id #js {:initialize #(reset! initialized %)}}})
+        (.setItem js/localStorage sut/TOKEN-KEY token)
+        (with-redefs [sut/load-google-script! (fn [] (immediate-response true))]
+          (sut/mount! (js/document.createElement "div"))
+          (sut/dispatch! {} [[:sign-in/methods [{:type "oidc" :issuer "https://accounts.google.com"
+                                                 :client-id "google-client"}]]])
+          (should= "google-client" (.-client_id @initialized))
+          (should @sut/google-refresh-timer)
+          ((.-callback @initialized) #js {:credential credential})
+          (should= credential (:token @sut/store))
+          (should= credential (.getItem js/localStorage sut/TOKEN-KEY)))
+        (finally
+          (when @sut/google-refresh-timer (js/clearTimeout @sut/google-refresh-timer))
+          (reset! sut/google-refresh-timer nil)
+          (aset js/window "google" old-google)
+          (.removeItem js/localStorage sut/TOKEN-KEY)))))
 
   (it "renders the session list, conversation and composer into the DOM"
     (let [el (mounted)]
@@ -890,15 +938,6 @@
       (.click (.querySelector el ".subagent"))
       (should= ["beacon" "scout"] (mapv :current (:panes @sut/store)))
       (should= "Fetch tides" (:session-label @sut/store)))))
-
-(defn- immediate-response [value]
-  (let [current (atom value)
-        chain #js {}]
-    (aset chain "then" (fn [callback]
-                          (reset! current (callback @current))
-                          chain))
-    (aset chain "catch" (fn [_] chain))
-    chain))
 
 (defn- paste-image! [el]
   (let [file (js/File. #js ["image"] "lamp.png" #js {:type "image/png"})]

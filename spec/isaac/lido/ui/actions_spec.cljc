@@ -252,6 +252,18 @@
       (should= nil (:token state))
       (should= "That token was refused." (:auth-message state))))
 
+  (it "tells a signed-in reader their sign-in expired when refused"
+    (let [state (-> (assoc sut/initial-state :token "jwt" :current "beacon" :me {:method "lantern-staff"})
+                    (sut/apply-action [:auth/rejected] {}))]
+      (should= nil (:token state))
+      (should= nil (:me state))
+      (should= "Your sign-in has expired. Sign in again." (:auth-message state))))
+
+  (it "calls a pasted token refused even when no person was loaded"
+    (let [state (-> (assoc sut/initial-state :token "bad")
+                    (sut/apply-action [:auth/rejected] {}))]
+      (should= "That token was refused." (:auth-message state))))
+
   (it "an unknown action leaves the state alone"
     (should= sut/initial-state (sut/apply-action sut/initial-state [:marigold/unknown] {})))  (it "loads sessions and chooses a conversation"
     (let [state (-> sut/initial-state

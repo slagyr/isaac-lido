@@ -141,12 +141,14 @@
   (some #(when (and (= "oidc" (:type %)) (= "https://accounts.google.com" (:issuer %))) %)
         (:sign-in-methods state)))
 
-(defn- google-token-expiry [token]
+(defn- google-token-claims [token]
   (try
-    (let [part (second (str/split token #"\."))
-          payload (js/JSON.parse (js/atob (-> part (str/replace "-" "+") (str/replace "_" "/"))))]
-      (.-exp payload))
+    (let [part (second (str/split token #"\."))]
+      (js/JSON.parse (js/atob (-> part (str/replace "-" "+") (str/replace "_" "/")))))
     (catch :default _ nil)))
+
+(defn- google-token-expiry [token]
+  (some-> (google-token-claims token) .-exp))
 
 (defn- schedule-google-refresh! [token]
   (when @google-refresh-timer (js/clearTimeout @google-refresh-timer))
@@ -174,17 +176,31 @@
         (.appendChild (.-head js/document) script)
         @google-script)))
 
+(defn- initialize-google! [client-id]
+  (when (not= @google-client client-id)
+    (.. js/google -accounts -id
+        (initialize (clj->js {:client_id client-id :callback google-credential!
+                              :auto_select true})))
+    (reset! google-client client-id)))
+
+(defn- renew-google! [token]
+  (when-let [{:keys [client-id]} (google-method @store)]
+    (when (and client-id (= "https://accounts.google.com" (some-> (google-token-claims token) .-iss)))
+      (-> (load-google-script!)
+          (.then (fn [_]
+                   (when (= token (:token @store))
+                     (initialize-google! client-id)
+                     (schedule-google-refresh! token))))
+          (.catch #(js/console.error (str "Google sign-in failed: " %)))))))
+
 (defn- offer-google! []
   (when-let [{:keys [client-id]} (google-method @store)]
     (when (and (not (:token @store)) client-id)
       (-> (load-google-script!)
           (.then (fn [_]
                    (when-let [button (some-> @mounted-el (.querySelector ".google-button"))]
-                     (when (and (not (:token @store)) (not= @google-client client-id))
-                       (.. js/google -accounts -id
-                           (initialize (clj->js {:client_id client-id :callback google-credential!
-                                                 :auto_select true})))
-                       (reset! google-client client-id))
+                     (when (not (:token @store))
+                       (initialize-google! client-id))
                      (when (and (not (:token @store)) (not= "true" (.getAttribute button "data-rendered")))
                        (.. js/google -accounts -id (renderButton button (clj->js {:theme "outline" :size "large"})))
                        (.setAttribute button "data-rendered" "true")
@@ -378,18 +394,30 @@
                        (when (seq line) (stream-event! (js->clj (js/JSON.parse line) :keywordize-keys true))))
                      (read-stream! reader generation (last (array-seq lines))))))))))
 
+(defn stream-request [token]
+  (js/fetch "/lido/api/events" (clj->js {:headers {"Authorization" (str "Bearer " token)}})))
+
 (defn connect-stream! [token delay-ms]
   (let [generation (swap! stream-generation inc)]
-    (-> (js/fetch "/lido/api/events" (clj->js {:headers {"Authorization" (str "Bearer " token)}}))
+    (-> (stream-request token)
         (.then (fn [response]
-                 (when-not (.-ok response) (throw (js/Error. (str "stream HTTP " (.-status response)))))
-                 (reset! stream-reader (.getReader (.-body response)))
-                 (read-stream! @stream-reader generation "")))
+                 (cond
+                   (#{401 403} (.-status response))
+                   (when (= generation @stream-generation)
+                     (dispatch! {} [[:auth/rejected]]))
+
+                   (not (.-ok response)) (throw (js/Error. (str "stream HTTP " (.-status response))))
+
+                   :else (do (reset! stream-reader (.getReader (.-body response)))
+                             (read-stream! @stream-reader generation "")))))
         (.catch (fn [error]
                   (when (= generation @stream-generation)
                     (js/console.warn (str "Lido stream dropped: " error))
                     (reload-current!)
-                    (reset! stream-retry (js/setTimeout #(connect-stream! token (min 30000 (* 2 delay-ms))) delay-ms))))))))
+                    (reset! stream-retry
+                            (js/setTimeout #(when-let [current-token (:token @store)]
+                                              (connect-stream! current-token (min 30000 (* 2 delay-ms))))
+                                           delay-ms))))))))
 
 (defn- transcript-el
   "The focused conversation's transcript: the focused pane's in a split view."
@@ -688,6 +716,8 @@
         (when (= :crew/pick (first action))
           (swap! store assoc :preferred-crew (:new-crew after))
           (persist-settings! @store))
+        (when (and (= :sign-in/methods (first action)) (:token after))
+          (renew-google! (:token after)))
         (when (= :sign-out (first action))
           (when @google-refresh-timer (js/clearTimeout @google-refresh-timer))
           (when (.-google js/window) (.. js/google -accounts -id (disableAutoSelect))))
@@ -771,8 +801,8 @@
   (.addEventListener js/document "visibilitychange"
                      (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))
   (.addEventListener js/window "focus" (fn [] (reload-current!)))
-  (if-not (:token @store)
-    (load-sign-in-methods!)
+  (load-sign-in-methods!)
+  (when (:token @store)
     (api! (:token @store) "/lido/api/me" {}
           #(swap! store actions/apply-action [:me/loaded] {:value %})))
   (when (:token @store)
