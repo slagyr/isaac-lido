@@ -116,7 +116,7 @@
   [:current :messages :draft :attachments :busy? :ack :started? :command-turn? :last-sent
    :session-title :session-label :session-crew :session/not-found :session/before
    :session/history-loading? :session/loading? :transcript/pinned? :transcript/new-messages?
-   :title-editing? :title-draft :open-runs :subagents :queued :awaiting-start? :new-crew :picker? :command-menu-index
+   :title-editing? :title-draft :open-runs :subagents :queued :awaiting-start? :new-session? :new-crew :picker? :command-menu-index
    :command-menu-closed?])
 
 (defn- pane [state] (select-keys state PANE-KEYS))
@@ -288,7 +288,8 @@
     :crew/open (update state :open-crew #(when (not= % (first _args)) (first _args)))
     :crew-sessions/loaded (assoc-in state [:crew-sessions (:crew value)] (select-keys value [:sessions :more :limit]))
     :crew-sessions/loading (assoc-in state [:crew-sessions (first _args) :loading?] true)
-    :session/new (assoc state :route-crew nil :title-editing? false :session-title nil :session-label nil :session-crew nil
+    ;; :new-session? lets an empty split-view pane show the new-session composer instead of its picker.
+    :session/new (assoc state :new-session? true :route-crew nil :title-editing? false :session-title nil :session-label nil :session-crew nil
                         :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
     :crews/loaded (assoc state :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
@@ -297,10 +298,10 @@
                                      (or (:route-crew state)
                                          (when (some #{(:preferred-crew state)} (:crews value)) (:preferred-crew state))
                                          (:default value))))
-    :session/open (assoc state :queued [] :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :subagents [] :menu? false :busy? false :command-turn? false :ack nil
+    :session/open (assoc state :new-session? false :queued [] :search-open? false :title-editing? false :session-title nil :session-label nil :session-crew nil :current (or (first _args) value) :session/not-found nil :messages [] :subagents [] :menu? false :busy? false :command-turn? false :ack nil
                                :session/before nil :session/history-loading? false :session/loading? true
                                :transcript/pinned? true :transcript/new-messages? false)
-    :session/close (assoc state :queued [] :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
+    :session/close (assoc state :new-session? false :queued [] :title-editing? false :session-title nil :session-label nil :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :ack nil :session/before nil :session/history-loading? false)
     :session/history-loading (assoc state :session/history-loading? true)
     :session/history-loaded (-> state
                                 (update :messages #(into (vec (:messages value)) %))

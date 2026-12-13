@@ -191,6 +191,26 @@
       (should-contain "Quiet Thyme reported" (texts tree))
       (should-not (find-first :span.message-sender tree))))
 
+  (it "keeps a crew's sessions on screen while they refresh"
+    (let [base (assoc actions/initial-state :token "t" :crews ["cordelia"] :open-crew "cordelia")
+          refreshing (sut/page (assoc base :crew-sessions {"cordelia" {:sessions [{:id "beacon" :label "Beacon"}] :loading? true}}) [])
+          first-load (sut/page (assoc base :crew-sessions {"cordelia" {:loading? true}}) [])]
+      (should-contain "Beacon" (texts refreshing))
+      (should-not-contain "Loading sessions…" (texts refreshing))
+      (should-contain "Loading sessions…" (texts first-load))))
+
+  (it "an empty pane's New session opens the new-session composer in that pane"
+    (let [state (-> (actions/apply-action (assoc actions/initial-state :token "t" :crews ["cordelia"] :host-crew "cordelia")
+                                          [:route/changed "/lido/sessions/beacon?panes=beacon,,harbor&layout=3"] {})
+                    (actions/apply-action [:pane/focus 1] {})
+                    (actions/apply-action [:session/new] {}))
+          tree (sut/page state [])
+          panes (->> (tree-seq #(or (vector? %) (seq? %)) seq tree)
+                     (filter #(and (vector? %) (= :section.pane (first %)))))]
+      (should= true (get-in state [:panes 1 :new-session?]))
+      (should= nil (find-first :div.slot-picker (nth panes 1)))
+      (should (find-first :form.composer (nth panes 1)))))
+
   (it "shows the page's flash note"
     (let [tree (sut/page (assoc actions/initial-state :token "t" :flash {:id 3 :text "Copied to clipboard"}) [])]
       (should= :div.flash (first (find-first :div.flash tree)))

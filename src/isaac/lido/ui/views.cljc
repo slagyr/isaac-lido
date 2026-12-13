@@ -116,7 +116,8 @@
          [:div.crew-body
           [:button.crew-new {:type "button" :aria-label (str "New session with " crew)
                              :on {:click [[:session/new crew]]}} "+ New session with " crew]
-          (cond loading? [:p.empty "Loading sessions…"]
+          ;; A refresh keeps the list it has on screen; "Loading" only when there is nothing yet.
+          (cond (and loading? (empty? sessions)) [:p.empty "Loading sessions…"]
                 (seq sessions) [:ul.crew-sessions (map #(session-row % state) sessions)]
                 :else [:p.empty "No sessions yet."])
           (when more [:button.show-more {:type "button" :on {:click [[:crew-sessions/more crew]]}} "Show more"])])])]
@@ -428,7 +429,7 @@
                           ;; The cursor entering another pane (a click or Tab into its box) makes it the focused
                           ;; pane, so what you type goes to that pane's draft.
                           (not= index (:focused state)) (assoc :focusin [[:pane/focus index]]))}
-     (if (:current pane)
+     (if (or (:current pane) (:new-session? pane))
        [:div.pane-body (let [view (page pane-state (if (zero? index) widgets []))]
                          ;; page returns the outer shell; render only its conversation
                          (first (filter #(and (vector? %) (= :main.conversation (first %))) (drop 3 view))))]

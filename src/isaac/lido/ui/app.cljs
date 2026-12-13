@@ -241,11 +241,23 @@
              (swap! store actions/apply-action [:crew-sessions/loaded]
                     {:value (assoc % :crew crew :limit limit)})))))
 
-(defn refresh-crews! [token]
-  (api! token "/lido/api/crews" {}
-        #(do (swap! store actions/apply-action [:crews/loaded] {:value %})
-             (when-let [crew (:open-crew @store)]
-               (load-crew-sessions! token crew (or (get-in @store [:crew-sessions crew :limit]) 5))))))
+(defonce crews-request (atom nil))   ;; nil, :running, or :again (another refresh was asked for meanwhile)
+
+(defn refresh-crews!
+  "Reload the crew list and the open crew's sessions. Calls made while one is running
+   collapse into a single follow-up, so a slow server never builds a queue of them."
+  [token]
+  (if @crews-request
+    (reset! crews-request :again)
+    (do (reset! crews-request :running)
+        (api! token "/lido/api/crews"
+              {:on-error (fn [_] (reset! crews-request nil))}
+              #(do (swap! store actions/apply-action [:crews/loaded] {:value %})
+                   (when-let [crew (:open-crew @store)]
+                     (load-crew-sessions! token crew (or (get-in @store [:crew-sessions crew :limit]) 5)))
+                   (let [again? (= :again @crews-request)]
+                     (reset! crews-request nil)
+                     (when again? (refresh-crews! (or (:token @store) token)))))))))
 
 (defn load-sessions! [token]
   (load-session-list! token)
@@ -255,6 +267,8 @@
 (defonce session-generation (atom 0))
 (defonce history-request (atom false))
 
+(defonce session-loaded-at (atom {}))   ;; session id -> when its page last arrived (ms)
+
 (defn- open-session! [token id]
   (swap! session-generation inc)
   (reset! history-request false)
@@ -262,7 +276,8 @@
         #(when (some #{id} (map :current (or (:panes @store) [@store])))
            (if (:not-found %)
              (swap! store actions/apply-action [:session/not-found id] {})
-               (do (swap! store actions/apply-action [:session/pane-loaded id] {:value %})
+               (do (swap! session-loaded-at assoc id (.now js/Date))
+                   (swap! store actions/apply-action [:session/pane-loaded id] {:value %})
                  (refresh-crews! token)
                  (load-commands! token id nil)
                  (focus-composer!))))
@@ -371,6 +386,16 @@
   (when (:token @store)
     (doseq [id (distinct (keep :current (or (:panes @store) [@store])))]
       (open-session! (:token @store) id))))
+
+(defn- reload-on-return!
+  "Coming back to the window: reload only sessions not loaded in the last 15 seconds.
+   Turn ends and stream drops still reload at once (reload-current!)."
+  []
+  (when (:token @store)
+    (let [now (.now js/Date)]
+      (doseq [id (distinct (keep :current (or (:panes @store) [@store])))
+              :when (< 15000 (- now (get @session-loaded-at id 0)))]
+        (open-session! (:token @store) id)))))
 
 (defn stream-event! [event]
   (let [before @store]
@@ -799,8 +824,8 @@
   (.addEventListener js/document "touchend" (fn [_] (js/setTimeout copy-selection! 0)))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
-                     (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-current!))))
-  (.addEventListener js/window "focus" (fn [] (reload-current!)))
+                     (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-on-return!))))
+  (.addEventListener js/window "focus" (fn [] (reload-on-return!)))
   (load-sign-in-methods!)
   (when (:token @store)
     (api! (:token @store) "/lido/api/me" {}
