@@ -104,6 +104,16 @@
     (store/delete-session! @store* "harbor")
     (should= ["beacon"] (mapv :id (sut/list-sessions @store*))))
 
+  (it "lists and searches from metadata without reading transcripts"
+    (let [session-store @store*]
+      (store/open-session! session-store "beacon" {:crew "cordelia" :origin {:kind :lido}})
+      (store/append-message! session-store "beacon" {:role "user" :content "First lantern"})
+      (with-redefs [store/chronicle-transcript (fn [& _] (throw (ex-info "transcript read" {})))]
+        (should= "First lantern" (:label (first (sut/list-sessions session-store))))
+        (should= ["beacon"] (mapv :id (sut/list-sessions session-store "LANTERN")))
+        (should= "First lantern" (get-in (sut/crew-sessions session-store "cordelia" 5) [:sessions 0 :label]))
+        (should= "cordelia" (first (:crews (sut/crews @config session-store)))))))
+
   (it "uses the title, then the first user's first line, then New session as labels"
     (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
     (should= "New session" (:label (first (sut/list-sessions @store*))))
