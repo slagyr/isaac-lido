@@ -150,7 +150,7 @@
   (let [since (latest-turn-start session-store id)
         children (->> (:sessions (store/query-sessions session-store {:parent id :origin-kind :subagent}))
                       (filter #(or (nil? since) (not (neg? (compare (or (:created-at %) "") since)))))
-                      (sort-by (juxt :created-at :id)))
+                      (sort-by :id))
         turns (when (seq children) (into {} (map (juxt :session identity) (queue/all-turns))))]
     (mapv #(subagent-view session-store % (get turns (:id %))) children)))
 
