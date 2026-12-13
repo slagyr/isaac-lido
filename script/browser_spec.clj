@@ -51,7 +51,9 @@
     {:status 200 :headers {"Content-Type" "application/json"}
      :body "{\"commands\":[{\"name\":\"crew\",\"description\":\"Show or switch crew\"},{\"name\":\"status\",\"description\":\"Show session status\"}]}"}
     (= uri "/lido/api/observed") {:status 200 :body (or @observed-authorization "none")}
-    (= uri "/lido/sign-in") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"methods\":[{\"type\":\"token\"}]}"}
+    (= uri "/lido/sign-in") {:status 200 :headers {"Content-Type" "application/json"}
+                            ;; The second method is not Google's, so no page loads Google's script from the network.
+                            :body "{\"methods\":[{\"type\":\"token\"},{\"type\":\"oidc\",\"id\":\"lantern-staff\",\"issuer\":\"https://accounts.lantern.test\",\"client-id\":\"harbor-client\"}]}"}
     (= uri "/lido/api/me") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"id\":\"phone\",\"name\":\"phone\",\"method\":\"token\"}"}
     (= uri "/lido/api/settings") {:status 200 :headers {"Content-Type" "application/json"} :body "{\"text\":{}}"}
     (= uri "/lido/api/crews") {:status 200 :headers {"Content-Type" "application/json"}

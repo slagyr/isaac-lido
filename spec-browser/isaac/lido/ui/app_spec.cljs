@@ -284,6 +284,11 @@
                       [@harness/history-offset @harness/history-restored-offset]))
     (should= "Start of the session" @harness/history-start-label))
 
+  (it "holds the sign-in methods the server lists, as fetched by the page itself (isaac-eijc)"
+    (should= [{:type "token"}
+              {:type "oidc" :id "lantern-staff" :issuer "https://accounts.lantern.test" :client-id "harbor-client"}]
+             @harness/fetched-sign-in-methods))
+
   (it "shows sign-in when no token is stored"
     (reset! sut/store actions/initial-state)
     (should= "Sign in" (text-of (mounted) ".sign-in button")))

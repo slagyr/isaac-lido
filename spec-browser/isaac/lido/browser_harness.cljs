@@ -12,6 +12,7 @@
 (defonce loaded-widget-ids (atom nil))
 (defonce widget-authorization (atom nil))
 (defonce rejected-state (atom nil))
+(defonce fetched-sign-in-methods (atom nil))
 (defonce created-state (atom nil))
 (defonce created-url (atom nil))
 (defonce created-request (atom nil))
@@ -194,6 +195,8 @@
                    (reset! widget-authorization authorization)
                    (.setItem js/localStorage "isaac.lido/token" "phone-secret")
                    (let [el (js/document.createElement "div")]
+                     (when-state! ::sign-in-methods #(< 1 (count (:sign-in-methods %)))
+                       (fn [state] (reset! fetched-sign-in-methods (:sign-in-methods state))))
                      (when-state! ::loaded #(and (seq (:crews %)) (seq (:sessions %)))
                        (fn [state]
                          (reset! loaded-state state)
