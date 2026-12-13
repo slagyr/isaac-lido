@@ -246,7 +246,7 @@
 
   (it "names sessions with no readable first line after their comm"
     (doseq [[kind expected] [[:imessage "iMessage session"] [:discord "Discord session"]
-                             [:gchat "Google Chat session"] [:lido "Lido session"]
+                             [:gchat "Google Chat session"] [:lido "New session"]
                              [:cron "Cron session"] [:hail "Hail session"]
                              [:cli "CLI session"] [:acp "ACP session"]
                              [:matrix "Matrix session"]]]

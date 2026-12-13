@@ -52,11 +52,6 @@
     (:title session) (assoc :title (:title session))
     (get-in session [:origin :kind]) (assoc :comm (name (get-in session [:origin :kind])))))
 
-(defn- listed?
-  "Sub-agent sessions belong to the session that spawned them: Lido doesn't list them."
-  [session]
-  (not= "subagent" (some-> (get-in session [:origin :kind]) name)))
-
 (defn list-sessions
   ([session-store] (list-sessions session-store nil))
   ([session-store q]
@@ -155,7 +150,7 @@
   (let [since (latest-turn-start session-store id)
         children (->> (:sessions (store/query-sessions session-store {:parent id :origin-kind :subagent}))
                       (filter #(or (nil? since) (not (neg? (compare (or (:created-at %) "") since)))))
-                      (sort-by :created-at))
+                      (sort-by (juxt :created-at :id)))
         turns (when (seq children) (into {} (map (juxt :session identity) (queue/all-turns))))]
     (mapv #(subagent-view session-store % (get turns (:id %))) children)))
 
