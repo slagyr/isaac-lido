@@ -24,12 +24,6 @@
         (fs/mkdirs fs* (fs/parent path))
         (fs/spit fs* path (pr-str (conj ids id)))))))
 
-(defn- first-user-text [session-store id]
-  (when-let [entry (->> (store/chronicle-transcript session-store id)
-                        (filter #(and (= "message" (:type %)) (= "user" (get-in % [:message :role]))))
-                        first)]
-    (transcript/content->text (get-in entry [:message :content]))))
-
 (def COMM-NAMES {:imessage "iMessage" :discord "Discord" :gchat "Google Chat"
                  :lido "Lido" :cron "Cron" :hail "Hail" :cli "CLI" :acp "ACP"})
 
@@ -38,8 +32,8 @@
           (str/replace #"[\uFFFC\p{Cf}\p{Cc}]" "")
           str/trim not-empty))
 
-(defn- label [session-store session]
-  (let [text (first-user-text session-store (:id session))
+(defn- label [_session-store session]
+  (let [text (:preview session)
         kind (some-> (get-in session [:origin :kind]) name keyword)]
     (or (not-empty (:title session))
         (when-let [line (readable-line text)]
@@ -58,34 +52,22 @@
     (:title session) (assoc :title (:title session))
     (get-in session [:origin :kind]) (assoc :comm (name (get-in session [:origin :kind])))))
 
-(defn- listed?
-  "Sub-agent sessions belong to the session that spawned them: Lido doesn't list them."
-  [session]
-  (not= "subagent" (some-> (get-in session [:origin :kind]) name)))
-
 (defn list-sessions
   ([session-store] (list-sessions session-store nil))
   ([session-store q]
    (let [q (some-> q str/trim not-empty str/lower-case)
          opened (when-not q (opened-ids))]
-     (->> (store/list-sessions session-store)
-          (filter listed?)
-          (filter (fn [{:keys [id title crew origin]}]
-                    (if q
-                      (some #(str/includes? (str/lower-case (str %)) q) [id title crew])
-                      (or (= "lido" (some-> (:kind origin) name)) (contains? opened id)))))
-          (sort-by :updated-at #(compare %2 %1))
+     (->> (:sessions (store/query-sessions session-store {:exclude-subagents? true :search q}))
+          (filter (fn [{:keys [id origin]}]
+                    (or q (= "lido" (some-> (:kind origin) name)) (contains? opened id))))
           ((fn [items] (if q (take 50 items) items)))
           (mapv #(session-view session-store %))))))
 
 (defn crew-sessions [session-store crew limit]
-  (let [items (->> (store/list-sessions session-store)
-                   (filter listed?)
-                   (filter #(= crew (some-> (:crew %) name)))
-                   (sort-by (juxt :updated-at :id) #(compare %2 %1))
-                   (take (inc limit)) vec)]
-    {:sessions (mapv #(session-view session-store %) (take limit items))
-     :more (> (count items) limit)}))
+  (let [{:keys [sessions more]} (store/query-sessions session-store
+                                                      {:crew crew :exclude-subagents? true :limit limit})]
+    {:sessions (mapv #(session-view session-store %) sessions)
+     :more more}))
 
 (defn- tool-results [entries]
   (->> entries
@@ -166,11 +148,9 @@
 
 (defn subagents [session-store id]
   (let [since (latest-turn-start session-store id)
-        children (->> (store/list-sessions session-store)
-                      (filter #(and (= id (:parent %))
-                                    (= "subagent" (some-> (get-in % [:origin :kind]) name))
-                                    (or (nil? since) (not (neg? (compare (or (:created-at %) "") since))))))
-                      (sort-by :created-at))
+        children (->> (:sessions (store/query-sessions session-store {:parent id :origin-kind :subagent}))
+                      (filter #(or (nil? since) (not (neg? (compare (or (:created-at %) "") since)))))
+                      (sort-by :id))
         turns (when (seq children) (into {} (map (juxt :session identity) (queue/all-turns))))]
     (mapv #(subagent-view session-store % (get turns (:id %))) children)))
 
@@ -199,7 +179,7 @@
                                  timestamp (:updated-at session)]
                              (if (and crew timestamp (contains? (:crew config) crew))
                                (update result crew #(if (pos? (compare timestamp (or % ""))) timestamp %))
-                               result))) {} (if session-store (filter listed? (store/list-sessions session-store)) []))]
+                               result))) {} (if session-store (:sessions (store/query-sessions session-store {:exclude-subagents? true})) []))]
      {:crews (->> (:crew config) keys (map name)
                   (sort-by (fn [crew] [(if (= crew (some-> (get-in config [:defaults :frequencies :crew]) name)) -1
                                          (if (get updated crew) 0 1))
