@@ -104,15 +104,24 @@
     (store/delete-session! @store* "harbor")
     (should= ["beacon"] (mapv :id (sut/list-sessions @store*))))
 
-  (it "lists and searches from metadata without reading transcripts"
-    (let [session-store @store*]
+  (it "lists and searches from metadata without reading transcripts on the filesystem"
+    (let [session-store (sidecar/create-store "/tmp/lido-spec" @filesystem)
+          reads (atom [])
+          original-slurp fs/slurp]
       (store/open-session! session-store "beacon" {:crew "cordelia" :origin {:kind :lido}})
       (store/append-message! session-store "beacon" {:role "user" :content "First lantern"})
-      (with-redefs [store/chronicle-transcript (fn [& _] (throw (ex-info "transcript read" {})))]
+      (with-redefs [fs/slurp (fn [filesystem path & options]
+                              (when (re-find #"(?:/session\.edn|\.ednl)$" path)
+                                (swap! reads conj path))
+                              (apply original-slurp filesystem path options))]
         (should= "First lantern" (:label (first (sut/list-sessions session-store))))
+        (should= [] @reads)
         (should= ["beacon"] (mapv :id (sut/list-sessions session-store "LANTERN")))
+        (should= [] @reads)
         (should= "First lantern" (get-in (sut/crew-sessions session-store "cordelia" 5) [:sessions 0 :label]))
-        (should= "cordelia" (first (:crews (sut/crews @config session-store)))))))
+        (should= [] @reads)
+        (should= "cordelia" (first (:crews (sut/crews @config session-store))))
+        (should= [] @reads))))
 
   (it "uses the title, then the first user's first line, then New session as labels"
     (store/open-session! @store* "beacon" {:crew "cordelia" :origin {:kind :lido}})
