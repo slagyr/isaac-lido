@@ -319,13 +319,16 @@
          (when (and (nil? (:id attachment)) (nil? error)) [:progress {:max 100 :value (or progress 0)}])
          (when error [:span.attachment-error {:role "alert"} error])
          [:button {:type "button" :aria-label (str "Remove " name) :on {:click [[:attachment/remove local-id]]}} "×"]])])
-   [:label.attachment-picker {:aria-label "Attach files"} "📎"
-    [:input {:type "file" :multiple true :accept "image/*,application/pdf,*/*" :on {:change [[:attachment/pick]]}}]]
    [:div.prompt-line
     [:span.prompt-mark {:aria-hidden "true"} "❯"]
     [:textarea (cond-> {:rows (min 12 (inc (count (re-seq #"\n" (or draft "")))))
                         :aria-label "Message" :value (or draft "") :on {:input [[:draft/set]] :keydown [[:composer/key]]}}
-                 (text-setting state :placeholder) (assoc :placeholder (text-setting state :placeholder)))]]
+                 (text-setting state :placeholder) (assoc :placeholder (text-setting state :placeholder)))]
+    ;; Files can also be dropped or pasted onto the box; the picker stays small, at the end of the line.
+    [:label.attachment-picker {:aria-label "Attach files" :title "Attach files"}
+     [:svg {:viewBox "0 0 24 24" :aria-hidden "true"}
+      [:path {:d "M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.1-8.1"}]]
+     [:input {:type "file" :multiple true :accept "image/*,application/pdf,*/*" :on {:change [[:attachment/pick]]}}]]]
    [:button.phone-send {:type "submit" :aria-label "Send message" :disabled (boolean (or (and (str/blank? draft) (empty? (:attachments state)))
                                                                                (some #(nil? (:id %)) (:attachments state))))} "➤"]]
    (subagents state)])

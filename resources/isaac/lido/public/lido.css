@@ -431,8 +431,13 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .attachment-chip progress { width: 3rem; }
 .attachment-error { color: var(--error); }
 .attachment-chip button { min-height: 1.6rem; padding: 0 .35rem; background: transparent; color: var(--ink); cursor: pointer; }
-.attachment-picker { order: 2; position: relative; min-width: 2.4rem; min-height: 2.4rem;
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+/* The file picker sits at the end of the text line: small, muted, never a row of its own. */
+.attachment-picker { flex: none; position: relative; width: 1.9rem; height: 1.9rem; margin-top: .1rem;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--muted); border-radius: .4rem; }
+.attachment-picker:hover, .attachment-picker:focus-within { color: var(--accent); }
+.attachment-picker svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
 .attachment-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .message-attachments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
 .message-attachment img { max-width: min(16rem, 75vw); max-height: 12rem; object-fit: contain; }
