@@ -381,6 +381,17 @@
 (defonce stream-generation (atom 0))
 (defonce stream-retry (atom nil))
 (defonce stream-reader (atom nil))
+(defonce stream-last-chunk-at (atom 0))
+
+;; The server sends a heartbeat every 15s. Silence well past that means a half-open connection
+;; (sleeping phone, dropped wifi) that never errors; drop it so the catch reloads and reconnects.
+(def ^:private stream-silence-ms 40000)
+
+(defn- watch-stream! []
+  (when (and @stream-reader (< stream-silence-ms (- (.now js/Date) @stream-last-chunk-at)))
+    (js/console.warn "Lido stream went silent; reconnecting")
+    (reset! stream-last-chunk-at (.now js/Date))
+    (.cancel @stream-reader)))
 
 (defn- reload-current! []
   (when (:token @store)
@@ -413,7 +424,8 @@
         (.then (fn [part]
                  (if (.-done part)
                    (throw (js/Error. "stream closed"))
-                   (let [text (str pending (.decode (js/TextDecoder.) (.-value part)))
+                   (let [_ (reset! stream-last-chunk-at (.now js/Date))
+                         text (str pending (.decode (js/TextDecoder.) (.-value part)))
                          lines (.split text "\n")]
                      (doseq [line (butlast (array-seq lines))]
                        (when (seq line) (stream-event! (js->clj (js/JSON.parse line) :keywordize-keys true))))
@@ -433,7 +445,8 @@
 
                    (not (.-ok response)) (throw (js/Error. (str "stream HTTP " (.-status response))))
 
-                   :else (do (reset! stream-reader (.getReader (.-body response)))
+                   :else (do (reset! stream-last-chunk-at (.now js/Date))
+                             (reset! stream-reader (.getReader (.-body response)))
                              (read-stream! @stream-reader generation "")))))
         (.catch (fn [error]
                   (when (= generation @stream-generation)
@@ -824,8 +837,9 @@
   (.addEventListener js/document "touchend" (fn [_] (js/setTimeout copy-selection! 0)))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
-                     (fn [] (when (= "visible" (.-visibilityState js/document)) (reload-on-return!))))
-  (.addEventListener js/window "focus" (fn [] (reload-on-return!)))
+                     (fn [] (when (= "visible" (.-visibilityState js/document)) (watch-stream!) (reload-on-return!))))
+  (.addEventListener js/window "focus" (fn [] (watch-stream!) (reload-on-return!)))
+  (js/setInterval watch-stream! 10000)
   (load-sign-in-methods!)
   (when (:token @store)
     (api! (:token @store) "/lido/api/me" {}
