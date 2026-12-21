@@ -168,7 +168,7 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
       radial-gradient(circle at 76% 30%, var(--star) 1px, transparent 2px),
       radial-gradient(circle at 38% 55%, var(--star) 1px, transparent 2px); background-size: 220px 180px;
     animation: twinkle 8s ease-in-out infinite alternate; }
-.thinking { padding: .3rem max(1.5rem, calc((100% - 48rem) / 2)); font-size: .9rem; }
+.thinking { box-sizing: border-box; width: min(100% - 3rem, 48rem); margin: 0 auto; padding: .3rem .9rem; font-size: .9rem; }
 .dots { display: inline-flex; gap: 3px; align-items: center; }
 .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor;
   animation: bob 1s ease-in-out infinite; }
@@ -239,6 +239,7 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
   .widgets { display: none; }
   .home { min-height: 0; }
   .transcript { padding: 1rem; }
+  .thinking { width: calc(100% - 2rem); }
   .composer { margin-bottom: max(.5rem, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
