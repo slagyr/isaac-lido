@@ -219,7 +219,7 @@
   (cond
     (= :subagent (keyword role))
     [:div.message.subagent
-     [:div.subagent-report (icon :bot) [:span (str (or (:sender message) "A sub-agent") " reported")]]
+     [:div.subagent-report (icon :bot) [:span (str (if-let [sender (:sender message)] (str (str/upper-case (subs sender 0 1)) (subs sender 1)) "A sub-agent") " reported")]]
      (into [:div.reply-markdown] (markdown/render text))]
     (= :ack (keyword role))
     [:div.message.ack {:style {:color (crew-color session-crew)}}

@@ -83,6 +83,8 @@
   (when timestamp
     (if (re-find #"(?:Z|[+-][0-9]{2}:[0-9]{2})$" timestamp) timestamp (str timestamp "Z"))))
 
+(def ^:private agent-kinds #{"subagent" "crew"})
+
 (defn- message-views [entry results]
   (let [{:keys [role content] :as message} (:message entry)
         at (utc-time (:timestamp entry))]
@@ -99,12 +101,12 @@
                                                (str "Timer fired: " text)
                                                (str "Non-user prompt: " text)) :at at}
                        ;; A sub-agent's result comes back as a user-side message; it is the sub-agent's report, not the person's.
-                       (and (= "user" role) (= "subagent" (some-> (get-in message [:from :kind]) name)))
+                       (and (= "user" role) (agent-kinds (some-> (get-in message [:from :kind]) name)))
                        {:role "subagent" :text text :at at
                         :sender (some-> (or (get-in message [:from :name]) (get-in message [:from :id])) name)}
                        :else {:role role :text text :at at})
                (and (= "user" role) (not (:origin message)) (get-in message [:from :id])
-                    (not= "subagent" (some-> (get-in message [:from :kind]) name)))
+                    (not (agent-kinds (some-> (get-in message [:from :kind]) name))))
                (assoc :sender (some-> (or (get-in message [:from :name]) (get-in message [:from :id])) name)
                       :sender-id (some-> (get-in message [:from :id]) name))
                (and (= "assistant" role) (:model message)) (assoc :model (:model message))

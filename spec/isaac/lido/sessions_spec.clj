@@ -50,6 +50,12 @@
               {:role "subagent" :text "Signed in; at /admin." :sender "Quiet Thyme"}]
              (without-at (:messages (sut/open-session @store* "beacon")))))
 
+  (it "shows a message from another crew, such as a delegate's result, as that crew's report"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "Child cancelled." :from {:kind :crew :id "zane"}})
+    (should= [{:role "subagent" :text "Child cancelled." :sender "zane"}]
+             (without-at (:messages (sut/open-session @store* "beacon")))))
+
   (it "creates a titled Lido session with the chosen crew"
     (let [session (sut/create-session! @store* @config "Beacon" "atticus")]
       (should= "Beacon" (:title session))
