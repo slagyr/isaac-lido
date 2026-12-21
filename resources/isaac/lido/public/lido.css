@@ -133,8 +133,8 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 /* A terminal-style prompt: the composer is ready to type into. */
 .prompt-mark { flex: none; padding: .45rem 0 0 .2rem; color: var(--muted); font-family: "JetBrains Mono", monospace;
   font-size: .95rem; line-height: 1.6; user-select: none; }
-.composer:focus-within .prompt-mark { color: var(--accent); }
-.composer:focus-within { border-color: var(--accent); }
+.composer:focus-within { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); }
+.composer textarea:focus-visible { outline: none; }
 .crew-pill { display: flex; align-items: center; gap: .45rem; background: transparent; color: var(--ink);
   border: 1px solid; border-radius: 2rem; padding: .1rem .7rem .1rem .2rem; font-size: .85rem; min-height: 1.8rem; }
 .crew-pill .avatar, .crew-picker .avatar { width: 1.65rem; height: 1.65rem; }
@@ -323,7 +323,8 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .session-controls { position: absolute; top: .5rem; left: .75rem; right: .75rem; z-index: 3;
   background: transparent; border: 0; min-height: 2.75rem; padding: 0; pointer-events: none; }
 .session-controls > * { pointer-events: auto; }
-.session-crew-label { background: color-mix(in srgb, var(--panel) 85%, transparent); padding: .35rem .7rem;
+.session-crew-label { background: color-mix(in srgb, var(--panel) 92%, transparent); padding: .35rem .7rem;
+  border: 1px solid var(--line); box-shadow: 0 2px 10px var(--shadow-soft); backdrop-filter: blur(8px);
   border-radius: 1rem; min-width: 0; }
 .conversation > .transcript, .conversation > .home { padding-top: 4.25rem; }
 .search-backdrop { position: fixed; inset: 0; z-index: 15; background: color-mix(in srgb, var(--ink) 45%, transparent);
