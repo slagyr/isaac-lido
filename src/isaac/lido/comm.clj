@@ -132,5 +132,7 @@
                                     :label label :status status}))))]
     (reify observer/TurnObserver
       (on-turn-started [_ ctx] (send! ctx "running"))
-      (on-turn-ended [_ ctx outcome] (send! ctx (if (= :ok outcome) "done" "failed")))
+      (on-turn-ended [_ ctx outcome]
+        (when-not (= :suspended outcome)
+          (send! ctx (if (= :ok outcome) "done" "failed"))))
       (on-turn-died [_ ctx _] (send! ctx "failed")))))

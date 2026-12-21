@@ -108,4 +108,14 @@
       (observer/on-turn-ended obs ctx {:kind :error :reason "lost"})
       (should= [{:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "running"}
                 {:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "failed"}]
-               (without-at @events)))))
+               (without-at @events))))
+
+  (it "only reports completion when the resumed child finishes"
+    (let [events (atom [])
+          child  {:id "scout" :parent "beacon" :label "Fetch tides"}
+          obs    (sut/subagent-observer #(swap! events conj %) (constantly child))
+          ctx    {:session-key "scout"}]
+      (observer/on-turn-ended obs ctx :suspended)
+      (should= [] @events)
+      (observer/on-turn-ended obs ctx :ok)
+      (should= ["done"] (mapv :status @events)))))
