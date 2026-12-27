@@ -123,6 +123,18 @@
           (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
                  (get results (:id call)))))))))
 
+(defn joined-messages
+  "The person's messages at the very end of the transcript. Once a turn is under way, these are the
+   ones it just took in: they waited while it worked, and never start a turn of their own."
+  [session-store id]
+  (->> (store/get-transcript session-store id)
+       reverse
+       (filter #(= "message" (:type %)))
+       (take-while #(= "user" (get-in % [:message :role])))
+       reverse
+       (mapcat (fn [entry] (map #(assoc % :id (:id entry)) (message-views entry {}))))
+       (filterv #(= "user" (:role %)))))
+
 (defn- message-page [entries {:keys [before limit] :or {limit 50}}]
   (let [results (tool-results entries)
         messages (vec (mapcat #(message-views % results) entries))

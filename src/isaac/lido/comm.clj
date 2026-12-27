@@ -5,7 +5,8 @@
             [isaac.agent.comm.protocol :as comm]
             [isaac.agent.comm.render :as render]
             [isaac.agent.drive.observer :as observer]
-            [isaac.agent.session.store.spi :as store]))
+            [isaac.agent.session.store.spi :as store]
+            [isaac.foundation.logger :as log]))
 
 (defn- argument [args key]
   (or (get args key) (get args (name key))))
@@ -65,11 +66,26 @@
         total (+ (or prompt-tokens 0) (or output-tokens 0))]
     (when (pos? total) total)))
 
+(defn joined-messages [id]
+  ((requiring-resolve 'isaac.lido.sessions/joined-messages) (store/registered-store) id))
+
+(defn- publish-joined!
+  "A message that waited for a running turn may be taken into it, just before its next cycle. The agent
+   announces no turn for it, so the page learns of it here. Best effort: the turn goes on regardless."
+  [publish session {:keys [n]}]
+  (when (< 1 (or n 1))
+    (try
+      (doseq [message (joined-messages session)]
+        (emit! publish (-> (dissoc message :role) (assoc :type "joined" :session session))))
+      (catch Exception e
+        (log/warn :lido/joined-messages-failed :session session :error (.getMessage e))))))
+
 (deftype LidoComm [publish])
 
 (extend LidoComm comm/Comm
   (merge comm/defaults
          {:on-turn-start (fn [this session _] (emit! (.-publish this) {:type "turn-start" :session session}))
+          :on-cycle-start (fn [this session cycle] (publish-joined! (.-publish this) session cycle))
           :on-chatter (fn [this session _ chunk]
                         (emit! (.-publish this) {:type "chatter" :session session :text (render/chunk-text chunk)}))
           :on-tool-call (fn [this session call]

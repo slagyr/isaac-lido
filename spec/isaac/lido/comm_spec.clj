@@ -2,6 +2,7 @@
   (:require [isaac.agent.comm.protocol :as protocol]
             [isaac.agent.drive.observer :as observer]
             [clojure.string :as str]
+            [isaac.foundation.logger :as log]
             [isaac.lido.comm :as sut]
             [speclj.core :refer :all]))
 
@@ -85,6 +86,20 @@
       (protocol/on-turn-end channel "beacon" {:error "No model"})
       (should= [{:type "error" :session "beacon" :text "No model"}
                 {:type "turn-end" :session "beacon"}] (without-at @events))))
+  (it "publishes messages that joined the running turn when its next cycle starts"
+    (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+      (with-redefs [sut/joined-messages (fn [id] (when (= "beacon" id) [{:id "m2" :role "user" :text "Second"}]))]
+        (protocol/on-cycle-start channel "beacon" {:n 1})
+        (should= [] @events)
+        (protocol/on-cycle-start channel "beacon" {:n 2})
+        (should= [{:type "joined" :session "beacon" :id "m2" :text "Second"}] (without-at @events)))))
+  (it "never lets a failed look for joined messages reach the turn"
+    (let [events (atom []) channel (sut/channel #(swap! events conj %))]
+      (log/capture-logs
+        (with-redefs [sut/joined-messages (fn [_] (throw (ex-info "no store" {})))]
+          (protocol/on-cycle-start channel "beacon" {:n 2}))
+        (should= [:lido/joined-messages-failed] (mapv :event @log/captured-logs)))
+      (should= [] @events)))
   (it "delivers queued records even when nobody listens"
     (let [events (atom []) channel (sut/channel #(swap! events conj %))]
       (should= {:ok true} (protocol/send! channel {:session "beacon" :text "Notice"}))

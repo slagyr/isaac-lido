@@ -310,6 +310,23 @@
     (should= "Tide charts" (:label (sut/child-label @store* "scout")))
     (should= nil (sut/child-label @store* "missing"))))
 
+(describe "messages that joined a running turn"
+  (with filesystem (fs/mem-fs))
+  (with store* (nexus/-with-nested-nexus {:fs @filesystem} (store/create "/tmp/lido-joined" :memory)))
+  (around [example] (nexus/-with-nested-nexus {:fs @filesystem} (example)))
+  (it "are the person's messages at the end of the transcript, in order"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/append-message! @store* "beacon" {:role "user" :content "First"})
+    (store/append-message! @store* "beacon" {:role "assistant" :content "Looking"})
+    (should= [] (sut/joined-messages @store* "beacon"))
+    (store/append-message! @store* "beacon" {:role "user" :content "Second" :from {:kind :http :id :lamplighter}})
+    (store/append-message! @store* "beacon" {:role "user" :content "Child done" :from {:kind :crew :id "cordelia"}})
+    (store/append-message! @store* "beacon" {:role "user" :content "Third"})
+    (let [joined (sut/joined-messages @store* "beacon")]
+      (should= ["Second" "Third"] (mapv :text joined))
+      (should= "lamplighter" (:sender (first joined)))
+      (should= 2 (count (set (keep :id joined)))))))
+
 (describe "attachments in session history"
   (with filesystem (fs/mem-fs))
   (with store* (nexus/-with-nested-nexus {:fs @filesystem} (store/create "/tmp/lido-attachments-spec" :memory)))

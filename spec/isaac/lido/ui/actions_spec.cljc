@@ -42,6 +42,38 @@
     (let [own-start (-> (sut/apply-action (assoc (working) :draft "Second") [:message/send] {}) (turn "turn-start"))]
       (should= [{:text "Second"}] (:queued own-start))
       (should= ["First"] (mapv :text (:messages own-start)))))
+  (it "brings a queued prompt into the conversation when the running turn takes it in"
+    (let [joined (sut/apply-action (queued) [:stream/event]
+                                   {:value {:type "joined" :session "beacon" :id "m2" :text "Second" :sender "cordelia"}})
+          again (sut/apply-action joined [:stream/event]
+                                  {:value {:type "joined" :session "beacon" :id "m2" :text "Second" :sender "cordelia"}})]
+      (should= [] (:queued joined))
+      (should= ["First" "Second"] (mapv :text (:messages joined)))
+      (should= "cordelia" (:sender (last (:messages joined))))
+      (should= true (:busy? joined))
+      (should= joined again)))
+  (it "shows a joined message sent from another page without touching this page's queue"
+    (let [joined (sut/apply-action (queued) [:stream/event]
+                                   {:value {:type "joined" :session "beacon" :id "m2" :text "From the phone"}})]
+      (should= [{:text "Second"}] (:queued joined))
+      (should= ["First" "From the phone"] (mapv :text (:messages joined)))))
+  (it "takes a queued slash command off the queue when its answer arrives"
+    (let [state (sut/apply-action (assoc (turn (working) "turn-start") :draft "/model echo") [:message/send] {})
+          answered (sut/apply-action state [:stream/event] {:value {:type "command" :session "beacon" :command "model" :text "echo"}})]
+      (should= [] (:queued answered))
+      (should= ["First" "/model echo" "echo"] (mapv :text (:messages answered)))))
+  (it "drops queued prompts a reload finds in the transcript, and keeps those still waiting"
+    (let [state (update (queued) :queued conj {:text "Third"})
+          loaded (sut/apply-action state [:session/loaded]
+                                   {:value {:id "beacon" :busy true :messages [{:role "user" :text "First"} {:role "user" :text "Second"}]}})]
+      (should= [{:text "Third"}] (:queued loaded))))
+  (it "keeps a queued prompt that only repeats an earlier message"
+    (let [state (sut/apply-action (assoc (turn (working) "turn-start") :draft "First") [:message/send] {})
+          reload (fn [texts] (:queued (sut/apply-action state [:session/loaded]
+                                                       {:value {:id "beacon" :busy true :messages (mapv #(hash-map :role "user" :text %) texts)}})))]
+      (should= [{:text "First"}] (reload ["First"]))
+      (should= [{:text "First"}] (reload ["Later page"]))
+      (should= [] (reload ["First" "First"]))))
   (it "puts a queued prompt the server never took back in the composer"
     (let [failed (sut/apply-action (queued) [:message/failed "beacon"] {:value "Second"})]
       (should= [] (:queued failed))

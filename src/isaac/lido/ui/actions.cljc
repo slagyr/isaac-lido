@@ -42,7 +42,49 @@
   [state]
   (update state :messages (fn [messages] (mapv #(dissoc % :pending?) messages))))
 
-(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command subagent label tokens]}]
+(defn- unqueue
+  "Takes the first queued prompt that satisfies `pred` off the queue, if any does."
+  [state pred]
+  (let [[before [_ & after]] (split-with (complement pred) (:queued state))]
+    (cond-> state (some pred (:queued state)) (assoc :queued (vec (concat before after))))))
+
+(defn- user-text-counts [messages]
+  (frequencies (map :text (filter #(= :user (keyword (:role %))) messages))))
+
+(defn- unqueue-arrived
+  "Takes queued prompts off the queue when `loaded`, the session's transcript, has them and the page didn't yet.
+   Counting tells a queued \"yes\" from an earlier one."
+  [state loaded]
+  (let [shown (user-text-counts (:messages state))]
+    (reduce (fn [state [text n]]
+              (nth (iterate (fn [state] (unqueue state #(= text (:text %)))) state)
+                   (max 0 (- n (get shown text 0)))))
+            state (user-text-counts loaded))))
+
+(defn- join-message
+  "A message the running turn took in: it starts no turn of its own, so this is what brings it into the conversation."
+  [state {:keys [id text at sender sender-id attachments]}]
+  (if (some #(= id (:joined-id %)) (:messages state))
+    state
+    (-> (settle-chatter state)
+        (unqueue #(= text (:text %)))
+        (assoc :last-sent text)
+        (update :messages conj (cond-> {:role :user :text text :joined-id id}
+                                 at (assoc :at at)
+                                 sender (assoc :sender sender)
+                                 sender-id (assoc :sender-id sender-id)
+                                 (seq attachments) (assoc :attachments attachments))))))
+
+(defn- unqueue-command
+  "A queued slash command starts no turn either; its answer brings it into the conversation."
+  [state command at]
+  (let [asked? #(= (str "/" command) (first (str/split (or (:text %) "") #"\s" 2)))]
+    (if-let [prompt (first (filter asked? (:queued state)))]
+      (-> (unqueue state asked?)
+          (update :messages conj (cond-> {:role :user :text (:text prompt)} at (assoc :at at))))
+      state)))
+
+(defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command subagent label tokens] :as event}]
   (if (not= session (:current state))
     state
     (let [state (if (= false (:transcript/pinned? state))
@@ -67,7 +109,8 @@
                    "compaction/start" (update state :messages conj (cond-> {:role :note :text "Tidying up my notes…"} at (assoc :at at)))
                    "compaction/failure" (if (seq text) (update state :messages conj (cond-> {:role :note :text text} at (assoc :at at))) state)
                    state)
-      "command" (-> state (assoc :ack nil :busy? false :command-turn? true)
+      "joined" (join-message state event)
+      "command" (-> (unqueue-command state command at) (assoc :ack nil :busy? false :command-turn? true)
                     (update :messages conj (cond-> {:role :command :command command :text text} at (assoc :at at))))
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
@@ -307,7 +350,7 @@
                                 (update :messages #(into (vec (:messages value)) %))
                                 (assoc :session/before (:before value) :session/history-loading? false))
     :session/history-failed (assoc state :session/history-loading? false)
-    :session/loaded (assoc state :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
+    :session/loaded (assoc (unqueue-arrived state (:messages value)) :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
                            :session/history-loading? false :session/loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                            :open-crew (:crew value))
