@@ -142,31 +142,66 @@
         start (max 0 (- end limit))]
     {:messages (subvec messages start end) :before (when (pos? start) start)}))
 
-(defn child-label [session-store id]
-  (when-let [session (store/get-session session-store id)]
-    (when (and (= id (:id session)) (= "subagent" (some-> (get-in session [:origin :kind]) name)))
-      {:id id :parent (:parent session) :label (label session-store session)})))
+(defn running-turns [session-store] (store/running-turn-entries session-store))
+
+(defn- listed
+  "The session's listing row: unlike the session itself, it carries the preview that labels are made from."
+  [session-store identifier]
+  (when-let [{:keys [id] :as session} (some->> identifier (store/get-session session-store))]
+    (or (first (filter #(= id (:id %)) (:sessions (store/query-sessions session-store {})))) session)))
+
+(defn child-label
+  "How a sub-agent's session shows, or nil for any other session. `identifier` is whatever its turn carries:
+   the agent addresses a child by display name (\"Glad Thrush\"), not by session id (\"glad-thrush\")."
+  [session-store identifier turn-id]
+  (when-let [session (listed session-store identifier)]
+    (when (= "subagent" (some-> (get-in session [:origin :kind]) name))
+      (let [parent (listed session-store (:parent session))
+            ;; A child that has just started has no transcript to preview yet; its turn holds the task.
+            session (cond-> session
+                      (and turn-id (not-any? not-empty [(:title session) (:preview session)]))
+                      (assoc :preview (:input (queue/read-held turn-id))))]
+        (cond-> {:id (:id session) :parent (:parent session) :label (label session-store session)}
+          (:crew session) (assoc :crew (:crew session))
+          parent (assoc :parent-label (label session-store parent)))))))
+
+(defn running-subagents
+  "Every sub-agent at work, whichever session spawned it, longest-running first."
+  [session-store]
+  (->> (running-turns session-store)
+       (keep (fn [{:keys [session started-at turn-id]}]
+               (some-> (child-label session-store session turn-id)
+                       (cond-> started-at (assoc :started started-at)))))
+       (sort-by (juxt (comp str :started) :id))
+       vec))
 
 (defn subagent-status [turn]
-  (if (= :finished (:state turn))
-    (if (= :ok (:outcome turn)) "done" "failed")
-    "running"))
+  (cond (nil? turn) "done"
+        (not= :finished (:state turn)) "running"
+        (= :ok (:outcome turn)) "done"
+        :else "failed"))
 
-(defn subagent-view [session-store session turn]
-  {:id (:id session) :label (label session-store session) :status (subagent-status turn)})
+(defn- subagent-view [session-store session turn running]
+  (cond-> {:id (:id session) :label (label session-store session)
+           :status (if running "running" (subagent-status turn))}
+    (:started-at running) (assoc :started (:started-at running))))
 
 (defn- latest-turn-start [session-store id]
   (->> (store/chronicle-transcript session-store id)
        (filter #(and (= "message" (:type %)) (= "user" (get-in % [:message :role]))))
        last :timestamp))
 
-(defn subagents [session-store id]
+(defn subagents
+  "The sub-agents `id` spawned: those of its latest turn, and any earlier ones still at work."
+  [session-store id]
   (let [since (latest-turn-start session-store id)
-        children (->> (:sessions (store/query-sessions session-store {:parent id :origin-kind :subagent}))
-                      (filter #(or (nil? since) (not (neg? (compare (or (:created-at %) "") since)))))
-                      (sort-by :id))
-        turns (when (seq children) (into {} (map (juxt :session identity) (queue/all-turns))))]
-    (mapv #(subagent-view session-store % (get turns (:id %))) children)))
+        recent? #(or (nil? since) (not (neg? (compare (or (:created-at %) "") since))))
+        children (sort-by :id (:sessions (store/query-sessions session-store {:parent id :origin-kind :subagent})))
+        running (when (seq children) (into {} (map (juxt :session identity)) (running-turns session-store)))
+        shown (filter #(or (recent? %) (get running (:id %))) children)
+        turns (when (some recent? shown) (into {} (map (juxt :session identity)) (queue/all-turns)))]
+    ;; A turn names its session by display name or by id.
+    (mapv #(subagent-view session-store % (or (get turns (:name %)) (get turns (:id %))) (get running (:id %))) shown)))
 
 (defn open-session
   ([session-store id] (open-session session-store id {}))
@@ -188,19 +223,21 @@
 (defn crews
   ([config] (crews config nil))
   ([config session-store]
-   (let [updated (reduce (fn [result session]
+   (let [running (when session-store (running-subagents session-store))
+         updated (reduce (fn [result session]
                            (let [crew (some-> (:crew session) name)
                                  timestamp (:updated-at session)]
                              (if (and crew timestamp (contains? (:crew config) crew))
                                (update result crew #(if (pos? (compare timestamp (or % ""))) timestamp %))
                                result))) {} (if session-store (:sessions (store/query-sessions session-store {:exclude-subagents? true})) []))]
-     {:crews (->> (:crew config) keys (map name)
+     (cond-> {:crews (->> (:crew config) keys (map name)
                   (sort-by (fn [crew] [(if (= crew (some-> (get-in config [:defaults :frequencies :crew]) name)) -1
                                          (if (get updated crew) 0 1))
                                        (when-let [timestamp (get updated crew)]
                                          (mapv - (map int timestamp))) crew])) vec)
       :updated (update-vals updated utc-time)
-      :default (some-> (get-in config [:defaults :frequencies :crew]) name)})))
+      :default (some-> (get-in config [:defaults :frequencies :crew]) name)}
+       (seq running) (assoc :running running)))))
 
 (defn create-session! [session-store config title crew]
   (let [crew (or crew (get-in config [:defaults :frequencies :crew]))]

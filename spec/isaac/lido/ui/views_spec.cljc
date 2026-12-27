@@ -191,6 +191,19 @@
       (should-contain "Quiet Thyme reported" (texts tree))
       (should-not (find-first :span.message-sender tree))))
 
+  (it "lists running sub-agents in the sidebar with their session and elapsed time"
+    (let [base (assoc actions/initial-state :token "t" :crews ["cordelia"] :now 1796292190000)
+          tree (sut/session-list (assoc base :running-subagents [{:id "scout" :label "Fetch tides" :crew "cordelia" :parent "beacon"
+                                                                  :parent-label "Beacon watch" :started "2026-12-03T10:00:00Z"}]))]
+      (should= nil (find-first :section.running-subagents (sut/session-list base)))
+      (should (find-first :section.running-subagents tree))
+      (doseq [text ["1 sub-agent running" "Fetch tides" "Beacon watch" "3m 10s"]]
+        (should-contain text (texts tree)))))
+  (it "shows how long a running sub-agent under the composer has worked"
+    (let [tree (sut/subagents {:current "beacon" :now 1796292190000
+                               :subagents [{:id "scout" :label "Scout" :status "running" :started "2026-12-03T10:00:00Z"}]})]
+      (should-contain "3m 10s" (texts tree))))
+
   (it "keeps a crew's sessions on screen while they refresh"
     (let [base (assoc actions/initial-state :token "t" :crews ["cordelia"] :open-crew "cordelia")
           refreshing (sut/page (assoc base :crew-sessions {"cordelia" {:sessions [{:id "beacon" :label "Beacon"}] :loading? true}}) [])

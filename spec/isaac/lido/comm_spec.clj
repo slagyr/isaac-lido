@@ -117,13 +117,20 @@
   (it "publishes the child start and failure on its parent's stream"
     (let [events (atom [])
           child {:id "scout" :parent "beacon" :origin {:kind :subagent} :label "Fetch tides"}
-          obs (sut/subagent-observer #(swap! events conj %) (fn [id] (when (= id "scout") child)))
+          obs (sut/subagent-observer #(swap! events conj %) (fn [id _turn-id] (when (= id "scout") child)))
           ctx {:session-key "scout"}]
       (observer/on-turn-started obs ctx)
       (observer/on-turn-ended obs ctx {:kind :error :reason "lost"})
       (should= [{:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "running"}
                 {:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "failed"}]
                (without-at @events))))
+
+  (it "names the child's crew and the session that spawned it"
+    (let [events (atom [])
+          child  {:id "scout" :parent "beacon" :label "Fetch tides" :crew "cordelia" :parent-label "Beacon watch"}]
+      (observer/on-turn-started (sut/subagent-observer #(swap! events conj %) (constantly child)) {:session-key "Scout"})
+      (should= [{:type "subagent" :session "beacon" :subagent "scout" :label "Fetch tides" :status "running"
+                 :crew "cordelia" :parent-label "Beacon watch"}] (without-at @events))))
 
   (it "only reports completion when the resumed child finishes"
     (let [events (atom [])

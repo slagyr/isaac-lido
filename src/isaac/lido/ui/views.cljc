@@ -42,12 +42,16 @@
           [:path {:d "M12 8V4.5M2.5 13v2M21.5 13v2"}] [:circle {:cx "12" :cy "3.5" :r "1"}]
           [:circle {:cx "9.5" :cy "13" :r "1.2" :class "fill"}] [:circle {:cx "14.5" :cy "13" :r "1.2" :class "fill"}]]))
 
+(defn- elapsed [started now]
+  (when (and started now)
+    (timestamps/duration-text (- now (timestamps/millis started)))))
+
 (defn subagents
   "Sub-agents this session spawned, under the composer."
-  [{:keys [subagents current]}]
+  [{:keys [subagents current now]}]
   (when (seq subagents)
     [:div.subagents {:role "list" :aria-label "Sub-agents"}
-     (for [{:keys [id label status]} subagents]
+     (for [{:keys [id label status started]} subagents]
        [:button.subagent {:replicant/key id :type "button" :role "listitem" :class status
                           :on {:click [[:subagent/open id current]]}}
         [:span.subagent-bot (icon :bot)
@@ -55,7 +59,25 @@
            "running" [:span.subagent-spin {:aria-label "Working"}]
            "failed" [:span.subagent-badge {:aria-label "Failed"} "✗"]
            [:span.subagent-badge {:aria-label "Done"} "✓"])]
-        [:span.subagent-label label]])]))
+        [:span.subagent-label label]
+        (when (= "running" status)
+          (when-let [time (elapsed started now)] [:span.subagent-time time]))])]))
+
+(defn- running-subagents
+  "Every sub-agent at work, at the top of the sidebar: its task, the session that spawned it, and how long it has run."
+  [{:keys [running-subagents now]}]
+  (when-let [n (some-> (seq running-subagents) count)]
+    [:section.running-subagents {:aria-label "Running sub-agents"}
+     [:h2 (str n (if (= 1 n) " sub-agent" " sub-agents") " running")]
+     [:ul
+      (for [{:keys [id label parent parent-label started]} running-subagents]
+        [:li {:replicant/key id}
+         [:span.row-spinner {:aria-label "Working"}]
+         [:span.session-meta
+          [:a {:href (session-url id) :title label :on {:click [[:session/open id]]}} [:span.session-title label]]
+          [:small.running-from
+           [:a {:href (session-url parent) :title "The session that started it" :on {:click [[:session/open parent]]}} (or parent-label "Session")]
+           (when-let [time (elapsed started now)] [:span.subagent-time time])]]])]]))
 
 (defn- layout-menu [state]
   [:div.layout-menu
@@ -103,6 +125,7 @@
     [:button.search-button {:type "button" :aria-label "Search" :title "Search sessions" :on {:click [[:search/open]]}} (icon :search)]
     (layout-menu state)
     [:button.collapse-sidebar {:type "button" :aria-label "Hide sessions" :title "Hide sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]]
+   (running-subagents state)
    [:ul.crew-list
     (for [crew crews
           :let [open? (= crew open-crew)

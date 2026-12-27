@@ -296,7 +296,31 @@
                                                {:session "pilot" :state :finished :outcome :failed :created-at since}])]
       (should= [{:id "pilot" :label "Inspect the harbor" :status "failed"}
                 {:id "scout" :label "Tide charts" :status "running"}]
-               (:subagents (sut/open-session @store* "beacon")))))))
+               (:subagents (sut/open-session @store* "beacon"))))))
+  (it "finds the turn of a child addressed by its display name"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (store/open-session! @store* "Glad Lantern" {:crew "cordelia" :parent "beacon" :title "Trim wicks" :origin {:kind :subagent}})
+    (with-redefs [queue/all-turns (fn [] [{:session "Glad Lantern" :state :finished :outcome :ok}])]
+      (should= [{:id "glad-lantern" :label "Trim wicks" :status "done"}] (sut/subagents @store* "beacon"))))
+  (it "keeps a child that is still running after the parent's next turn begins"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (doseq [id ["Glad Lantern" "Old Lantern"]]
+      (store/open-session! @store* id {:crew "cordelia" :parent "beacon" :title id :origin {:kind :subagent}})
+      (store/update-session! @store* id {:created-at "2000-01-01T00:00:00Z"}))
+    (store/append-message! @store* "beacon" {:role "user" :content "Next"})
+    (with-redefs [queue/all-turns (fn [] [])
+                  sut/running-turns (fn [_] [{:session "glad-lantern" :started-at "2026-12-03T10:00:00Z"}])]
+      (should= [{:id "glad-lantern" :label "Glad Lantern" :status "running" :started "2026-12-03T10:00:00Z"}]
+               (sut/subagents @store* "beacon"))))
+  (it "lists every running sub-agent with the session that spawned it"
+    (store/open-session! @store* "beacon" {:crew "atticus" :title "Beacon watch"})
+    (store/open-session! @store* "Glad Lantern" {:crew "cordelia" :parent "beacon" :title "Trim wicks" :origin {:kind :subagent}})
+    (with-redefs [sut/running-turns (fn [_] [{:session "beacon" :started-at "2026-12-03T09:59:00Z"}
+                                                      {:session "glad-lantern" :started-at "2026-12-03T10:00:00Z"}])]
+      (let [expected [{:id "glad-lantern" :label "Trim wicks" :crew "cordelia" :parent "beacon"
+                       :parent-label "Beacon watch" :started "2026-12-03T10:00:00Z"}]]
+        (should= expected (sut/running-subagents @store*))
+        (should= expected (:running (sut/crews {:crew {"cordelia" {}}} @store*)))))))
 
 (describe "child label"
   (with filesystem (fs/mem-fs))
@@ -305,10 +329,19 @@
   (it "uses the title before the first line of a child's task"
     (store/open-session! @store* "scout" {:crew "cordelia" :parent "beacon" :origin {:kind :subagent}})
     (store/append-message! @store* "scout" {:role "user" :content "Fetch tides\nReturn by dusk"})
-    (should= {:id "scout" :parent "beacon" :label "Fetch tides"} (sut/child-label @store* "scout"))
+    (should= {:id "scout" :parent "beacon" :label "Fetch tides" :crew "cordelia"} (sut/child-label @store* "scout" nil))
     (store/update-session! @store* "scout" {:title "Tide charts"})
-    (should= "Tide charts" (:label (sut/child-label @store* "scout")))
-    (should= nil (sut/child-label @store* "missing"))))
+    (should= "Tide charts" (:label (sut/child-label @store* "scout" nil)))
+    (should= nil (sut/child-label @store* "missing" nil)))
+  (it "finds a child by the display name its turns carry"
+    (store/open-session! @store* "beacon" {:crew "cordelia" :title "Beacon watch"})
+    (store/open-session! @store* "Glad Lantern" {:crew "cordelia" :parent "beacon" :title "Trim wicks" :origin {:kind :subagent}})
+    (should= {:id "glad-lantern" :parent "beacon" :label "Trim wicks" :crew "cordelia" :parent-label "Beacon watch"}
+             (sut/child-label @store* "Glad Lantern" nil)))
+  (it "names a child that has only just started after the task its turn holds"
+    (store/open-session! @store* "Glad Lantern" {:crew "cordelia" :parent "beacon" :origin {:kind :subagent}})
+    (with-redefs [queue/read-held (fn [id] (when (= "t1" id) {:input "Fetch tides\nReturn by dusk"}))]
+      (should= "Fetch tides" (:label (sut/child-label @store* "Glad Lantern" "t1"))))))
 
 (describe "messages that joined a running turn"
   (with filesystem (fs/mem-fs))

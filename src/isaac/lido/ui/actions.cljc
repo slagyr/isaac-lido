@@ -84,6 +84,22 @@
           (update :messages conj (cond-> {:role :user :text (:text prompt)} at (assoc :at at))))
       state)))
 
+(defn- still-running [subagents]
+  (filterv #(= "running" (:status %)) subagents))
+
+(defn- track-running
+  "Keeps the page's list of running sub-agents, whichever session spawned them and whether or not it is on screen."
+  [state {:keys [type session subagent label status crew parent-label at]}]
+  (if (and (= "subagent" type) subagent)
+    (let [others (vec (remove #(= subagent (:id %)) (:running-subagents state)))]
+      (assoc state :running-subagents
+             (cond-> others
+               (= "running" status) (conj (cond-> {:id subagent :label label :parent session}
+                                            crew (assoc :crew crew)
+                                            parent-label (assoc :parent-label parent-label)
+                                            at (assoc :started at))))))
+    state))
+
 (defn- stream-event [state {:keys [type session text tool id summary status result kind model reason dispatch at command subagent label tokens] :as event}]
   (if (not= session (:current state))
     state
@@ -92,14 +108,15 @@
       (case type
       ;; A prompt sent while the crew worked waited in :queued; its turn starting brings it into the conversation.
       ;; The turn for the page's own send (:awaiting-start?) starts first; only a later start takes a queued prompt.
-      "turn-start" (cond-> (assoc state :busy? true :ack nil :subagents [] :awaiting-start? false)
+      "turn-start" (cond-> (assoc state :busy? true :ack nil :subagents (still-running (:subagents state)) :awaiting-start? false)
                      (not (:busy? state)) (assoc :turn-started-at (:now state))
                      (and (seq (:queued state)) (not (:awaiting-start? state))) (-> (update :messages conj (cond-> (cond-> {:role :user :text (:text (first (:queued state)))} (seq (:attachments (first (:queued state)))) (assoc :attachments (:attachments (first (:queued state)))))
                                                                          at (assoc :at at)))
                                                (update :queued #(vec (rest %)))
                                                (assoc :started? true :last-sent (:text (first (:queued state))))))
       "subagent" (if (and subagent label (#{"running" "done" "failed"} status))
-                   (let [chip {:id subagent :label label :status status}
+                   (let [chip (cond-> {:id subagent :label label :status status}
+                                       (and at (= "running" status)) (assoc :started at))
                          chips (vec (or (:subagents state) []))
                          index (first (keep-indexed (fn [i item] (when (= subagent (:id item)) i)) chips))]
                      (assoc state :subagents (if index (assoc chips index chip) (conj chips chip)))) state)
@@ -281,7 +298,7 @@
                         (update :queued (fnil conj []) (cond-> {:text (:draft state)} (seq (:attachments state)) (assoc :attachments (:attachments state)))))
                     (and (or (seq (:draft state)) (seq (:attachments state))) (not (:busy? state)) (or (:current state) (:new-crew state)))
                     (-> (assoc state :draft "" :attachments [] :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil :awaiting-start? true
-                               :transcript/pinned? true :transcript/new-messages? false :subagents [] :turn-started-at (:now state))
+                               :transcript/pinned? true :transcript/new-messages? false :subagents (still-running (:subagents state)) :turn-started-at (:now state))
                         (update :messages conj (cond-> (cond-> {:role :user :text (:draft state)} (seq (:attachments state)) (assoc :attachments (:attachments state)))
                                                  (:now state) (assoc :at #?(:clj (str (java.time.Instant/ofEpochMilli (:now state)))
                                                                             :cljs (str (.substring (.toISOString (js/Date. (:now state))) 0 19) "Z"))))))
@@ -335,7 +352,7 @@
     :session/new (assoc state :new-session? true :route-crew nil :title-editing? false :session-title nil :session-label nil :session-crew nil
                         :current nil :session/not-found nil :session/loading? false :messages [] :subagents [] :busy? false :command-turn? false :menu? false :search-open? false
                         :new-crew (or (first _args) (:preferred-crew state) (:host-crew state)))
-    :crews/loaded (assoc state :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
+    :crews/loaded (assoc state :running-subagents (vec (:running value)) :crews (preferred-first (:crews value) (:preferred-crew state)) :crew-updated (:updated value) :host-crew (:default value)
                          :new-crew (if (:current state)
                                      (:new-crew state)
                                      (or (:route-crew state)
@@ -458,11 +475,12 @@
                              (let [updated (apply-focused-action (show-pane state index) [:session/loaded] event)]
                                (show-pane (assoc-in state [:panes index] (pane updated)) focused))
                              (if (= (:current state) (first args)) (apply-focused-action state [:session/loaded] event) state))
-      :stream/event (if panes
-                      (if-let [index (first (keep-indexed
-                                             (fn [i p] (when (= (:current p) (get-in event [:value :session])) i)) panes))]
-                        (let [updated (apply-focused-action (show-pane state index) command event)]
-                          (show-pane (assoc-in state [:panes index] (pane updated)) focused))
-                        state)
-                      (apply-focused-action state command event))
+      :stream/event (let [state (track-running state (:value event))]
+                      (if panes
+                        (if-let [index (first (keep-indexed
+                                               (fn [i p] (when (= (:current p) (get-in event [:value :session])) i)) panes))]
+                          (let [updated (apply-focused-action (show-pane state index) command event)]
+                            (show-pane (assoc-in state [:panes index] (pane updated)) focused))
+                          state)
+                        (apply-focused-action state command event)))
       (save-pane (apply-focused-action state command event)))))

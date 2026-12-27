@@ -447,6 +447,8 @@
 
                    :else (do (reset! stream-last-chunk-at (.now js/Date))
                              (reset! stream-reader (.getReader (.-body response)))
+                             ;; Sub-agents may have started or finished while nobody listened.
+                             (when (< 1 generation) (refresh-crews! token))
                              (read-stream! @stream-reader generation "")))))
         (.catch (fn [error]
                   (when (= generation @stream-generation)

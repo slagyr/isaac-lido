@@ -393,7 +393,18 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .subagent-badge { position: absolute; right: -.25rem; bottom: -.2rem; font-size: .7rem; font-weight: 700; line-height: 1; color: var(--accent); }
 .subagents .subagent.failed .subagent-badge { color: var(--error); }
 .subagent-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subagent-time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pane .subagents { margin: 0 0 .5rem; }
+/* Every sub-agent at work, in any session, at the top of the sidebar. */
+.running-subagents { flex: none; margin-top: .75rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
+.running-subagents h2 { margin: 0 .5rem; font-size: .8rem; font-weight: 700; color: var(--accent); }
+.sessions .running-subagents ul { margin: .25rem 0 0; max-height: 30vh; overflow-y: auto; }
+.running-subagents li { padding: .35rem .5rem; cursor: default; }
+.running-subagents .row-spinner { color: var(--accent); }
+.running-subagents a { display: block; min-width: 0; color: inherit; text-decoration: none; }
+.running-subagents a:hover { text-decoration: underline; }
+.running-from { display: flex; gap: .5rem; color: var(--muted); font-size: .75rem; }
+.running-from a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane .composer-wrap:has(.subagents) .composer { margin-bottom: .35rem; }
 
 .thinking { display: flex; align-items: center; gap: .45rem; }

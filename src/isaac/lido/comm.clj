@@ -43,8 +43,8 @@
 
 (defonce ^:private listeners (atom #{}))
 
-(defn- child-label [id]
-  ((requiring-resolve 'isaac.lido.sessions/child-label) (store/registered-store) id))
+(defn- child-label [id turn-id]
+  ((requiring-resolve 'isaac.lido.sessions/child-label) (store/registered-store) id turn-id))
 
 (defn subscribe! [listener]
   (swap! listeners conj listener)
@@ -142,10 +142,12 @@
 
 (defn subagent-observer [publish child-view]
   (let [send! (fn [ctx status]
-                (when-let [{:keys [id parent label]} (child-view (:session-key ctx))]
+                (when-let [{:keys [id parent label crew parent-label]} (child-view (:session-key ctx) (:request-id ctx))]
                   (when (and parent id label)
-                    (emit! publish {:type "subagent" :session parent :subagent id
-                                    :label label :status status}))))]
+                    (emit! publish (cond-> {:type "subagent" :session parent :subagent id
+                                            :label label :status status}
+                                     crew (assoc :crew crew)
+                                     parent-label (assoc :parent-label parent-label))))))]
     (reify observer/TurnObserver
       (on-turn-started [_ ctx] (send! ctx "running"))
       (on-turn-ended [_ ctx outcome]
