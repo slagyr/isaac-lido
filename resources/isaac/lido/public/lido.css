@@ -379,19 +379,19 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 /* Proposal: sub-agents under the composer — a little bot per child session, spinning while it works. */
 .subagents { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .75rem; }
 .composer-wrap:has(.subagents) .composer { margin-bottom: .45rem; }
-.subagent { display: inline-flex; align-items: center; gap: .4rem; max-width: 16rem; min-height: 1.9rem;
+.subagents .subagent { display: inline-flex; align-items: center; gap: .4rem; max-width: 16rem; min-height: 1.9rem;
   padding: .15rem .65rem .15rem .2rem; border: 1px solid var(--line); border-radius: 2rem;
   background: transparent; color: var(--ink); font-size: .8rem; cursor: pointer; }
-.subagent:hover { background: var(--panel); }
-.subagent.done, .subagent.failed { color: var(--muted); }
+.subagents .subagent:hover { background: var(--panel); }
+.subagents .subagent.done, .subagents .subagent.failed { color: var(--muted); }
 .subagent-bot { position: relative; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; color: var(--accent); }
 .subagent-bot svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .subagent-bot svg .fill { fill: currentColor; stroke: none; }
-.subagent.done .subagent-bot, .subagent.failed .subagent-bot { color: var(--muted); }
+.subagents .subagent.done .subagent-bot, .subagents .subagent.failed .subagent-bot { color: var(--muted); }
 .subagent-spin { position: absolute; inset: 0; border: 2px solid var(--accent); border-right-color: transparent;
   border-radius: 50%; animation: spin .9s linear infinite; }
 .subagent-badge { position: absolute; right: -.25rem; bottom: -.2rem; font-size: .7rem; font-weight: 700; line-height: 1; color: var(--accent); }
-.subagent.failed .subagent-badge { color: var(--error); }
+.subagents .subagent.failed .subagent-badge { color: var(--error); }
 .subagent-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane .subagents { margin: 0 0 .5rem; }
 .pane .composer-wrap:has(.subagents) .composer { margin-bottom: .35rem; }
@@ -444,6 +444,7 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .message-attachments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
 .message-attachment img { max-width: min(16rem, 75vw); max-height: 12rem; object-fit: contain; }
 /* A sub-agent's result: the sub-agent's report, set apart from the person's own messages. */
-.message.subagent { background: transparent; border-left: 2px solid var(--line); padding: .2rem 0 .2rem .8rem; margin: .4rem 0; }
+.message.subagent { max-width: none; background: transparent; border-left: 2px solid var(--line); border-radius: 4px;
+  padding: .2rem 0 .2rem .8rem; margin: .4rem 0; }
 .subagent-report { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; margin-bottom: .25rem; }
 .subagent-report svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 2; }
