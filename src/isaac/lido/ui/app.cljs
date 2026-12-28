@@ -418,6 +418,19 @@
       (swap! store assoc :started? false :command-turn? false)
       (refresh-crews! (:token @store)))))
 
+;; The stream can deliver text faster than the page can be drawn. Drawing each event on its own
+;; would hold up the keyboard until the page caught up, so streamed events share one drawing per frame.
+(defonce receiving? (atom false))
+
+(defn receive-events!
+  "Apply streamed `lines` to the store; the page shows them on its next frame."
+  [lines]
+  (reset! receiving? true)
+  (try
+    (doseq [line lines]
+      (when (seq line) (stream-event! (js->clj (js/JSON.parse line) :keywordize-keys true))))
+    (finally (reset! receiving? false))))
+
 (defn- read-stream! [reader generation pending]
   (when (= generation @stream-generation)
     (-> (.read reader)
@@ -427,8 +440,7 @@
                    (let [_ (reset! stream-last-chunk-at (.now js/Date))
                          text (str pending (.decode (js/TextDecoder.) (.-value part)))
                          lines (.split text "\n")]
-                     (doseq [line (butlast (array-seq lines))]
-                       (when (seq line) (stream-event! (js->clj (js/JSON.parse line) :keywordize-keys true))))
+                     (receive-events! (butlast (array-seq lines)))
                      (read-stream! reader generation (last (array-seq lines))))))))))
 
 (defn stream-request [token]
@@ -536,11 +548,23 @@
     ;; Measuring at "auto" height can move the text; put it back.
     (set! (.-scrollTop textarea) scroll-top)))
 
+;; Measuring a box makes the browser lay out the whole page again, so a box is measured only when
+;; something that decides its height has changed. Textarea element -> what it was last measured with.
+(defonce fitted (js/WeakMap.))
+
+(defn- fit-inputs [textarea]
+  [(.-value textarea) (.-clientWidth textarea) (max-composer-height textarea)
+   ;; A web font that arrives late changes where lines wrap.
+   (some-> js/document .-fonts .-status)])
+
 (defn- resize-composers!
   "Fit every pane's box to its text, wrapped lines included."
   [el]
   (doseq [textarea (array-seq (.querySelectorAll el ".composer textarea"))]
-    (resize-composer! textarea)))
+    (when (not= (fit-inputs textarea) (.get fitted textarea))
+      (resize-composer! textarea)
+      ;; Read again: a scrollbar that came with the new height narrows the box.
+      (.set fitted textarea (fit-inputs textarea)))))
 
 (def DEFAULT-ICON "/lido/public/icons/isaac-64.png")
 
@@ -596,13 +620,33 @@
         (.setProperty style (str "--" name) color)))
     (reset! applied-colors (keys (:colors state)))))
 
+(defn next-frame!
+  "Call `f` before the browser next paints. A hidden page never paints, so there it's a timer."
+  [f]
+  (if (= "hidden" (.-visibilityState js/document))
+    (js/setTimeout f 0)
+    (js/requestAnimationFrame f)))
+
+(defonce draw-waiting? (atom false))
+
+(defn- draw-now! [el state]
+  (reset! draw-waiting? false)
+  (render! el state))
+
+(defn- draw-next-frame! [el]
+  (when-not @draw-waiting?
+    (reset! draw-waiting? true)
+    ;; Anything drawn in the meantime already showed the streamed events.
+    (next-frame! #(when @draw-waiting? (draw-now! el @store)))))
+
 (defn mount-transcript! [el]
   "Mount an already-loaded page with its normal store watch, without network or timers."
   (reset! mounted-el el)
   (reset! last-scroll-top nil)
   (reset! returning-to-bottom? false)
   (r/set-dispatch! dispatch!)
-  (add-watch store ::render (fn [_ _ _ state] (render! el state)))
+  (add-watch store ::render (fn [_ _ _ state]
+                              (if @receiving? (draw-next-frame! el) (draw-now! el state))))
   (render! el @store))
 
 (defn dispatch!

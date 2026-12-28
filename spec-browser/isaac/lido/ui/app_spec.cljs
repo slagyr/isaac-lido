@@ -6,6 +6,7 @@
             [isaac.lido.browser-harness :as harness]
             [isaac.lido.ui.actions :as actions]
             [isaac.lido.ui.app :as sut]
+            [isaac.lido.ui.markdown :as markdown]
             [isaac.lido.ui.timestamps :as timestamps]
             [isaac.lido.ui.widgets :as widgets]
             [replicant.dom :as r]
@@ -1044,3 +1045,96 @@
         (.click (.querySelector el ".attachment-chip button"))
         (should= nil (.querySelector el ".attachment-chip"))
         (should= true (.-disabled (.querySelector el ".phone-send")))))))
+
+(defn- chatter-line [session text]
+  (js/JSON.stringify (clj->js {:type "chatter" :session session :text text})))
+
+(defn- type! [el text]
+  (let [box (.querySelector el ".composer textarea")]
+    (set! (.-value box) text)
+    (.dispatchEvent box (js/Event. "input" #js {:bubbles true}))))
+
+(describe "keeping up with a busy conversation"
+
+  (before (.replaceState js/history nil "" "/lido")
+          (widgets/clear!)
+          (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :busy? true
+                                   :time-zone "America/Denver" :now 1796679000000
+                                   :messages [{:role :user :text "Is the beacon lit?"}
+                                              {:role :assistant :text "It was lit at dusk."}
+                                              {:role :assistant :text "Checking" :pending? true}])))
+
+  (it "draws a burst of streamed text once, on the next frame"
+    (let [el (js/document.createElement "div")
+          frames (atom [])
+          draws (atom 0)
+          render! sut/render!]
+      (sut/mount-transcript! el)
+      (with-redefs [sut/next-frame! (fn [f] (swap! frames conj f))
+                    sut/render! (fn [el state] (swap! draws inc) (render! el state))]
+        (sut/receive-events! [(chatter-line "lido-beacon" " the") (chatter-line "lido-beacon" " lamp")])
+        (sut/receive-events! [(chatter-line "lido-beacon" " now")])
+        (should= 0 @draws)
+        (should= 1 (count @frames))
+        ((first @frames))
+        (should= 1 @draws)
+        (should-contain "Checking the lamp now" (text-of el ".transcript"))
+        (sut/receive-events! [(chatter-line "lido-beacon" ".")])
+        (should= 2 (count @frames))
+        ((second @frames)))))
+
+  (it "shows typing at once, with any streamed text still waiting for its frame"
+    (let [el (js/document.createElement "div")
+          frames (atom [])
+          draws (atom 0)
+          render! sut/render!]
+      (sut/mount-transcript! el)
+      (with-redefs [sut/next-frame! (fn [f] (swap! frames conj f))
+                    sut/render! (fn [el state] (swap! draws inc) (render! el state))]
+        (sut/receive-events! [(chatter-line "lido-beacon" " the lamp")])
+        (type! el "Thanks")
+        (should= "Thanks" (:draft @sut/store))
+        (should-contain "Checking the lamp" (text-of el ".transcript"))
+        ((first @frames))
+        (should= 1 @draws))))
+
+  (it "formats only the messages that changed"
+    (let [el (js/document.createElement "div")
+          formatted (atom [])
+          render markdown/render]
+      (sut/mount-transcript! el)
+      (with-redefs [markdown/render (fn [text] (swap! formatted conj text) (render text))]
+        (swap! sut/store actions/apply-action [:time/tick] {:value 1796679001000})
+        (type! el "Thanks")
+        (should= [] @formatted)
+        (sut/stream-event! {:type "chatter" :session "lido-beacon" :text " the lamp"})
+        (should= ["Checking the lamp"] @formatted))))
+
+  (it "measures a message box again only when its text or its room changes"
+    (let [el (js/document.createElement "div")
+          measured (atom 0)
+          resize! sut/resize-composer!
+          tick! #(swap! sut/store actions/apply-action [:time/tick] {:value %})]
+      (.appendChild (.-body js/document) el)
+      (try
+        (with-redefs [sut/resize-composer! (fn [box] (swap! measured inc) (resize! box))]
+          (sut/mount-transcript! el)
+          (should= 1 @measured)
+          (tick! 1796679001000)
+          (should= 1 @measured)
+          (type! el "Thanks")
+          (should= 2 @measured)
+          (set! (.. (.querySelector el ".composer textarea") -style -maxWidth) "90px")
+          (tick! 1796679002000)
+          (should= 3 @measured))
+        (finally (.remove el)))))
+
+  (it "still opens and closes a run of tools it has already drawn"
+    (let [el (js/document.createElement "div")]
+      (swap! sut/store assoc :messages [{:role :tool :id "t1" :tool "exec__run" :summary "light lamp" :status "ok" :result "lit"}])
+      (sut/mount-transcript! el)
+      (should= nil (.querySelector el ".tool-calls"))
+      (.click (.querySelector el ".tool-run"))
+      (should-contain "light lamp" (text-of el ".tool-calls"))
+      (.click (.querySelector el ".tool-run"))
+      (should= nil (.querySelector el ".tool-calls")))))

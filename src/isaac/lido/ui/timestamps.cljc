@@ -37,6 +37,11 @@
 (defn local-day [at zone]
   (epoch-day (parts (millis at) zone)))
 
+(defn today
+  "The calendar day `now` (ms) falls on in `zone`, as a number."
+  [now zone]
+  (epoch-day (parts now zone)))
+
 (defn day-text [at now zone]
   (let [date (parts (millis at) zone)
         today (parts now zone)

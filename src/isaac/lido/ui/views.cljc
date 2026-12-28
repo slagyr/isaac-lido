@@ -187,6 +187,22 @@
       (into [:code] (markdown/highlight result "clojure"))
       :else result)))
 
+;; The page redraws on every keystroke, clock tick and streamed word, and formatting a long
+;; conversation takes far longer than a frame. State is immutable, so what was drawn for a
+;; message still holds while its inputs do; an entry goes when its message does.
+#?(:cljs (defonce ^:private drawn (js/WeakMap.)))
+
+(defn- reuse
+  "What `draw` made for `owner` last time when `inputs` haven't changed, else a new drawing."
+  [owner inputs draw]
+  #?(:clj  (draw)
+     :cljs (let [previous (when owner (.get drawn owner))]
+             (if (and previous (= inputs (:inputs previous)))
+               (:view previous)
+               (let [view (draw)]
+                 (when owner (.set drawn owner {:inputs inputs :view view}))
+                 view)))))
+
 (defn- tool-row [{:keys [id tool summary status result open?]}]
   [:li.tool-call {:replicant/key (or id summary) :class (when (= status "error") "failed")}
    [:button.tool-head {:type "button" :on {:click [[:tool/toggle id]]} :aria-expanded (boolean open?)}
@@ -272,9 +288,8 @@
   (mapcat (fn [run] (if (= :tool (keyword (:role (first run)))) [run] (map vector run)))
           (partition-by #(= :tool (keyword (:role %))) messages)))
 
-(defn transcript [{:keys [messages session-crew time-zone now] :as state}]
-  (let [zone (or time-zone "UTC")
-        now (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))]
+(defn- draw-transcript [{:keys [messages session-crew] :as state} zone now today]
+  (let [me-id (get-in state [:me :id])]
     (into [:section.transcript {:tabindex "0" :on {:scroll [[:transcript/scrolled]]
                                               :wheel [[:transcript/wheel]]
                                               :touchstart [[:transcript/touch-start]]
@@ -294,10 +309,20 @@
            (recur (next units)
                   (if (= :user role) (:at message) asked-at)
                   (conj out (if (= :tool role)
-                              (tool-run unit state)
-                              (message-node message session-crew zone now asked-at (:current state)
-                                            (get-in state [:me :id]))))))
+                              (reuse message [unit (:open-runs state)] #(tool-run unit state))
+                              (reuse message [session-crew zone today asked-at (:current state) me-id]
+                                     #(message-node message session-crew zone now asked-at (:current state) me-id))))))
          out)))))
+
+(defn transcript [{:keys [messages time-zone now] :as state}]
+  (let [zone (or time-zone "UTC")
+        now (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))
+        ;; Replies name their day, never how long ago they came, so the clock matters only at midnight.
+        today (timestamps/today now zone)]
+    (reuse messages
+           [zone today (:me state)
+            (select-keys state [:current :session-crew :open-runs :session/before :session/loading? :session/history-loading?])]
+           #(draw-transcript state zone now today))))
 
 (defn- crew-pill [{:keys [new-crew crews picker?]}]
   [:div.crew-choice
