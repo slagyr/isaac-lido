@@ -238,6 +238,10 @@
      [:img {:alt (:name attachment) :data-attachment (attachment-url session-id attachment)}]]
     [:span.message-attachment (:name attachment)]))
 
+(defn- prompt-text [text]
+  (let [parts (markdown/fenced-text text)]
+    (if (every? string? parts) text (into [:div.prompt-text] parts))))
+
 (defn- message-node [{:keys [role text pending?] :as message} session-crew zone now asked-at session-id me-id]
   (cond
     (= :subagent (keyword role))
@@ -257,7 +261,7 @@
            (when (and (= :user (keyword role)) (:sender message)
                       (not (and me-id (= (str me-id) (str (or (:sender-id message) (:sender message)))))))
              [:span.message-sender (:sender message)])
-           (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) text)
+           (if (= :assistant (keyword role)) (into [:div.reply-markdown] (markdown/render text)) (prompt-text text))
            (when (seq (:attachments message))
              [:div.message-attachments (for [attachment (:attachments message)]
                                          (message-attachment session-id attachment))])

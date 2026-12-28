@@ -211,6 +211,10 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .reply-markdown > :first-child { margin-top: 0; }
 .reply-markdown > :last-child { margin-bottom: 0; }
 .reply-markdown pre { max-width: 100%; overflow: auto; padding: .6rem; margin: 0; border-radius: .5rem; background: var(--code-bg); }
+.prompt-text pre { max-width: 100%; overflow: auto; padding: .6rem; margin: 0; border-radius: .5rem; background: var(--code-bg); }
+.prompt-text .code-block { margin: .4rem 0; }
+.prompt-text > .code-block:first-child { margin-top: 0; }
+.prompt-text > .code-block:last-child { margin-bottom: 0; }
 .reply-markdown code:not(pre code) { color: var(--md-code); }
 .reply-markdown h1 { color: var(--md-heading); }
 .reply-markdown h2 { color: color-mix(in srgb, var(--md-heading) 85%, var(--ink)); }

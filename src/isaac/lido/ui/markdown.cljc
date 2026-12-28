@@ -186,3 +186,36 @@
               (recur tail (conj flush (into [:blockquote] (inline (str/join " " (map #(subs % 2) items))))) []))
             (str/blank? line) (recur (rest lines) flush [])
             :else (recur (rest lines) result (conj paragraph-lines line))))))))
+
+(defn- fence-content
+  "Code block for what's between two fences; a lone first word is the language."
+  [content]
+  (let [[_ language code] (re-matches #"([\w+#.-]*)[ \t]*\r?\n([\s\S]*)" content)]
+    (code-block (str/replace (or code content) #"\r?\n[ \t]*$" "") (or language ""))))
+
+(defn fenced-text
+  "The reader's own words, as typed, with only their ``` fences turned into code blocks.
+   A fence nobody closed runs to the end, but only when it starts a line."
+  [text]
+  (let [text (or text "")]
+    (loop [from 0 search 0 parts []]
+      (let [open (str/index-of text "```" search)
+            before (when open (subs text from open))
+            close (when open (str/index-of text "```" (+ open 3)))
+            starts-line? (when open (re-find #"(?:^|\n)[ \t]*$" (subs text 0 open)))
+            content (when (or close starts-line?) (subs text (+ open 3) (or close (count text))))]
+        (cond
+          (nil? content)
+          (let [tail (subs text from)]
+            (if (and (seq parts) (str/blank? tail)) parts (conj parts tail)))
+
+          (str/blank? content)
+          (if close (recur from (+ close 3) parts) (conj parts (subs text from)))
+
+          :else
+          (let [parts (cond-> parts (not (str/blank? before)) (conj (str/trimr before)))
+                parts (conj parts (fence-content content))
+                ;; The block already breaks the line; don't show the typed break as a gap.
+                tail (if close (str/replace (subs text (+ close 3)) #"^(?:[ \t]*\r?\n)+|^[ \t]+" "") "")
+                next-from (- (count text) (count tail))]
+            (if (str/blank? tail) parts (recur next-from next-from parts))))))))

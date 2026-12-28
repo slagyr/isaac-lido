@@ -128,3 +128,35 @@
       (should (some #(and (vector? %) (= :span.tok-string (first %))
                           (= "\"\"\"\n    first\n    second\n  \"\"\"" (second %))) result))
       (should= source (apply str (map #(if (vector? %) (second %) %) result))))))
+
+(defn- code-text [node]
+  (when (tag? :pre node)
+    (apply str (filter string? (nodes (last node))))))
+
+(defn- parts
+  "Each part of a prompt: plain text as is, a code block as [:code its-text]."
+  [text]
+  (mapv #(if (string? %) % [:code (code-text %)]) (sut/fenced-text text)))
+
+(describe "code fences in the reader's own words"
+  (it "leaves text without a fence exactly as typed"
+    (should= ["## plain\n  *kept*  \n"] (sut/fenced-text "## plain\n  *kept*  \n"))
+    (should= [""] (sut/fenced-text nil)))
+  (it "shows a fence as a code block between the words around it"
+    (should= ["Run this:" [:code "bb lantern\n\n  --pier north"] "Then *wait*."]
+             (parts "Run this:\n```\nbb lantern\n\n  --pier north\n```\nThen *wait*.")))
+  (it "shows every fence"
+    (should= [[:code "one"] "and" [:code "two"]] (parts "```\none\n```\nand\n```\ntwo\n```")))
+  (it "colors by the fence's language and leaves the language out of the code"
+    (let [result (sut/fenced-text "```clojure\n(def crop {:peas 3})\n```")]
+      (should= "(def crop {:peas 3})" (code-text (first result)))
+      (should (tag? :span.tok-keyword result))))
+  (it "takes a fence that opens or closes on a line with code"
+    (should= ["Try" [:code "bb lantern"] "now"] (parts "Try ```bb lantern``` now"))
+    (should= [[:code "(light\n  :beacon)"]] (parts "```(light\n  :beacon)```")))
+  (it "runs a fence nobody closed to the end, but only when it starts a line"
+    (should= ["Log:" [:code "lit\nsteady"]] (parts "Log:\n```\nlit\nsteady"))
+    (should= ["I type ``` in my prompt"] (sut/fenced-text "I type ``` in my prompt")))
+  (it "leaves an empty fence as typed"
+    (should= ["```"] (sut/fenced-text "```"))
+    (should= ["``````"] (sut/fenced-text "``````"))))

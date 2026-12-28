@@ -144,6 +144,13 @@
       (should (find-first :h2 tree))
       (should-contain "## plain" (texts tree))))
 
+  (it "shows a code fence in the user's own words as a code block and nothing else formatted"
+    (let [tree (sut/transcript {:messages [{:role :user :text "## plain\n```\n(plant :beets)\n```"}]})]
+      (should= "(plant :beets)" (apply str (texts (find-first :pre tree))))
+      (should= "Copy code" (get-in (find-first :button.copy-code tree) [1 :aria-label]))
+      (should-not (find-first :h2 tree))
+      (should-contain "## plain" (texts tree))))
+
   (it "colors opened read results but keeps errors coral"
     (let [tree (sut/transcript {:open-runs #{"call-1" "1"} :messages [{:role :tool :id "1" :tool "fs__read" :status "ok"
                                             :result "(plant :beets)" :open? true}
