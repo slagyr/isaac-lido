@@ -869,6 +869,39 @@
           (should= ["" "Only here"] (mapv #(or (:draft %) "") (:panes @sut/store)))
           (should= "" (.-value (first (array-seq (.querySelectorAll el ".composer textarea"))))))
         (finally (.remove el)))))
+  (it "grows every pane's box for wrapped lines, up to half its pane, and keeps its place when capped"
+    (.replaceState js/history nil "" "/lido")
+    (reset! sut/store (assoc actions/initial-state :token "phone-secret"))
+    (let [el (js/document.createElement "div")
+          boxes (fn [] (vec (array-seq (.querySelectorAll el ".composer textarea"))))
+          type! (fn [index text]
+                  (let [box (nth (boxes) index)]
+                    (.focus box)
+                    (set! (.-value box) text)
+                    (.dispatchEvent box (js/Event. "input" #js {:bubbles true}))))]
+      (.appendChild (.-body js/document) el)
+      (try
+        (with-redefs [sut/open-session! (fn [_ _] nil)]
+          (sut/mount-transcript! el)
+          (sut/dispatch! {} [[:route/changed "/lido/sessions/lido-beacon?panes=lido-beacon,harbor&layout=2"]]))
+        (doseq [pane (array-seq (.querySelectorAll el ".split-grid > .pane"))]
+          (set! (.. pane -style -height) "300px")
+          (set! (.. pane -style -width) "320px"))
+        (type! 1 "Lit")
+        (let [one-line (.-clientHeight (nth (boxes) 1))]
+          (type! 1 (str/join " " (repeat 14 "Beacon")))
+          (let [box (nth (boxes) 1)]
+            (should= 1 (.-rows box))
+            (should (< one-line (.-clientHeight box)))
+            (should= (.-scrollHeight box) (.-clientHeight box))))
+        (type! 1 (str/join " " (repeat 300 "Beacon")))
+        (let [box (nth (boxes) 1)]
+          (should= 150 (.-offsetHeight box))
+          (should= "auto" (.. box -style -overflowY))
+          (set! (.-scrollTop box) 200)
+          (swap! sut/store actions/apply-action [:time/tick] {:value 1})
+          (should= 200 (.-scrollTop (nth (boxes) 1))))
+        (finally (.remove el)))))
   (it "shows each pane loading, then opens every pane at its newest message"
     (.replaceState js/history nil "" "/lido")
     (reset! sut/store (assoc actions/initial-state :token "phone-secret"))

@@ -519,13 +519,28 @@
                   (reset! last-scroll-top (.-scrollTop transcript)))
                 (reset! history-request false)))))))
 
-(defn- resize-composer! [el]
-  (when-let [textarea (.querySelector el ".composer textarea")]
-    (set! (.. textarea -style -height) "auto")
-    (set! (.. textarea -style -height) (str (min (.-scrollHeight textarea)
-                                                 (* 0.4 (.-innerHeight js/window))) "px"))
-    (set! (.. textarea -style -overflowY)
-          (if (> (.-scrollHeight textarea) (.-clientHeight textarea)) "auto" "hidden"))))
+(defn- max-composer-height
+  "Up to 40% of the window, but never more than half the pane the box is in."
+  [textarea]
+  (let [window-cap (* 0.4 (.-innerHeight js/window))
+        pane (.closest textarea ".pane")]
+    (if pane (min window-cap (* 0.5 (.-clientHeight pane))) window-cap)))
+
+(defn- resize-composer! [textarea]
+  (let [style (.-style textarea)
+        scroll-top (.-scrollTop textarea)]
+    (set! (.-height style) "auto")
+    (set! (.-height style) (str (min (.-scrollHeight textarea) (max-composer-height textarea)) "px"))
+    (set! (.-overflowY style)
+          (if (> (.-scrollHeight textarea) (.-clientHeight textarea)) "auto" "hidden"))
+    ;; Measuring at "auto" height can move the text; put it back.
+    (set! (.-scrollTop textarea) scroll-top)))
+
+(defn- resize-composers!
+  "Fit every pane's box to its text, wrapped lines included."
+  [el]
+  (doseq [textarea (array-seq (.querySelectorAll el ".composer textarea"))]
+    (resize-composer! textarea)))
 
 (def DEFAULT-ICON "/lido/public/icons/isaac-64.png")
 
@@ -552,10 +567,11 @@
 (defn render! [el state]
   (let [before (mapv at-bottom? (pane-transcripts el))]
     (r/render el (views/page state (widgets/render-all state)))
+    ;; Before scrolling: a taller box leaves its transcript less room.
+    (resize-composers! el)
     (scroll-other-panes! el state before))
   (load-attachment-images! el state)
   (when-not (:token state) (offer-google!))
-  (resize-composer! el)
   (when (and (:transcript/pinned? state) (transcript-el el))
     (scroll-bottom! el))
   (set! (.-title js/document)
