@@ -6,6 +6,7 @@
             [clojure.string :as str]
             [ring.util.codec :as codec]
             [isaac.agent.api :as agent]
+            [isaac.agent.bridge.cancellation :as cancellation]
             [isaac.agent.slash.registry :as slash]
             [isaac.agent.session.store.spi :as store]
             [isaac.agent.session.store.impl-common :as store-path]
@@ -341,6 +342,21 @@
                                                             (seq attachments) (assoc :attachments attachments)))))
                     (json-response 202 {:session id})))))))
 
+(defn cancel-handler
+  "Stops the session's running turn, as `isaac sessions cancel` does: the marker is the durable
+   signal, and the turn is interrupted too because Lido shares its process. Messages waiting
+   behind it keep their turns, and with nothing running nothing is left for a later turn."
+  [request]
+  (let [id (get-in request [:route-params :id])
+        session-store (store/registered-store)]
+    (if-not (= id (:id (store/get-session session-store id)))
+      (json-response 404 {:error "session not found"})
+      (let [running? (store/running-turn? session-store id)]
+        (when running?
+          (store/request-cancel! session-store id)
+          (cancellation/cancel! id))
+        (json-response 200 {:cancelled running?})))))
+
 (defonce ^:private heartbeat-executor (Executors/newSingleThreadScheduledExecutor
                                        (reify java.util.concurrent.ThreadFactory
                                          (newThread [_ task] (doto (Thread. task "lido-heartbeat") (.setDaemon true))))))
@@ -371,6 +387,7 @@
 (defn api-upload-attachment-handler [request] (api-handler upload-attachment-handler request))
 (defn api-attachment-handler [request] (api-handler attachment-handler request))
 (defn api-message-handler [request] (api-handler message-handler request))
+(defn api-cancel-handler [request] (api-handler cancel-handler request))
 (defn api-commands-handler [request] (api-handler commands-handler request))
 (defn api-session-commands-handler [request] (api-handler session-commands-handler request))
 (defn api-list-sessions-handler [request] (api-handler list-sessions-handler request))

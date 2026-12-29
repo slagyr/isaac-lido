@@ -10,6 +10,16 @@
             (assoc message :status status :result result :open? (= "error" status))
             message)) messages))
 
+(defn- settle-unfinished
+  "Once no turn runs, a tool with no result never gets one: its turn was stopped or cut off."
+  [state]
+  (if (:busy? state)
+    state
+    (update state :messages (fn [messages]
+                              (mapv #(if (and (= :tool (keyword (:role %))) (nil? (:status %)))
+                                       (assoc % :status "unfinished") %)
+                                    messages)))))
+
 (defn- toggle-tool [messages id]
   (mapv (fn [message]
           (if (and (= :tool (keyword (:role message))) (= id (:id message)))
@@ -142,7 +152,7 @@
                   (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) (cond-> {:role :assistant :text text} at (assoc :at at))))))
                   (-> (settle-chatter state) (assoc :ack nil) (update :messages conj (cond-> {:role :assistant :text text} at (assoc :at at)))))
       "error" (update (settle-chatter state) :messages conj (cond-> {:role :error :text text} at (assoc :at at)))
-      "turn-end" (cond-> (assoc (settle-chatter state) :busy? false)
+      "turn-end" (cond-> (settle-unfinished (assoc (settle-chatter state) :busy? false))
                    model (assoc :last-model model)
                    (and model (= :assistant (:role (last (:messages state)))))
                    (update :messages (fn [messages]
@@ -177,7 +187,8 @@
    :session-title :session-label :session-crew :session/not-found :session/before
    :session/history-loading? :session/loading? :transcript/pinned? :transcript/new-messages?
    :title-editing? :title-draft :open-runs :subagents :queued :awaiting-start? :new-session? :new-crew :picker? :command-menu-index
-   :command-menu-closed?])
+   ;; :asked after the first Escape, :sent once the turn has been told to stop.
+   :command-menu-closed? :stopping])
 
 (defn- pane [state] (select-keys state PANE-KEYS))
 (defn- show-pane [state index]
@@ -261,7 +272,43 @@
                    (assoc :layout-menu? false))
         (show-pane (assoc state :panes panes :layout layout :layout-menu? false) index))))
 
-(defn apply-focused-action
+(defn working?
+  "Does the open session show its crew at work? A slash command runs without the working line."
+  [state]
+  (boolean (and (:busy? state) (not (str/starts-with? (or (:last-sent state) "") "/")))))
+
+(defn escape-action
+  "What Escape does now: close whatever is open, else ask about the running turn, else stop it."
+  [state]
+  (cond
+    (:settings-open? state) [:settings/close]
+    (:user-menu-open? state) [:user-menu/close]
+    (:search-open? state) [:search/close]
+    (:layout-menu? state) [:layout-menu/close]
+    (seq (command-matches state)) [:command/close]
+    (:title-editing? state) [:title/cancel]
+    (not (and (working? state) (:current state))) nil
+    (= :asked (:stopping state)) [:turn/stop (:current state)]
+    (nil? (:stopping state)) [:stop/ask]))
+
+(defn stop-asked? [state]
+  (boolean (some #(= :asked (:stopping %)) (or (:panes state) [state]))))
+
+(defn stops-sent
+  "The sessions whose running turn has been told to stop."
+  [state]
+  (into #{} (comp (filter #(= :sent (:stopping %))) (keep :current)) (or (:panes state) [state])))
+
+(defn- withdraw-stop [pane]
+  (if (= :asked (:stopping pane)) (dissoc pane :stopping) pane))
+
+(defn- in-session
+  "Applies `f` to the pane showing session `id`, focused or not."
+  [state id f]
+  (cond-> (if (= id (:current state)) (f state) state)
+    (:panes state) (update :panes (fn [panes] (mapv #(if (= id (:current %)) (f %) %) panes)))))
+
+(defn- focused-action
   "Next state for `action` (a vector like [:draft/set]). `event` carries what
    the dispatcher read off the DOM event, e.g. {:value \"…\"}."
   [state [action & _args] {:keys [value]}]
@@ -271,7 +318,8 @@
                        (= :session/new (first destination)) (assoc :route-crew (second destination))))
     :session/not-found (if (or (= (:current state) (or (first _args) value)) (nil? (:current state)))
                          (assoc state :current nil :session/not-found (or (first _args) value) :messages [] :session/loading? false) state)
-    :draft/set (assoc state :draft (or value "") :command-menu-closed? false :command-menu-index 0)
+    :stop/ask (assoc state :stopping :asked)
+    :draft/set (assoc (withdraw-stop state) :draft (or value "") :command-menu-closed? false :command-menu-index 0)
     :commands/loaded (assoc-in state [:commands (or (:current state) (:new-crew state))] (:commands value))
     :command/close (assoc state :command-menu-closed? true :command-menu-index nil)
     :command/move (let [matches (command-matches state)]
@@ -367,10 +415,13 @@
                                 (update :messages #(into (vec (:messages value)) %))
                                 (assoc :session/before (:before value) :session/history-loading? false))
     :session/history-failed (assoc state :session/history-loading? false)
-    :session/loaded (assoc (unqueue-arrived state (:messages value)) :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
+    :session/loaded (settle-unfinished
+                     (assoc (unqueue-arrived state (:messages value)) :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
                            :session/history-loading? false :session/loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
-                           :open-crew (:crew value))
+                           :open-crew (:crew value)
+                           ;; A turn still running here was started after the stop, or outlived it.
+                           :stopping (when (= :asked (:stopping state)) :asked)))
     :session/created (-> state (assoc :open-crew (:crew value)) (update :sessions #(into [value] %))
                          (assoc :current (:id value) :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                                 ;; keep the first message, sent before the session existed
@@ -401,12 +452,23 @@
                                           "That token was refused.") :me nil)
     state))
 
+(defn apply-focused-action
+  "focused-action, keeping a question or a stop only while its turn runs."
+  [state action event]
+  (let [state (focused-action state action event)]
+    (if (and (:stopping state) (:busy? state)) state (dissoc state :stopping))))
 
 (defn apply-action [state [action & args :as command] event]
   (let [state (if (:panes state) (save-pane state) state)
         panes (:panes state)
         focused (or (:focused state) 0)]
     (case action
+      :escape/press (if-let [action (escape-action state)] (apply-action state action event) state)
+      :turn/stop (in-session state (or (first args) (:current state))
+                             #(if (and (:current %) (working? %)) (assoc % :stopping :sent) %))
+      :stop/failed (in-session state (first args) #(dissoc % :stopping))
+      :stop/withdraw (cond-> (withdraw-stop state)
+                       panes (update :panes (partial mapv withdraw-stop)))
       :route/changed (restore-grid state (or (first args) (:value event) "/lido"))
       :layout-menu/toggle (update state :layout-menu? not)
       :layout-menu/close (assoc state :layout-menu? false)

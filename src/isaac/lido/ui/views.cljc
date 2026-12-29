@@ -175,7 +175,7 @@
         :else "◇"))
 
 (defn- tool-output [tool status result]
-  (let [result (or result "Still working…")]
+  (let [result (or result (if (= status "unfinished") "This tool didn't finish." "Still working…"))]
     (cond
       (= status "error") result
       (str/includes? (or tool "") "fs__edit")
@@ -210,6 +210,7 @@
     (case status
       "ok" [:span.tool-ok {:aria-label "Succeeded"} "✓"]
       "error" [:span.tool-error {:aria-label "Failed"} "✗"]
+      "unfinished" [:span.tool-unfinished {:aria-label "Didn't finish"} "–"]
       [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
    (when open? [:div.tool-result.code-block
                 [:button.copy-code {:type "button" :aria-label "Copy code" :on {:click [[:code/copy]]}}
@@ -443,15 +444,22 @@
 
 (defn- thinking
   "While the crew works: \"<Crew> is working\" and how long the turn has run,
-   counting up each second. The crew's ack shows once, in the conversation, not here."
-  [{:keys [now turn-started-at] :as state}]
+   counting up each second. The crew's ack shows once, in the conversation, not here.
+   Stop ends the turn; so does Escape twice, and the first one asks here."
+  [{:keys [now turn-started-at stopping current] :as state}]
   (let [crew (or (:session-crew state) (:new-crew state) "The crew")
         elapsed (when (and now turn-started-at) (timestamps/duration-text (- now turn-started-at)))]
-    [:div.thinking {:style {:color (crew-color crew)} :role "status"}
+    [:div.thinking {:style {:color (crew-color crew)}}
      [:span.dots {:aria-hidden "true"} [:i] [:i] [:i]]
-     [:span.status-text
-      [:span.status-crew (str (str/capitalize crew) " is working")]
-      (when elapsed [:span.status-elapsed " · " elapsed])]]))
+     [:span.status-text {:role "status"}
+      [:span.status-crew (case stopping
+                           :asked "Press Escape again to cancel the turn."
+                           :sent "Stopping…"
+                           (str (str/capitalize crew) " is working"))]
+      (when elapsed [:span.status-elapsed " · " elapsed])]
+     (when (and current (not= :sent stopping))
+       [:button.stop-turn {:type "button" :aria-label (str "Stop " (str/capitalize crew)) :title "Stop this turn"
+                           :on {:click [[:turn/stop current]]}} "Stop"])]))
 
 (defn- settings-sheet [state]
   [:div.settings-backdrop {:on {:click [[:settings/close]]}}
@@ -540,7 +548,7 @@
             :else (home state))
       (when (:transcript/new-messages? state)
         [:button.new-messages {:type "button" :on {:click [[:transcript/jump-to-bottom]]}} "↓ New messages"])
-      (when (and (:busy? state) (not (str/starts-with? (or (:last-sent state) "") "/"))) (thinking state))
+      (when (actions/working? state) (thinking state))
       (when-not (:session/not-found state) (composer state))])
      (widget-panel widgets)
      (when-let [flash (:flash state)]

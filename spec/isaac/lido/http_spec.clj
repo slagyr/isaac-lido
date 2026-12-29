@@ -5,6 +5,7 @@
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
             [isaac.agent.api :as agent]
+            [isaac.agent.bridge.cancellation :as cancellation]
             [isaac.agent.session.store.spi :as store]
             [isaac.lido.http :as sut]
             [isaac.lido.sessions :as sessions]
@@ -361,3 +362,26 @@
           (should= [{:path (str root "/sessions/cordelia/beacon/attachments/" id "-lamp.png")
                      :name "lamp.png" :media-type "image/png" :bytes 1}]
                    (:attachments (deref dispatched 1000 nil))))))))
+
+(describe "Lido stopping a turn"
+  (it "stamps the turn and interrupts it, only when one is running"
+    (let [calls (atom [])
+          running (atom true)
+          stop! #(sut/cancel-handler {:route-params {:id "beacon"} :body "{}"})]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    store/running-turn? (fn [_ _] @running)
+                    store/request-cancel! (fn [_ id] (swap! calls conj [:stamp id]) true)
+                    cancellation/cancel! (fn [id] (swap! calls conj [:interrupt id]) true)]
+        (let [response (stop!)]
+          (should= 200 (:status response))
+          (should= {"cancelled" true} (json/parse-string (:body response)))
+          (should= [[:stamp "beacon"] [:interrupt "beacon"]] @calls))
+        (reset! running false)
+        (should= {"cancelled" false} (json/parse-string (:body (stop!))))
+        (should= 2 (count @calls)))))
+
+  (it "answers 404 for a session that does not exist"
+    (with-redefs [store/registered-store (fn [] :sessions)
+                  store/get-session (fn [_ _] nil)]
+      (should= 404 (:status (sut/cancel-handler {:route-params {:id "missing"} :body "{}"}))))))

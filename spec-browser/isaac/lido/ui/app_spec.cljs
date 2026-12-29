@@ -1138,3 +1138,118 @@
       (should-contain "light lamp" (text-of el ".tool-calls"))
       (.click (.querySelector el ".tool-run"))
       (should= nil (.querySelector el ".tool-calls")))))
+
+(defn- key! [target key & [options]]
+  (.dispatchEvent target (js/KeyboardEvent. "keydown" (clj->js (merge {:key key :bubbles true :cancelable true} options)))))
+
+(defn- with-requests
+  "Runs `f` with Lido's requests recorded and answered with `response`."
+  [response f]
+  (let [requests (atom [])]
+    (with-redefs [sut/request-json (fn [path options]
+                                     (swap! requests conj [(or (aget options "method") "GET") path])
+                                     (immediate-response response))]
+      (f requests))))
+
+(defn- answered [value] #js {:ok true :status 200 :json (fn [] (clj->js value))})
+
+(describe "stopping the running turn"
+
+  (before (.replaceState js/history nil "" "/lido")
+          (widgets/clear!)
+          (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon"
+                                   :session-crew "cordelia" :busy? true)))
+
+  (it "asks on Escape, takes it back on another key or a click, and stops on Escape twice"
+    (with-requests (answered {:cancelled true})
+      (fn [requests]
+        (let [el (js/document.createElement "div")
+              line #(text-of el ".status-crew")
+              asking "Press Escape again to cancel the turn."]
+          (.appendChild (.-body js/document) el)
+          (try
+            (sut/mount-transcript! el)
+            (let [box (.querySelector el ".composer textarea")]
+              (key! box "Escape")
+              (should= asking (line))
+              (key! box "a")
+              (should= "Cordelia is working" (line))
+              (key! box "Escape")
+              (.click (.querySelector el ".transcript"))
+              (should= "Cordelia is working" (line))
+              (key! box "Escape")
+              (key! box "Escape" {:repeat true})
+              (should= asking (line))
+              (should= [] @requests)
+              (key! box "Escape")
+              (should= "Stopping…" (line))
+              (should= nil (.querySelector el ".stop-turn"))
+              (should= [["POST" "/lido/api/sessions/lido-beacon/cancel"]] @requests)
+              (key! box "Escape")
+              (should= 1 (count @requests))
+              (sut/stream-event! {:type "turn-end" :session "lido-beacon"})
+              (should= nil (.querySelector el ".thinking")))
+            (finally (.remove el)))))))
+
+  (it "closes the slash-command menu on the first Escape without asking"
+    (with-requests (answered {:cancelled true})
+      (fn [_]
+        (let [el (js/document.createElement "div")]
+          (.appendChild (.-body js/document) el)
+          (try
+            (swap! sut/store assoc :commands {"lido-beacon" [{:name "status" :description "Status"}]})
+            (sut/mount-transcript! el)
+            (type! el "/st")
+            (key! (.querySelector el ".composer textarea") "Escape")
+            (should= true (:command-menu-closed? @sut/store))
+            (should= "Cordelia is working" (text-of el ".status-crew"))
+            (finally (.remove el)))))))
+
+  (it "stops with one press of Stop"
+    (with-requests (answered {:cancelled true})
+      (fn [requests]
+        (let [el (js/document.createElement "div")]
+          (.appendChild (.-body js/document) el)
+          (try
+            (sut/mount-transcript! el)
+            (.click (.querySelector el ".stop-turn"))
+            (should= "Stopping…" (text-of el ".status-crew"))
+            (should= [["POST" "/lido/api/sessions/lido-beacon/cancel"]] @requests)
+            (finally (.remove el)))))))
+
+  (it "goes back to working when nothing was stopped"
+    (with-requests (answered {:cancelled false})
+      (fn [requests]
+        (let [el (js/document.createElement "div")]
+          (sut/mount-transcript! el)
+          (.click (.querySelector el ".stop-turn"))
+          (should= 1 (count @requests))
+          (should= "Cordelia is working" (text-of el ".status-crew"))))))
+
+  (it "says so and goes back to working when the server doesn't answer"
+    (let [failing (fn [_ _] (let [chain #js {}]
+                              (aset chain "then" (fn [_] chain))
+                              (aset chain "catch" (fn [callback] (callback (js/Error. "gone")) chain))
+                              chain))
+          el (js/document.createElement "div")]
+      (with-redefs [sut/request-json failing]
+        (sut/mount-transcript! el)
+        (.click (.querySelector el ".stop-turn"))
+        (should= "Cordelia is working" (text-of el ".status-crew"))
+        (should-contain "Not stopped" (text-of el ".flash")))))
+
+  (it "stops the pane whose Stop was pressed, not the focused one"
+    (reset! sut/store (reduce #(actions/apply-action %1 %2 {})
+                              (assoc actions/initial-state :token "phone-secret" :current "p0" :session-crew "cordelia")
+                              [[:layout/set "2"] [:pane/focus 1] [:session/open "p1"] [:pane/focus 0]]))
+    (with-requests (answered {:cancelled true})
+      (fn [requests]
+        (let [el (js/document.createElement "div")]
+          (.appendChild (.-body js/document) el)
+          (try
+            (sut/mount-transcript! el)
+            (doseq [id ["p0" "p1"]] (sut/stream-event! {:type "turn-start" :session id}))
+            (.click (aget (.querySelectorAll el ".stop-turn") 1))
+            (should= [["POST" "/lido/api/sessions/p1/cancel"]] (filterv #(= "POST" (first %)) @requests))
+            (should= [nil :sent] (mapv :stopping (:panes @sut/store)))
+            (finally (.remove el))))))))

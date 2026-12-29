@@ -709,3 +709,80 @@
   (it "removes a file from the composer"
     (let [state (assoc sut/initial-state :attachments [{:local-id "a"} {:local-id "b"}])]
       (should= [{:local-id "b"}] (:attachments (sut/apply-action state [:attachment/remove "a"] {}))))))
+
+(defn- press [state & actions]
+  (reduce #(sut/apply-action %1 %2 {}) state actions))
+
+(defn- running-panes
+  "Three panes, p0 focused, with turns running in p0 and p1."
+  []
+  (reduce (fn [state id] (sut/apply-action state [:stream/event] {:value {:type "turn-start" :session id}}))
+          (press (assoc sut/initial-state :token "t" :current "p0")
+                 [:layout/set "3"] [:pane/focus 1] [:session/open "p1"] [:pane/focus 2] [:session/open "p2"] [:pane/focus 0])
+          ["p0" "p1"]))
+
+(describe "stopping the running turn"
+  (it "asks on the first Escape and stops on the second"
+    (let [asked (press (working) [:escape/press])]
+      (should= :asked (:stopping asked))
+      (should= #{} (sut/stops-sent asked))
+      (should= :sent (:stopping (press asked [:escape/press])))
+      (should= #{"beacon"} (sut/stops-sent (press asked [:escape/press])))))
+  (it "does nothing on Escape with no turn running"
+    (let [idle (assoc sut/initial-state :token "t" :current "beacon")]
+      (should= idle (press idle [:escape/press]))))
+  (it "does nothing on Escape while a slash command runs, which shows no working line"
+    (let [state (press (assoc sut/initial-state :token "t" :current "beacon" :draft "/status") [:message/send])]
+      (should= state (press state [:escape/press]))))
+  (it "does nothing more on Escape once the stop is sent"
+    (let [stopping (press (working) [:turn/stop])]
+      (should= stopping (press stopping [:escape/press]))))
+  (it "takes the question back, but not a stop already sent"
+    (should= nil (:stopping (press (working) [:escape/press] [:stop/withdraw])))
+    (should= :sent (:stopping (press (working) [:turn/stop] [:stop/withdraw]))))
+  (it "keeps the question while the turn streams and the clock ticks"
+    (let [state (-> (press (working) [:escape/press]) (turn "turn-start")
+                    (sut/apply-action [:stream/event] {:value {:type "chatter" :session "beacon" :text "Lit"}})
+                    (sut/apply-action [:time/tick] {:value 1000}))]
+      (should= :asked (:stopping state))))
+  (it "is over when the turn ends, so the next turn starts clean"
+    (let [state (-> (queued) (press [:turn/stop]) (turn "turn-end") (turn "turn-start"))]
+      (should= true (:busy? state))
+      (should= nil (:stopping state))))
+  (it "goes back to working when the server stopped nothing"
+    (should= nil (:stopping (press (working) [:turn/stop] [:stop/failed "beacon"]))))
+  (it "goes back to working when a reload finds a turn still running"
+    (let [state (sut/apply-action (press (working) [:turn/stop]) [:session/pane-loaded "beacon"]
+                                  {:value {:id "beacon" :crew "cordelia" :busy true :messages []}})]
+      (should= true (:busy? state))
+      (should= nil (:stopping state))))
+  (it "closes each open panel before it asks"
+    (doseq [open [{:settings-open? true} {:user-menu-open? true} {:search-open? true} {:layout-menu? true}
+                  {:title-editing? true} {:draft "/st" :command-menu-closed? false :commands {"beacon" [{:name "status"}]}}]]
+      (let [closed (press (merge (working) open) [:escape/press])]
+        (should= nil (:stopping closed))
+        (should= :asked (:stopping (press closed [:escape/press]))))))
+  (it "asks only about the focused pane"
+    (let [state (press (running-panes) [:escape/press])]
+      (should= [:asked nil nil] (mapv :stopping (:panes state)))))
+  (it "stops the pane whose button was pressed, focused or not"
+    (let [state (press (running-panes) [:turn/stop "p1"])]
+      (should= [nil :sent nil] (mapv :stopping (:panes state)))
+      (should= #{"p1"} (sut/stops-sent state))
+      (should= "p0" (:current state))
+      (should= [nil nil nil] (mapv :stopping (:panes (press state [:stop/failed "p1"]))))))
+  (it "takes the question back when another pane gets the focus"
+    (let [state (press (running-panes) [:escape/press] [:pane/focus 1] [:stop/withdraw])]
+      (should= [nil nil nil] (mapv :stopping (:panes state))))))
+
+(describe "tools a stopped turn left unfinished"
+  (it "stop spinning when the turn ends"
+    (let [state (-> (working) (turn "turn-start")
+                    (sut/apply-action [:stream/event] {:value {:type "tool-call" :session "beacon" :id "a" :tool "exec__run"}}))]
+      (should= nil (:status (last (:messages state))))
+      (should= "unfinished" (:status (last (:messages (turn state "turn-end")))))))
+  (it "do not spin when the conversation is opened again"
+    (let [loaded #(:status (first (:messages (sut/apply-action (assoc sut/initial-state :current "beacon") [:session/loaded]
+                                                               {:value {:busy % :messages [{:role "tool" :id "a" :tool "exec__run"}]}}))))]
+      (should= "unfinished" (loaded false))
+      (should= nil (loaded true)))))

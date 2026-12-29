@@ -1,4 +1,3 @@
-@wip
 Feature: Stopping a running turn from Lido
   A reader can stop the turn running in the session they are looking at:
   press Escape twice, or press Stop on the working line. The first Escape

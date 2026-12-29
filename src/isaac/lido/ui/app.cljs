@@ -378,6 +378,15 @@
                      (flash! "Not sent: Isaac didn't answer. Your message is back in the composer." 6000))}
         (fn [_] nil)))
 
+(defn- stop-turn! [token id]
+  (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/cancel")
+        {:method "POST" :headers {"Content-Type" "application/json"} :body "{}"
+         :on-error (fn [_]
+                     (swap! store actions/apply-action [:stop/failed id] {})
+                     (flash! "Not stopped: Isaac didn't answer. The turn is still running." 6000))}
+        ;; Nothing was running there. If the turn just ended, its turn-end says so.
+        #(when-not (:cancelled %) (swap! store actions/apply-action [:stop/failed id] {}))))
+
 (defonce stream-generation (atom 0))
 (defonce stream-retry (atom nil))
 (defonce stream-reader (atom nil))
@@ -715,8 +724,8 @@
             (.then (fn [blob] (.open js/window (js/URL.createObjectURL blob) "_blank"))))))
     (when (and title-key? dom-event)
       (cond
-        (= key "Escape") (do (.preventDefault dom-event)
-                             (when (= :title/key action-name) (dispatch! {} [[:title/cancel]])))
+        (and (= :title/key action-name) (= key "Escape")) (do (.preventDefault dom-event)
+                                                               (dispatch! {} [[:title/cancel]]))
         ;; Space opens the editor from the label; inside the editor it's just a space.
         (and (= :title/activate action-name) (#{"Enter" " "} key)) (do (.preventDefault dom-event)
                                                                         (dispatch! {} [[:title/edit]]))
@@ -741,7 +750,9 @@
                   (#{:attachment/pick :attachment/paste :attachment/drop :attachment/dragover} action-name)
                   (#{:transcript/wheel :transcript/touch-start :transcript/touch-move :transcript/key} action-name))
     (doseq [action handler-data]
-      (let [route-action (if (= :route/changed (first action))
+      (let [;; As the action it stands for, so closing a panel also restores the focus.
+            action (or (when (= :escape/press (first action)) (actions/escape-action @store)) action)
+            route-action (if (= :route/changed (first action))
                            (actions/route (first (str/split (second action) #"\?"))) action)
             before @store
             scroll? (= :transcript/scrolled (first action))
@@ -791,6 +802,11 @@
             (send-message! (:token after) (:current before) (:draft before) (:attachments before))
             (create-session! (:token after) (:new-crew before) (:draft before) nil (:attachments before)))
           (focus-composer!))
+        (when (= :turn/stop (first action))
+          (doseq [id (remove (actions/stops-sent before) (actions/stops-sent after))]
+            (stop-turn! (:token after) id))
+          ;; The button goes away with the press. A phone's keyboard stays down.
+          (when (.-matches (js/matchMedia "(pointer: fine)")) (focus-composer!)))
         (when (#{:session/new :crew/pick :settings/crew} (first route-action))
           (load-commands! (:token after) nil (:new-crew after)))
         (when (and (= :crews/loaded (first action)) (nil? (:current after)))
@@ -865,6 +881,12 @@
           (api! (:token after) "/lido/api/me" {}
                 #(swap! store actions/apply-action [:me/loaded] {:value %}))))))))
 
+(defn- withdraw-stop!
+  "Any other key or a click takes back the question the first Escape asked."
+  []
+  (when (actions/stop-asked? @store)
+    (swap! store actions/apply-action [:stop/withdraw] {})))
+
 (defn mount! [el]
   (reset! mounted-el el)
   (reset! store (merge actions/initial-state (stored-settings)
@@ -879,14 +901,16 @@
                      (fn [_] (dispatch! {} [[:route/changed (str (.-pathname js/location) (.-search js/location))]])))
   (.addEventListener js/document "keydown"
                      (fn [event]
-                       (when (= "Escape" (.-key event))
-                         (.preventDefault event)
-                         (cond (:settings-open? @store) (dispatch! {} [[:settings/close]])
-                               (:user-menu-open? @store) (dispatch! {} [[:user-menu/close]])
-                               (:search-open? @store) (dispatch! {} [[:search/close]])
-                               (:layout-menu? @store) (dispatch! {} [[:layout-menu/close]])))))
+                       (if (= "Escape" (.-key event))
+                         ;; Not when a field already used this Escape, when it is held down, or when it
+                         ;; ends the composing of an accented or Japanese character.
+                         (when-not (or (.-defaultPrevented event) (.-repeat event) (.-isComposing event))
+                           (.preventDefault event)
+                           (dispatch! {} [[:escape/press]]))
+                         (withdraw-stop!))))
   (.addEventListener js/document "click"
                      (fn [event]
+                       (withdraw-stop!)
                        (when (and (:user-menu-open? @store)
                                   (not (some-> @mounted-el (.querySelector ".account")
                                                (.contains (.-target event)))))

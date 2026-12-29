@@ -94,6 +94,7 @@
       :state (f/open [(assoc f/read-call :open? true) f/grep-call] {:open-runs #{"t1"}})}
      {:title "One call opened: an edit" :meta "Edits show their diff."
       :state (f/open [(assoc f/edit-call :id "t1" :open? true)] {:open-runs #{"t1"}})}
+     {:title "A call cut off when the turn was stopped" :state (f/open [f/read-call (assoc f/running-call :status "unfinished")] {:open-runs #{(:id f/read-call)}})}
      {:title "A call still running" :state (f/open [f/read-call f/running-call])}
      {:title "A failed call" :meta "A failure opens its run and its result."
       :state (f/open [f/read-call (assoc f/failed-call :open? true)] {:open-runs #{"t1"}})}
@@ -121,13 +122,17 @@
       :state (f/open [{:role :assistant :text "| File | Owner | Last updated | Status | Description |\n| --- | --- | --- | --- | --- |\n| `src/marigold/beacon.clj` | cordelia | 2026-12-08 | ready | Beacon switch and fuel state |\n| `src/marigold/tender.clj` | atticus | 2026-12-07 | pending | Dusk alert and lantern schedule |"}])}]}
 
    {:id "working" :group "Conversation" :label "Working"
-    :lede "The line under the conversation while the crew works: \"<Crew> is working\" and how long the turn has run, counting up each second. The crew's ack shows once, in the conversation, not on this line."
+    :lede "The line under the conversation while the crew works: \"<Crew> is working\" and how long the turn has run, counting up each second. The crew's ack shows once, in the conversation, not on this line. Stop, or Escape twice, ends the turn."
     :view :thinking
     :sections
     [{:title "Just sent" :state (f/open [f/question] {:busy? true :now ts-now :turn-started-at (- ts-now 3000)})}
      {:title "With the ack" :state (f/open [f/question] {:busy? true :ack (:text f/ack) :now ts-now :turn-started-at (- ts-now 9000)})}
      {:title "A long turn"
       :state (f/open [f/question f/ack f/read-call f/running-call] {:busy? true :ack (:text f/ack) :now ts-now :turn-started-at (- ts-now 74000)})}
+     {:title "After the first Escape" :meta "any other key, or a click, takes the question back."
+      :state (f/open [f/question] {:busy? true :stopping :asked :now ts-now :turn-started-at (- ts-now 9000)})}
+     {:title "Stopping" :meta "from the second Escape, or Stop, until the turn ends."
+      :state (f/open [f/question] {:busy? true :stopping :sent :now ts-now :turn-started-at (- ts-now 11000)})}
      {:title "Over an hour"
       :state (f/open [f/question f/read-call f/running-call] {:busy? true :now ts-now :turn-started-at (- ts-now 3790000)})}]}
 

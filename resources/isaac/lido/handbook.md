@@ -178,7 +178,11 @@ model. The page reads a single authenticated `GET /lido/api/events` stream
 object. `turn-start` marks the start; a `dispatch/ack` bulletin shows the
 crew’s short italic acknowledgement once, beside its avatar in the
 conversation; the working line keeps saying "<Crew> is working" and counts the
-turn's time up each second. The acknowledgement stays visible for this page visit
+turn's time up each second. To stop the turn, press Stop on that line, or press
+Escape twice: the first Escape closes whatever is open, or asks "Press Escape
+again to cancel the turn.", and any other key or a click takes the question back.
+The line says "Stopping…" until the turn ends. Queued messages still get their
+turns, and a tool cut off by the stop is marked as not finished. The acknowledgement stays visible for this page visit
 but is not saved to the chronicle. Compaction start shows a quiet note;
 compaction failure shows its text. Other bulletins are ignored by the page.
 `chatter` grows a pending assistant
@@ -214,6 +218,11 @@ out-of-band records addressed to `:lido` publish a `reply` event even if no
 page is connected; the transcript remains the durable source. Configure a
 `comms` slot named `lido` (e.g. `{:comms {:lido {}}}`) to make the delivery
 worker find the Lido comm for queued records.
+
+`POST /lido/api/sessions/<id>/cancel` stops the session's running turn and
+requires a `:lido` token. It answers `{"cancelled":true}`, or
+`{"cancelled":false}` when nothing was running; a nonexistent session returns
+`404`.
 
 **Not live yet.** Turns started elsewhere do not stream on this page. The
 open conversation refreshes when a turn ends or the tab regains focus.

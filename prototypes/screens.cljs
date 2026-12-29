@@ -33,6 +33,10 @@
                                [{:role :user :text "Check /Users/cordelia/.isaac/sessions/lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a/transcript.ednl and https://beacon.example.com/lido/sessions/lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a?panes=a,b,c&layout=3"}
                                 {:role :assistant :text "Here it is:\n\n```\n2026-12-08T22:15:21.106599Z ERROR module/activation-failed marigold.beacon berth=:marigold/lantern Only one :marigold/lantern may be registered\n```\n\nThe id: `a-very-long-identifier-without-any-break-points-that-goes-on-and-on-and-on-forever`"}
                                 {:role :command :command "status" :text "Crew: cordelia   Model: sprint   Session: lido-6ba89b43-1cdc-4121-9ac8-ebf6fe8aeb6a   Tokens: 123456/200000"}]))}
+         {:key "split-working" :title "Split view: turns in progress and stopping"
+          :state (reduce (fn [state [index pane]] (update-in state [:panes index] merge {:busy? true :turn-started-at (- f/now 754000)} pane))
+                         (split-state "4")
+                         [[0 {}] [1 {:stopping :asked}] [2 {:stopping :sent}] [3 {:session-crew "bramble-of-the-lighthouse"}]])}
          {:key "sidebar-wide" :title "Sidebar dragged wider"
           :state (split-state 2 {:sidebar-width 340})}
          {:key "account-open" :title "Account menu open (sidebar)"
@@ -49,7 +53,7 @@
                        (conj {:role :assistant :text f/reply :model "sprint" :reason "everyday coding"})))}
    {:key "working" :title "A turn in progress"
     :state (f/open [f/question f/ack f/read-call f/running-call]
-                   {:busy? true :ack (:text f/ack)})}
+                   {:busy? true :ack (:text f/ack) :turn-started-at (- f/now 74000)})}
    {:key "settings" :title "Settings open"
     :state (f/open [f/question f/ack] {:settings-open? true})}
    {:key "not-found" :title "Session not found"

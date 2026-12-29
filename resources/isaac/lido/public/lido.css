@@ -184,7 +184,7 @@ code, pre, .tool-card { font-family: 'JetBrains Mono', ui-monospace, monospace; 
 .tool-calls { list-style: none; padding: 0; }
 .tool-call.failed, .tool-error { color: var(--error); }
 .tool-head { background: transparent; border: 0; font: inherit; color: inherit; text-align: left; }
-.tool-ok, .tool-error { margin-left: .4rem; }
+.tool-ok, .tool-error, .tool-unfinished { margin-left: .4rem; }
 .tool-result { color: var(--muted); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tool-result pre { margin: 0; font: inherit; white-space: inherit; }
 .tool-run-group { margin: .4rem 0 1rem; }
@@ -411,8 +411,18 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
 .running-from a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane .composer-wrap:has(.subagents) .composer { margin-bottom: .35rem; }
 
-.thinking { display: flex; align-items: center; gap: .45rem; }
+/* As tall as its Stop button, so the conversation doesn't move when the button goes. */
+.thinking { display: flex; align-items: center; gap: .45rem; min-height: 2.4rem; }
+.stop-turn { margin-left: auto; flex: none; min-height: 1.75rem; padding: 0 .8rem; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-size: .8rem; cursor: pointer; }
+.stop-turn:hover { border-color: var(--error); }
+@media (max-width: 760px) {
+  .thinking { min-height: 2.75rem; padding-top: 0; padding-bottom: 0; }
+  .stop-turn { min-height: 2.75rem; min-width: 4rem; }
+}
 .thinking .status-text { min-width: 0; }
+.thinking .status-elapsed { display: inline-block; margin-left: .25em; white-space: nowrap; }
+.pane .thinking { width: calc(100% - 1rem); padding-left: .5rem; padding-right: .25rem; }
 
 /* Scroll bars: thin, rounded, quiet until hovered; the track stays the page's own colour. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
