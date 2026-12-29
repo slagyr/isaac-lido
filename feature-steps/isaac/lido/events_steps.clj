@@ -12,8 +12,20 @@
 
 (helper! isaac.lido.events-steps)
 
+(defn- await-turns-over!
+  "A scenario may end while its turn still runs. Left alone, that turn ends during a later
+   scenario, whose stream then delivers the wrong turn-end."
+  []
+  (let [turns @#'lido-http/turn-executor
+        deadline (+ (System/currentTimeMillis) 5000)]
+    (while (pos? (.getActiveCount ^java.util.concurrent.ThreadPoolExecutor turns))
+      (when (< deadline (System/currentTimeMillis))
+        (throw (ex-info "a Lido turn is still running after its scenario" {})))
+      (Thread/sleep 10))))
+
 (g/after-scenario
   (fn []
+    (await-turns-over!)
     (when-let [socket (g/get :lido-socket)] (.close socket))
     (when-let [instance (g/get :lido-fallback-server)] (server/server-stop! instance))))
 
