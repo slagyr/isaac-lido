@@ -2,7 +2,6 @@ Feature: Reopening a session shows what the crew said between steps
   What a crew writes before it uses a tool shows live as it works. It is still
   there, in its place, when the session is opened again (isaac-ihh2).
 
-  @wip
   Scenario: text written before a tool call comes back in order
     Given an Isaac root at "target/test-state"
     And config:
