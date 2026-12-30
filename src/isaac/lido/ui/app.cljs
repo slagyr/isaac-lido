@@ -369,10 +369,10 @@
           (when (some #{id} (map :current (or (:panes @store) [@store])))
             (swap! store actions/apply-action [:title/saved] {:value session})))))
 
-(defn- send-message! [token id text attachments join?]
+(defn- send-message! [token id text attachments join? sent-by]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
         {:method "POST" :headers {"Content-Type" "application/json"}
-         :body (js/JSON.stringify (clj->js (cond-> {:text text :attachments (attachment-ids attachments)}
+         :body (js/JSON.stringify (clj->js (cond-> {:text text :attachments (attachment-ids attachments) :sent-by sent-by}
                                                  join? (assoc :join true))))
          :on-error (fn [_]
                      (swap! store actions/apply-action [:message/failed id] {:value text})
@@ -380,9 +380,9 @@
                      (flash! "Not sent: Isaac didn't answer. Your message is back in the composer." 6000))}
         (fn [_] nil)))
 
-(defn- join-waiting! [token id]
+(defn- join-waiting! [token id sent-by]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/join")
-        {:method "POST" :headers {"Content-Type" "application/json"} :body "{}"
+        {:method "POST" :headers {"Content-Type" "application/json"} :body (js/JSON.stringify #js {"sent-by" sent-by})
          :on-error (fn [_]
                      (swap! store actions/apply-action [:queue/join-failed id] {})
                      (flash! "Not sent now: Isaac didn't answer. Your messages still wait for the turn to end." 6000))}
@@ -704,11 +704,11 @@
     (when composer-key?
       (cond
         (and (= key "Enter") (or (.-ctrlKey dom-event) (.-metaKey dom-event)))
-        (do (.preventDefault dom-event) (dispatch! {} [[:message/send :join]]))
+        (do (.preventDefault dom-event) (dispatch! {} [[:message/send :join (if (.-ctrlKey dom-event) "ctrl-enter" "cmd-enter")]]))
         (and (#{"Enter" "Tab"} key) (seq (actions/command-matches @store)) (not shift?))
         (do (.preventDefault dom-event) (dispatch! {} [[:command/pick]]))
         (and (= key "Enter") (not shift?)) (do (.preventDefault dom-event)
-                                                  (dispatch! {} [[:message/send]]))
+                                                  (dispatch! {} [[:message/send nil "enter"]]))
         (and (= key "ArrowDown") (seq (actions/command-matches @store)))
         (do (.preventDefault dom-event) (dispatch! {} [[:command/move 1]]))
         (and (= key "ArrowUp") (seq (actions/command-matches @store)))
@@ -812,14 +812,15 @@
         (when (and (= :message/send (first action)) (not= before after) (:token after))
           (cond
             (and (:current before) (empty? (:draft before)) (empty? (:attachments before)))
-            (join-waiting! (:token after) (:current before))
+            (join-waiting! (:token after) (:current before) (nth action 2 "button"))
             (:current before)
-            (send-message! (:token after) (:current before) (:draft before) (:attachments before) (= :join (second action)))
+            (send-message! (:token after) (:current before) (:draft before) (:attachments before) (= :join (second action))
+                           (nth action 2 "button"))
             :else
             (create-session! (:token after) (:new-crew before) (:draft before) nil (:attachments before)))
           (focus-composer!))
         (when (and (= :queue/join (first action)) (not= before after))
-          (join-waiting! (:token after) (or (second action) (:current before)))
+          (join-waiting! (:token after) (or (second action) (:current before)) "button")
           (when (.-matches (js/matchMedia "(pointer: fine)")) (focus-composer!)))
         (when (= :turn/stop (first action))
           (doseq [id (remove (actions/stops-sent before) (actions/stops-sent after))]

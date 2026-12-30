@@ -1258,6 +1258,34 @@
                         "/lido/api/sessions/lido-beacon/messages"] (mapv second @requests))
               (finally (.remove el))))))))
 
+  (it "tells the server which key or button sent each message"
+    (let [sent-by (atom [])
+          el      (js/document.createElement "div")
+          enter!  (fn [modifier]
+                    (let [options #js {:key "Enter" :bubbles true :cancelable true}]
+                      (when modifier (aset options modifier true))
+                      (.dispatchEvent (.querySelector el ".composer textarea") (js/KeyboardEvent. "keydown" options))))]
+      (with-redefs [sut/request-json (fn [_ options]
+                                       (swap! sent-by conj (aget (js/JSON.parse (aget options "body")) "sent-by"))
+                                       (immediate-response (answered {})))]
+        (.appendChild (.-body js/document) el)
+        (swap! sut/store assoc :queued [])
+        (try
+          (sut/mount-transcript! el)
+          (type! el "Check the lens")
+          (enter! nil)
+          (.click (.querySelector el ".send-now"))
+          (doseq [modifier ["ctrlKey" "metaKey"]]
+            (type! el "And the wick")
+            (enter! modifier))
+          (type! el "And the oil")
+          (enter! nil)
+          (enter! "ctrlKey")
+          (type! el "And the glass")
+          (.click (.querySelector el ".phone-send"))
+          (should= ["enter" "button" "ctrl-enter" "cmd-enter" "enter" "ctrl-enter" "button"] @sent-by)
+          (finally (.remove el))))))
+
   (it "goes back to working when nothing was stopped"
     (with-requests (answered {:cancelled false})
       (fn [requests]

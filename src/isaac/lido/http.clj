@@ -13,6 +13,7 @@
             [isaac.agent.session.store.impl-common :as store-path]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
+            [isaac.foundation.logger :as log]
             [isaac.lido.comm :as comm]
             [isaac.lido.sessions :as sessions]
             [isaac.lido.widgets :as widgets]
@@ -299,6 +300,14 @@
         not-found)
       not-found)))
 
+(def ^:private ways-to-send #{"enter" "ctrl-enter" "cmd-enter" "button"})
+
+(defn- log-send!
+  "Records which key or button sent a message and whether it asked to join the
+   running turn. Never the text; anything but a known key is left out."
+  [event id body]
+  (log/info event :session id :sent-by (ways-to-send (get body "sent-by")) :join (boolean (get body "join"))))
+
 (defn message-handler [request]
   (let [id (get-in request [:route-params :id])
         session (store/get-session (store/registered-store) id)]
@@ -328,6 +337,7 @@
                 (json-response 400 {:error "a message needs text"})
                 :else
                 (do (sessions/remember-opened! id)
+                    (log-send! :lido/message-sent id body)
                     (.execute turn-executor
                               ^Runnable (fn []
                                           ;; What already waits goes in first, in the order it was sent.
@@ -354,7 +364,10 @@
   (let [id (get-in request [:route-params :id])]
     (if-not (= id (:id (store/get-session (store/registered-store) id)))
       (json-response 404 {:error "session not found"})
-      (json-response 200 {:joined (queue/join-waiting! id)}))))
+      (let [body (try (json/parse-string (if (string? (:body request)) (:body request) (some-> (:body request) slurp)))
+                      (catch Exception _ nil))]
+        (log-send! :lido/join-asked id (assoc (if (map? body) body {}) "join" true))
+        (json-response 200 {:joined (queue/join-waiting! id)})))))
 
 (defn cancel-handler
   "Stops the session's running turn, as `isaac sessions cancel` does: the marker is the durable

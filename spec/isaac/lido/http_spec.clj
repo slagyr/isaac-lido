@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
+            [isaac.foundation.logger :as log]
             [isaac.agent.api :as agent]
             [isaac.agent.bridge.cancellation :as cancellation]
             [isaac.agent.session.store.spi :as store]
@@ -162,7 +163,28 @@
                   store/get-session (fn [_ id] (when (= id "beacon") {:id id}))
                   isaac.agent.turn.queue/join-waiting! (fn [_] 2)]
       (should= {:joined 2} (json/parse-string (:body (sut/join-handler {:route-params {:id "beacon"}})) true))
-      (should= 404 (:status (sut/join-handler {:route-params {:id "absent"}}))))))
+      (should= 404 (:status (sut/join-handler {:route-params {:id "absent"}})))))
+  (it "logs which key or button sent a message, and never its text"
+    (log/capture-logs
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    isaac.agent.turn.queue/join-waiting! (fn [_] 0)
+                    agent/dispatch! (fn [_])
+                    isaac.lido.sessions/remember-opened! (fn [_] nil)]
+        (doseq [body ["{\"text\":\"Ahoy\",\"sent-by\":\"enter\"}"
+                      "{\"text\":\"Ahoy\",\"sent-by\":\"cmd-enter\",\"join\":true}"
+                      "{\"text\":\"Ahoy\",\"sent-by\":\"made up\"}"
+                      "{\"text\":\"Ahoy\"}"]]
+          (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body body}))))
+        (sut/join-handler {:route-params {:id "beacon"} :body "{\"sent-by\":\"button\"}"}))
+      (let [entries (filter #(#{:lido/message-sent :lido/join-asked} (:event %)) @log/captured-logs)]
+        (should= [[:lido/message-sent "beacon" "enter" false]
+                  [:lido/message-sent "beacon" "cmd-enter" true]
+                  [:lido/message-sent "beacon" nil false]
+                  [:lido/message-sent "beacon" nil false]
+                  [:lido/join-asked "beacon" "button" true]]
+                 (mapv (juxt :event :session :sent-by :join) entries))
+        (should-not (str/includes? (pr-str entries) "Ahoy"))))))
 
 (describe "Lido session HTTP"
   (it "passes the query to the session search and records sent sessions"
