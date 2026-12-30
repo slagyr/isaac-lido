@@ -171,17 +171,17 @@ Shift+Return inserts a new line, and Up in an empty composer recalls your last
 message. On a phone, use the round send button. Three starter prompts on the
 empty deck send directly to the chosen crew. The page has a neutral Graphite & Sage skin following the device's color scheme; all motion
 stops under reduced-motion preferences. Crew avatars and activity indicators
-use stable colors derived from crew names. While a session opens its transcript shows the working dots and "Loading the conversation…"; every pane of a split view then opens at its newest message. Selecting text on the page copies it to the clipboard (not inside the composer or other fields) and a short "Copied to clipboard" note flashes at the bottom. While the crew works you can keep sending: each prompt waits above the composer, marked Queued, the server queues its turn, and it moves into the conversation when that turn starts (a running turn is not changed). Lido immediately displays your message and marks the session busy; if the server never takes it (it is restarting, or the network dropped) the message leaves the conversation, the working line stops, the text goes back in the composer and the flash says it was not sent. The
+use stable colors derived from crew names. While a session opens its transcript shows the working dots and "Loading the conversation…"; every pane of a split view then opens at its newest message. Selecting text on the page copies it to the clipboard (not inside the composer or other fields) and a short "Copied to clipboard" note flashes at the bottom. While the crew works you can keep sending: each message waits above the composer, marked "<Crew> will read this after the current step", and moves into the conversation when the crew reads it: in the running turn, or in its own turn if that one ends first. The arrow beside the first one, Send now, stops the running turn so the message is read at once. Lido immediately displays your message and marks the session busy; if the server never takes it (it is restarting, or the network dropped) the message leaves the conversation, the working line stops, the text goes back in the composer and the flash says it was not sent. The
 server answers `202` as soon as it starts the turn; it does not wait for the
 model. The page reads a single authenticated `GET /lido/api/events` stream
 (`application/x-ndjson`) shared by all its open pages. Each line is a JSON
 object. `turn-start` marks the start; a `dispatch/ack` bulletin shows the
 crew’s short italic acknowledgement once, beside its avatar in the
 conversation; the working line keeps saying "<Crew> is working" and counts the
-turn's time up each second. To stop the turn, press Stop on that line, or press
+turn's time up each second. To stop the turn, press the square Stop button on that line, or press
 Escape twice: the first Escape closes whatever is open, or asks "Press Escape
 again to cancel the turn.", and any other key or a click takes the question back.
-The line says "Stopping…" until the turn ends. Queued messages still get their
+The line says "Stopping…" until the turn ends. Waiting messages still get their
 turns, and a tool cut off by the stop is marked as not finished. The acknowledgement stays visible for this page visit
 but is not saved to the chronicle. Compaction start shows a quiet note;
 compaction failure shows its text. Other bulletins are ignored by the page.

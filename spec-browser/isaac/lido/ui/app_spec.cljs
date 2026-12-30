@@ -1217,6 +1217,20 @@
             (should= [["POST" "/lido/api/sessions/lido-beacon/cancel"]] @requests)
             (finally (.remove el)))))))
 
+  (it "stops with one press of Send now, and keeps the message waiting for its turn"
+    (with-requests (answered {:cancelled true})
+      (fn [requests]
+        (let [el (js/document.createElement "div")]
+          (.appendChild (.-body js/document) el)
+          (try
+            (swap! sut/store assoc :queued [{:text "Check the lens"}])
+            (sut/mount-transcript! el)
+            (.click (.querySelector el ".send-now"))
+            (should= "Stopping…" (text-of el ".status-crew"))
+            (should= "Cordelia will read this next" (text-of el ".queued-label"))
+            (should= [["POST" "/lido/api/sessions/lido-beacon/cancel"]] @requests)
+            (finally (.remove el)))))))
+
   (it "goes back to working when nothing was stopped"
     (with-requests (answered {:cancelled false})
       (fn [requests]

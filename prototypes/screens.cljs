@@ -54,6 +54,11 @@
    {:key "working" :title "A turn in progress"
     :state (f/open [f/question f/ack f/read-call f/running-call]
                    {:busy? true :ack (:text f/ack) :turn-started-at (- f/now 74000)})}
+   {:key "waiting" :title "Messages waiting behind a turn in progress"
+    :state (f/open [f/question f/ack f/read-call f/running-call]
+                   {:busy? true :turn-started-at (- f/now 74000)
+                    :queued [{:text "Also check whether the 04:00 sweep ran, and if it did not, find out which lamp held it up"}
+                             {:text "And tell me when the beacon bean lands"}]})}
    {:key "settings" :title "Settings open"
     :state (f/open [f/question f/ack] {:settings-open? true})}
    {:key "not-found" :title "Session not found"

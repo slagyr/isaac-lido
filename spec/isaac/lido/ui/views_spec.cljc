@@ -175,10 +175,21 @@
     (it "renders nothing when no widgets are installed"
       (should-not (sut/widget-panel []))))
 
+  (it "offers Send now on the first waiting prompt only, until the turn is stopping"
+    (let [state   (assoc actions/initial-state :token "t" :current "beacon" :session-crew "cordelia" :busy? true
+                         :queued [{:text "First"} {:text "Second"}])
+          nodes   (fn [state tag] (->> (tree-seq #(or (vector? %) (seq? %)) seq (sut/page state []))
+                                       (filter #(and (vector? %) (= tag (first %))))))
+          buttons (nodes state :button.send-now)]
+      (should= 2 (count (nodes state :span.queued-label)))
+      (should= [[[:turn/stop "beacon"]]] (mapv #(get-in % [1 :on :click]) buttons))
+      (should= [] (vec (nodes (assoc state :stopping :sent) :button.send-now)))
+      (should= [] (vec (nodes (assoc state :busy? false) :button.send-now)))))
+
   (it "shows queued prompts above the composer and keeps send available while the crew works"
     (let [tree (sut/page (assoc actions/initial-state :token "t" :current "beacon" :busy? true :draft "More"
                                 :queued [{:text "Also check the cron"}]) [])]
-      (should-contain "Queued" (texts tree))
+      (should-contain "The crew will read this after the current step" (texts tree))
       (should-contain "Also check the cron" (texts tree))
       (should= false (get-in (find-first :button.phone-send tree) [1 :disabled]))))
 

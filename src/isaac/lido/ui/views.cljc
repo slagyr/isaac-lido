@@ -29,6 +29,8 @@
 
 (defn- icon [kind]
   (case kind
+    :stop [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:rect {:x "6" :y "6" :width "12" :height "12" :rx "2" :class "fill"}]]
+    :send [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:path {:d "M12 19V5M6 11l6-6 6 6"}]]
     :plus [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:path {:d "M12 5v14M5 12h14"}]]
     :search [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:circle {:cx "11" :cy "11" :r "6.5"}] [:path {:d "M16 16l4.5 4.5"}]]
     :sidebar [:svg {:viewBox "0 0 24 24" :aria-hidden "true"} [:rect {:x "3.5" :y "4.5" :width "17" :height "15" :rx "2.5"}] [:path {:d "M9.5 4.5v15"}]]
@@ -339,13 +341,22 @@
 (declare text-setting)
 
 (defn- queued-prompts
-  "Prompts sent while the crew worked: they wait here, in order, until their turn starts."
-  [{:keys [queued]}]
+  "Prompts sent while the crew worked: they wait here, in order, until the crew
+   reads them. Send now, on the first, stops the running turn, and the message
+   behind a stopped turn is next."
+  [{:keys [queued stopping current] :as state}]
   (when (seq queued)
-    [:ul.queued {:aria-label "Queued messages"}
-     (map-indexed (fn [index {:keys [text]}]
-                    [:li.queued-prompt {:replicant/key index}
-                     [:span.queued-label "Queued"] [:span.queued-text text]]) queued)]))
+    (let [crew     (str/capitalize (or (:session-crew state) (:new-crew state) "The crew"))
+          running? (and (actions/working? state) (not= :sent stopping))]
+      [:ul.queued {:aria-label "Waiting messages"}
+       (map-indexed (fn [index {:keys [text]}]
+                      [:li.queued-prompt {:replicant/key index}
+                       [:div.queued-message
+                        [:span.queued-label (str crew " will read this " (if running? "after the current step" "next"))]
+                        [:span.queued-text text]]
+                       (when (and running? current (zero? index))
+                         [:button.send-now {:type "button" :title "Send now" :on {:click [[:turn/stop current]]}}
+                          (icon :send) [:span.sr-only "Send now"]])]) queued)])))
 
 (defn composer [{:keys [draft] :as state}]
   [:div.composer-wrap
@@ -458,8 +469,8 @@
                            (str (str/capitalize crew) " is working"))]
       (when elapsed [:span.status-elapsed " · " elapsed])]
      (when (and current (not= :sent stopping))
-       [:button.stop-turn {:type "button" :aria-label (str "Stop " (str/capitalize crew)) :title "Stop this turn"
-                           :on {:click [[:turn/stop current]]}} "Stop"])]))
+       [:button.stop-turn {:type "button" :title "Stop" :on {:click [[:turn/stop current]]}}
+        (icon :stop) [:span.sr-only "Stop"]])]))
 
 (defn- settings-sheet [state]
   [:div.settings-backdrop {:on {:click [[:settings/close]]}}
