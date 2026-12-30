@@ -812,3 +812,37 @@
                                                                {:value {:busy % :messages [{:role "tool" :id "a" :tool "exec__run"}]}}))))]
       (should= "unfinished" (loaded false))
       (should= nil (loaded true)))))
+
+(defn- streamed
+  "The conversation after these events arrive in a working session, as [role text] pairs."
+  [& events]
+  (let [state (reduce (fn [state event] (sut/apply-action state [:stream/event] {:value (assoc event :session "beacon")}))
+                      (assoc sut/initial-state :current "beacon" :busy? true) events)]
+    (mapv (juxt (comp keyword :role) :text) (:messages state))))
+
+(describe "what a crew says mid-turn"
+  (it "stays its own message when more words follow it"
+    (should= [[:assistant "The bilge is dry."] [:assistant "All secure."]]
+             (streamed {:type "chatter" :text "The bilge is dry."} {:type "aside" :text "The bilge is dry."}
+                       {:type "chatter" :text "All "} {:type "chatter" :text "secure."}
+                       {:type "reply" :text "All secure."})))
+  (it "is kept apart from words written just before it"
+    (should= [[:assistant "Let me look. "] [:assistant "Dry."]]
+             (streamed {:type "chatter" :text "Let me look. "} {:type "chatter" :text "Dry."} {:type "aside" :text "Dry."})))
+  (it "leaves later words alone when the notice arrives late"
+    (should= [[:assistant "All secure."]]
+             (streamed {:type "chatter" :text "All "} {:type "aside" :text "Dry."} {:type "reply" :text "All secure."}))))
+
+(describe "thinking as it streams"
+  (it "grows one piece, and starts another after a tool"
+    (should= [[:thinking "Start with the lens."] [:tool "exec__run"] [:thinking "Now the hatch."] [:assistant "Done."]]
+             (streamed {:type "thinking" :text "Start with "} {:type "thinking" :text "the lens."}
+                       {:type "tool-call" :id "1" :tool "exec__run"}
+                       {:type "thinking" :text "Now the hatch."}
+                       {:type "chatter" :text "Done."} {:type "reply" :text "Done."})))
+  (it "opens the folded line of a failed tool that thinking came before"
+    (let [state (reduce (fn [state event] (sut/apply-action state [:stream/event] {:value (assoc event :session "beacon")}))
+                        (assoc sut/initial-state :current "beacon" :busy? true)
+                        [{:type "thinking" :text "Hm."} {:type "tool-call" :id "1" :tool "exec__run"}
+                         {:type "tool-result" :id "1" :status "error" :result "no"}])]
+      (should-contain (:id (first (:messages state))) (:open-runs state)))))

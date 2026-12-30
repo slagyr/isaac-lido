@@ -4,6 +4,11 @@
    the next state, as a pure function."
   (:require [clojure.string :as str]))
 
+(defn work?
+  "Whether a message is the crew at work (a tool call, or thinking) rather than something said."
+  [message]
+  (contains? #{:tool :thinking} (keyword (:role message))))
+
 (defn- settle-tool [messages id status result]
   (mapv (fn [message]
           (if (and (= :tool (keyword (:role message))) (= id (:id message)))
@@ -22,7 +27,7 @@
 
 (defn- toggle-tool [messages id]
   (mapv (fn [message]
-          (if (and (= :tool (keyword (:role message))) (= id (:id message)))
+          (if (and (work? message) (= id (:id message)))
             (update message :open? not) message)) messages))
 
 (defn- toggle-run [state id]
@@ -34,7 +39,7 @@
         first-id (some (fn [run]
                          (when (some #(and (= :tool (keyword (:role %))) (= id (:id %))) run)
                            (:id (first run))))
-                       (partition-by #(= :tool (keyword (:role %))) messages))]
+                       (partition-by work? messages))]
     (cond-> (assoc state :messages messages)
       (and (= status "error") first-id) (update :open-runs (fnil conj #{}) first-id))))
 
@@ -51,6 +56,29 @@
   "Ends every in-progress bubble: something else came after it, so it's done."
   [state]
   (update state :messages (fn [messages] (mapv #(dissoc % :pending?) messages))))
+
+(defn- finish-aside
+  "Ends the bubble these words were written into. Words written before them in the same bubble are a
+   message of their own. An aside that arrives late, after other words began, changes nothing."
+  [state text]
+  (let [{:keys [pending?] written :text :as message} (last (:messages state))]
+    (if (and pending? (seq text) (str/ends-with? (or written "") text))
+      (let [before (subs written 0 (- (count written) (count text)))
+            done   (dissoc message :pending?)]
+        (update state :messages #(into (pop (vec %))
+                                       (if (str/blank? before)
+                                         [done]
+                                         [(assoc done :text before) (assoc done :text text)]))))
+      state)))
+
+(defn- think
+  "Adds to the thinking under way, or starts a new piece after anything else."
+  [state text at]
+  (if (= :thinking (keyword (:role (last (:messages state)))))
+    (update-in state [:messages (dec (count (:messages state))) :text] str text)
+    (let [state (settle-chatter state)]
+      (update state :messages conj (cond-> {:role :thinking :id (str "thinking-" (count (:messages state))) :text text}
+                                     at (assoc :at at))))))
 
 (defn- unqueue
   "Takes the first queued prompt that satisfies `pred` off the queue, if any does."
@@ -157,6 +185,8 @@
       "chatter" (if (and (:pending? (last (:messages state))) (:busy? state))
                     (update-in state [:messages (dec (count (:messages state))) :text] str text)
                     (update state :messages conj (cond-> {:role :assistant :text text :pending? true} at (assoc :at at))))
+      "aside" (finish-aside state text)
+      "thinking" (think state text at)
       "tool-call" (update (settle-chatter state) :messages conj
                           (cond-> {:role :tool :text tool :tool tool :summary (or summary tool)}
                             id (assoc :id id)

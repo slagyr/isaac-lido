@@ -28,6 +28,13 @@
         summary (str/trim (or summary name))]
     (if (> (count summary) 100) (str (subs summary 0 99) "…") summary)))
 
+(defn said-text
+  "What a comm__say call told the person: the crew's message, not a tool to list."
+  [{:keys [name arguments]}]
+  (when (= "comm__say" name)
+    (let [text (argument arguments :text)]
+      (when (and (string? text) (not (str/blank? text))) text))))
+
 (defn result-excerpt [result]
   (let [text (str result)
         lines (str/split text #"\n" -1)
@@ -88,6 +95,13 @@
           :on-cycle-start (fn [this session cycle] (publish-joined! (.-publish this) session cycle))
           :on-chatter (fn [this session _ chunk]
                         (emit! (.-publish this) {:type "chatter" :session session :text (render/chunk-text chunk)}))
+          :on-reckoning (fn [this session _ chunk]
+                          (when-let [text (not-empty (render/chunk-text chunk))]
+                            (emit! (.-publish this) {:type "thinking" :session session :text text})))
+          ;; Its words already went out as chatter; this says they are finished.
+          :on-aside (fn [this session _ text]
+                      (when-let [text (not-empty (render/chunk-text text))]
+                        (emit! (.-publish this) {:type "aside" :session session :text text})))
           :on-tool-call (fn [this session call]
                           (emit! (.-publish this) {:type "tool-call" :session session :tool (:name call)
                                              :id (:id call) :summary (tool-summary call)}))

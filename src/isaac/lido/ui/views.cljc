@@ -219,19 +219,32 @@
                  [:svg.copy-icon {:aria-hidden "true" :viewBox "0 0 24 24"} [:path {:d "M8 4h12v15H8zM4 8H2v13h14v-2" :fill "none" :stroke "currentColor" :stroke-width "2"}]] [:span.sr-only "Copy"]]
                 [:pre (tool-output tool status result)]])])
 
-(defn- tool-run [run {:keys [open-runs]}]
-  (let [id (:id (first run))
+(defn- thinking-row [{:keys [id text open?]}]
+  [:li.thought {:replicant/key id}
+   [:button.tool-head {:type "button" :on {:click [[:tool/toggle id]]} :aria-expanded (boolean open?)}
+    [:span.tool-summary "Thinking"]]
+   (when open? [:div.thought-text (str/trim (or text ""))])])
+
+(defn- work-row [message]
+  (if (= :thinking (keyword (:role message))) (thinking-row message) (tool-row message)))
+
+(defn- tool-run [work {:keys [open-runs]}]
+  (let [id (:id (first work))
+        run (filter #(= :tool (keyword (:role %))) work)
         count-tools (count run)
         open? (or (contains? open-runs id) (some #(= "error" (:status %)) run))
         summaries (map #(or (:summary %) (:tool %)) run)
         preview (str/join ", " (take 2 summaries))
-        label (str (if open? "▾ " "▸ ") count-tools " " (if (= 1 count-tools) "tool" "tools")
-                   ": " preview (when (> count-tools 2) ", …"))]
+        label (str (if open? "▾ " "▸ ")
+                   (if (zero? count-tools)
+                     "Thinking"
+                     (str count-tools " " (if (= 1 count-tools) "tool" "tools")
+                          ": " preview (when (> count-tools 2) ", …"))))]
     [:div.tool-run-group
        [:button.tool-run {:type "button" :on {:click [[:tool-run/toggle id]]} :aria-expanded (boolean open?)}
         label (when (some #(nil? (:status %)) run)
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
-       (when open? [:ul.tool-calls (map tool-row run)])]))
+       (when open? [:ul.tool-calls (map work-row work)])]))
 
 (defn- reply-meta [{:keys [at model tokens]} zone now asked-at]
   (when model
@@ -288,8 +301,8 @@
            (when (and (= :assistant (keyword role)) (not pending?)) (reply-meta message zone now asked-at))]))
 
 (defn- transcript-units [messages]
-  (mapcat (fn [run] (if (= :tool (keyword (:role (first run)))) [run] (map vector run)))
-          (partition-by #(= :tool (keyword (:role %))) messages)))
+  (mapcat (fn [run] (if (actions/work? (first run)) [run] (map vector run)))
+          (partition-by actions/work? messages)))
 
 (defn- draw-transcript [{:keys [messages session-crew] :as state} zone now today]
   (let [me-id (get-in state [:me :id])]
@@ -311,7 +324,7 @@
                role (keyword (:role message))]
            (recur (next units)
                   (if (= :user role) (:at message) asked-at)
-                  (conj out (if (= :tool role)
+                  (conj out (if (actions/work? message)
                               (reuse message [unit (:open-runs state)] #(tool-run unit state))
                               (reuse message [session-crew zone today asked-at (:current state) me-id]
                                      #(message-node message session-crew zone now asked-at (:current state) me-id))))))

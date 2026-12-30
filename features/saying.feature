@@ -4,7 +4,6 @@ Feature: What a crew says mid-turn reads as a message
   the session is opened again; it is never folded in with the tools
   (isaac-nczk).
 
-  @wip
   Scenario: said words show as the crew's message, live and on reopening
     Given an Isaac root at "target/test-state"
     And config:

@@ -5,7 +5,7 @@
  :deps {io.github.slagyr/isaac-foundation {:git/url "https://github.com/slagyr/isaac-foundation.git"
                                            :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"}
         io.github.slagyr/isaac-agent      {:git/url "https://github.com/slagyr/isaac-agent.git"
-                                           :git/sha "fdbf5924e073e28c9c852a227c4d08f749cdc8b1"}}
+                                           :git/sha "458e2b280730ee6b0b002f5698ac806df8143314"}}
  ;; isaac-http is test-only: Lido's routes are manifest data and its handlers
  ;; are plain Ring functions, inert when no HTTP host is loaded.
 
@@ -66,7 +66,7 @@
                                                                            :git/sha "0491f9021d07a0958ffd12f48c06b935799f8876"
                                                                            :deps/root "spec-support"}
                            io.github.slagyr/isaac-agent-spec              {:git/url "https://github.com/slagyr/isaac-agent.git"
-                                                                           :git/sha "fdbf5924e073e28c9c852a227c4d08f749cdc8b1"
+                                                                           :git/sha "458e2b280730ee6b0b002f5698ac806df8143314"
                                                                            :deps/root "spec"}
                            io.github.slagyr/isaac-http                  {:git/url "https://github.com/slagyr/isaac-http.git"
                                                                            :git/sha "0519df839fe3363e94a4ee6caa1a86df5c520fa7"}

@@ -7,7 +7,6 @@ Feature: A crew's thinking is there to open, like its tool calls
   Background:
     Given an Isaac root at "target/test-state"
 
-  @wip
   Scenario: thinking reaches the page live and again on reopening
     Given config:
       | defaults.frequencies.crew | cordelia |
@@ -39,7 +38,6 @@ Feature: A crew's thinking is there to open, like its tool calls
       | messages.1.text | "Start with the lens." |
       | messages.2.text | "All is well."         |
 
-  @wip
   Scenario: thinking folds into the same closed line as the tool calls around it
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
@@ -53,7 +51,6 @@ Feature: A crew's thinking is there to open, like its tool calls
       | button.tool-run | ▸ 2 tools: read garden.txt, grep "kale" in src |
     And the page shows no "li.thought" element
 
-  @wip
   Scenario: thinking with no tools beside it is one closed line
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
@@ -66,7 +63,6 @@ Feature: A crew's thinking is there to open, like its tool calls
       | button.tool-run | ▸ Thinking |
     And the page shows no "li.thought" element
 
-  @wip
   Scenario: an opened line lists the thinking in its place, still closed
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:
@@ -80,7 +76,6 @@ Feature: A crew's thinking is there to open, like its tool calls
       | li.thought  | Thinking        |
     And the page shows no "div.thought-text" element
 
-  @wip
   Scenario: opening a piece of thinking shows its text
     Given the page has session "lido-beacon" open with "cordelia"
     And the page holds the messages:

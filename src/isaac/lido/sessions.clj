@@ -96,8 +96,10 @@
 (defn- message-views [entry results]
   (let [{:keys [role content] :as message} (:message entry)
         at (utc-time (:timestamp entry))]
-    (if (= "ack" (:type entry))
-      (when-let [text (not-empty (:text entry))] [{:role "ack" :text text :at at}])
+    (case (:type entry)
+      "ack" (when-let [text (not-empty (:text entry))] [{:role "ack" :text text :at at}])
+      "reckoning" (when-not (str/blank? (:text entry))
+                    [{:role "thinking" :id (:id entry) :text (str/trim (:text entry)) :at at}])
       (when (= "message" (:type entry))
         (concat
         (when (#{"user" "assistant"} role)
@@ -123,8 +125,10 @@
                (and (= "user" role) (seq (:attachments message)))
                (assoc :attachments (attachment-views (:attachments message))))])))
         (for [call (transcript/tool-calls message)]
-          (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
-                 (get results (:id call)))))))))
+          (if-let [said (comm/said-text call)]
+            {:role "assistant" :text said :at at}
+            (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
+                   (get results (:id call))))))))))
 
 (defn joined-messages
   "The person's messages at the very end of the transcript. Once a turn is under way, these are the
