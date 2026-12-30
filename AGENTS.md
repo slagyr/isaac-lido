@@ -1,8 +1,9 @@
 # AGENTS.md — isaac-lido
 
-Read the shared Isaac conventions first: `isaac/AGENTS.md` and `isaac/ISAAC.md`
-in the [isaac](https://github.com/slagyr/isaac) repo (TDD, the bean workflow,
-Marigold fixtures, public-repo rules). This file adds what is specific here.
+The team's agents read the shared Isaac conventions first: `isaac/AGENTS.md` and
+`isaac/ISAAC.md` in the planning checkout beside this one (TDD, the bean workflow,
+Marigold fixtures, public-repo rules). That repo is private; this one is public.
+This file adds what is specific here.
 
 ## What this module is
 
