@@ -59,6 +59,12 @@
                    {:busy? true :turn-started-at (- f/now 74000)
                     :queued [{:text "Also check whether the 04:00 sweep ran, and if it did not, find out which lamp held it up"}
                              {:text "And tell me when the beacon bean lands"}]})}
+   {:key "joining" :title "Messages sent into the turn, and one still waiting"
+    :state (f/open [f/question f/ack f/read-call f/running-call]
+                   {:busy? true :turn-started-at (- f/now 74000)
+                    :queued [{:text "Also check whether the 04:00 sweep ran, and if it did not, find out which lamp held it up" :joining? true}
+                             {:text "Never mind the north lantern" :joining? true}
+                             {:text "And tell me when the beacon bean lands"}]})}
    {:key "settings" :title "Settings open"
     :state (f/open [f/question f/ack] {:settings-open? true})}
    {:key "not-found" :title "Session not found"

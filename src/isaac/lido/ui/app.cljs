@@ -369,13 +369,23 @@
           (when (some #{id} (map :current (or (:panes @store) [@store])))
             (swap! store actions/apply-action [:title/saved] {:value session})))))
 
-(defn- send-message! [token id text attachments]
+(defn- send-message! [token id text attachments join?]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
         {:method "POST" :headers {"Content-Type" "application/json"}
-         :body (js/JSON.stringify (clj->js {:text text :attachments (attachment-ids attachments)}))
+         :body (js/JSON.stringify (clj->js (cond-> {:text text :attachments (attachment-ids attachments)}
+                                                 join? (assoc :join true))))
          :on-error (fn [_]
                      (swap! store actions/apply-action [:message/failed id] {:value text})
+                     (when join? (swap! store actions/apply-action [:queue/join-failed id] {}))
                      (flash! "Not sent: Isaac didn't answer. Your message is back in the composer." 6000))}
+        (fn [_] nil)))
+
+(defn- join-waiting! [token id]
+  (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/join")
+        {:method "POST" :headers {"Content-Type" "application/json"} :body "{}"
+         :on-error (fn [_]
+                     (swap! store actions/apply-action [:queue/join-failed id] {})
+                     (flash! "Not sent now: Isaac didn't answer. Your messages still wait for the turn to end." 6000))}
         (fn [_] nil)))
 
 (defn- stop-turn! [token id]
@@ -693,6 +703,8 @@
       (reset! touch-start-y (some-> dom-event .-touches (aget 0) .-clientY)))
     (when composer-key?
       (cond
+        (and (= key "Enter") (or (.-ctrlKey dom-event) (.-metaKey dom-event)))
+        (do (.preventDefault dom-event) (dispatch! {} [[:message/send :join]]))
         (and (#{"Enter" "Tab"} key) (seq (actions/command-matches @store)) (not shift?))
         (do (.preventDefault dom-event) (dispatch! {} [[:command/pick]]))
         (and (= key "Enter") (not shift?)) (do (.preventDefault dom-event)
@@ -798,10 +810,17 @@
                                    (:attachments before))]
             (js/URL.revokeObjectURL preview)))
         (when (and (= :message/send (first action)) (not= before after) (:token after))
-          (if (:current before)
-            (send-message! (:token after) (:current before) (:draft before) (:attachments before))
+          (cond
+            (and (:current before) (empty? (:draft before)) (empty? (:attachments before)))
+            (join-waiting! (:token after) (:current before))
+            (:current before)
+            (send-message! (:token after) (:current before) (:draft before) (:attachments before) (= :join (second action)))
+            :else
             (create-session! (:token after) (:new-crew before) (:draft before) nil (:attachments before)))
           (focus-composer!))
+        (when (and (= :queue/join (first action)) (not= before after))
+          (join-waiting! (:token after) (or (second action) (:current before)))
+          (when (.-matches (js/matchMedia "(pointer: fine)")) (focus-composer!)))
         (when (= :turn/stop (first action))
           (doseq [id (remove (actions/stops-sent before) (actions/stops-sent after))]
             (stop-turn! (:token after) id))

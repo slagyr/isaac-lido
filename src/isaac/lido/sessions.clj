@@ -85,6 +85,14 @@
 
 (def ^:private agent-kinds #{"subagent" "crew"})
 
+(defn- attachment-views [attachments]
+  (mapv (fn [{:keys [path name media-type bytes] :as ref}]
+          (if-let [file-name (some-> path java.io.File. .getName)]
+            (if (and name (.endsWith file-name (str "-" name))
+                     (re-matches #"[0-9a-f]{12}" (subs file-name 0 12)))
+              {:id (subs file-name 0 12) :name name :media-type media-type :bytes bytes}
+              ref) ref)) attachments))
+
 (defn- message-views [entry results]
   (let [{:keys [role content] :as message} (:message entry)
         at (utc-time (:timestamp entry))]
@@ -113,12 +121,7 @@
                (and (= "assistant" role) (pos? (get-in message [:usage :total-tokens] 0)))
                (assoc :tokens (get-in message [:usage :total-tokens]))
                (and (= "user" role) (seq (:attachments message)))
-               (assoc :attachments (mapv (fn [{:keys [path name media-type bytes] :as ref}]
-                                            (if-let [file-name (some-> path java.io.File. .getName)]
-                                              (if (and name (.endsWith file-name (str "-" name))
-                                                       (re-matches #"[0-9a-f]{12}" (subs file-name 0 12)))
-                                                {:id (subs file-name 0 12) :name name :media-type media-type :bytes bytes}
-                                                ref) ref)) (:attachments message))))])))
+               (assoc :attachments (attachment-views (:attachments message))))])))
         (for [call (transcript/tool-calls message)]
           (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
                  (get results (:id call)))))))))
@@ -203,6 +206,16 @@
     ;; A turn names its session by display name or by id.
     (mapv #(subagent-view session-store % (or (get turns (:name %)) (get turns (:id %))) (get running (:id %))) shown)))
 
+(defn waiting-messages
+  "What people sent from Lido that still waits behind the session's running turn, in order."
+  [id]
+  (->> (binding [queue/*root* (str (or (nexus/get :root) (config/root)))] (queue/waiting-groups id))
+       (mapcat identity)
+       (filter #(= "lido" (some-> (get-in % [:origin :kind]) name)))
+       (mapv (fn [{:keys [input attachments mid-turn-input]}]
+               (cond-> {:text input :joining (= :join mid-turn-input)}
+                 (seq attachments) (assoc :attachments (attachment-views attachments)))))))
+
 (defn open-session
   ([session-store id] (open-session session-store id {}))
   ([session-store id options]
@@ -212,6 +225,7 @@
       (merge (session-view session-store session)
              (message-page (store/chronicle-transcript session-store id) options)
              {:subagents (subagents session-store id)
+              :waiting (waiting-messages id)
               :busy (boolean (store/running-turn? session-store id))})))))
 
 (defn rename-session! [session-store id title]

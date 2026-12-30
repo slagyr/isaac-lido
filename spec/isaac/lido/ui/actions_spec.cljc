@@ -74,6 +74,32 @@
       (should= [{:text "First"}] (reload ["First"]))
       (should= [{:text "First"}] (reload ["Later page"]))
       (should= [] (reload ["First" "First"]))))
+  (it "sends what waits and what is typed to the running turn on Ctrl-Enter"
+    (let [joined (sut/apply-action (assoc (queued) :draft "Third") [:message/send :join] {})]
+      (should= "" (:draft joined))
+      (should= [{:text "Second" :joining? true} {:text "Third" :joining? true}] (:queued joined))))
+  (it "sends just what waits when nothing is typed"
+    (should= [{:text "Second" :joining? true}] (:queued (sut/apply-action (queued) [:message/send :join] {})))
+    (should= [{:text "Second" :joining? true}] (:queued (sut/apply-action (queued) [:queue/join "beacon"] {}))))
+  (it "changes nothing on Ctrl-Enter with nothing typed and nothing waiting"
+    (let [state (turn (working) "turn-start")]
+      (should= state (sut/apply-action state [:message/send :join] {}))))
+  (it "sends like Enter on Ctrl-Enter when no turn runs"
+    (let [state (assoc sut/initial-state :token "t" :current "beacon" :messages [] :draft "First")]
+      (should= (sut/apply-action state [:message/send] {}) (sut/apply-action state [:message/send :join] {}))))
+  (it "lets a later message wait behind those already joining"
+    (let [state (-> (queued) (sut/apply-action [:queue/join "beacon"] {}) (assoc :draft "Third")
+                    (sut/apply-action [:message/send] {}))]
+      (should= [{:text "Second" :joining? true} {:text "Third"}] (:queued state))))
+  (it "goes back to waiting when the server never heard to join"
+    (should= [{:text "Second"}] (:queued (-> (queued) (sut/apply-action [:queue/join "beacon"] {})
+                                             (sut/apply-action [:queue/join-failed "beacon"] {})))))
+  (it "shows what waits in a session it just opened"
+    (let [opened (sut/apply-action (assoc sut/initial-state :token "t") [:session/open "beacon"] {})
+          loaded (sut/apply-action opened [:session/loaded "beacon"]
+                                   {:value {:id "beacon" :busy true :messages []
+                                            :waiting [{:text "Second" :joining true} {:text "Third" :joining false}]}})]
+      (should= [{:text "Second" :joining? true} {:text "Third"}] (:queued loaded))))
   (it "puts a queued prompt the server never took back in the composer"
     (let [failed (sut/apply-action (queued) [:message/failed "beacon"] {:value "Second"})]
       (should= [] (:queued failed))

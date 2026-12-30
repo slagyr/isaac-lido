@@ -7,6 +7,7 @@
             [ring.util.codec :as codec]
             [isaac.agent.api :as agent]
             [isaac.agent.bridge.cancellation :as cancellation]
+            [isaac.agent.turn.queue :as queue]
             [isaac.agent.slash.registry :as slash]
             [isaac.agent.session.store.spi :as store]
             [isaac.agent.session.store.impl-common :as store-path]
@@ -319,6 +320,7 @@
               (cond
                 (or (not (map? body))
                     (and (some? text) (not (string? text)))
+                    (not (contains? #{nil true false} (get body "join")))
                     (and (contains? body "attachments") (not (vector? ids)))
                     (and ids (or (nil? files) (some nil? files))))
                 (json-response 400 {:error "invalid attachments or text"})
@@ -327,8 +329,12 @@
                 :else
                 (do (sessions/remember-opened! id)
                     (.execute turn-executor
-                              ^Runnable (fn [] (agent/dispatch! (cond-> {:session-key id :input (or text "") :crew (:crew session)
+                              ^Runnable (fn []
+                                          ;; What already waits goes in first, in the order it was sent.
+                                          (when (get body "join") (queue/join-waiting! id))
+                                          (agent/dispatch! (cond-> {:session-key id :input (or text "") :crew (:crew session)
                                                                  :origin {:kind :lido}
+                                                                 :mid-turn-input (if (get body "join") :join :queue)
                                                                  :from (let [{:keys [name display-name email via]} (:isaac/principal request)]
                                                                          (if (= :token via)
                                                                            {:kind :http :id name}
@@ -341,6 +347,14 @@
                                                                  :config (or (:config request) (config/snapshot "Lido HTTP request entry"))}
                                                             (seq attachments) (assoc :attachments attachments)))))
                     (json-response 202 {:session id})))))))
+
+(defn join-handler
+  "Gives the session's waiting messages to its running turn, which reads them after the step it is on."
+  [request]
+  (let [id (get-in request [:route-params :id])]
+    (if-not (= id (:id (store/get-session (store/registered-store) id)))
+      (json-response 404 {:error "session not found"})
+      (json-response 200 {:joined (queue/join-waiting! id)}))))
 
 (defn cancel-handler
   "Stops the session's running turn, as `isaac sessions cancel` does: the marker is the durable
@@ -387,6 +401,7 @@
 (defn api-upload-attachment-handler [request] (api-handler upload-attachment-handler request))
 (defn api-attachment-handler [request] (api-handler attachment-handler request))
 (defn api-message-handler [request] (api-handler message-handler request))
+(defn api-join-handler [request] (api-handler join-handler request))
 (defn api-cancel-handler [request] (api-handler cancel-handler request))
 (defn api-commands-handler [request] (api-handler commands-handler request))
 (defn api-session-commands-handler [request] (api-handler session-commands-handler request))

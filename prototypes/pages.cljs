@@ -137,7 +137,7 @@
       :state (f/open [f/question f/read-call f/running-call] {:busy? true :now ts-now :turn-started-at (- ts-now 3790000)})}]}
 
    {:id "composer" :group "Page" :label "Composer"
-    :lede "Writing to the crew selected in the sidebar. While the crew works, a sent prompt waits above the composer until the crew reads it. The arrow on the first one, Send now, stops the running turn so it is read at once."
+    :lede "Writing to the crew selected in the sidebar. While the crew works, a sent prompt waits above the composer until the turn ends. Ctrl-Enter, or the arrow on the first one waiting, sends everything waiting into the running turn."
     :view :composer
     :sections
     [{:title "A new session" :state (f/state {})}

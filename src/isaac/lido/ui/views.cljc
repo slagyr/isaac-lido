@@ -341,21 +341,26 @@
 (declare text-setting)
 
 (defn- queued-prompts
-  "Prompts sent while the crew worked: they wait here, in order, until the crew
-   reads them. Send now, on the first, stops the running turn, and the message
-   behind a stopped turn is next."
+  "Prompts sent while the crew worked: they wait here, in order, until the turn
+   ends. Send now, on the first one waiting, gives them all to the running turn,
+   as Ctrl-Enter does: the crew reads them after the step it is on."
   [{:keys [queued stopping current] :as state}]
   (when (seq queued)
     (let [crew     (str/capitalize (or (:session-crew state) (:new-crew state) "The crew"))
-          running? (and (actions/working? state) (not= :sent stopping))]
+          running? (and (actions/working? state) (not= :sent stopping))
+          offer    (when (and running? current)
+                     (first (keep-indexed (fn [index prompt] (when-not (:joining? prompt) index)) queued)))]
       [:ul.queued {:aria-label "Waiting messages"}
-       (map-indexed (fn [index {:keys [text]}]
+       (map-indexed (fn [index {:keys [text joining?]}]
                       [:li.queued-prompt {:replicant/key index}
                        [:div.queued-message
-                        [:span.queued-label (str crew " will read this " (if running? "after the current step" "next"))]
+                        [:span.queued-label (cond
+                                              (not running?) (str crew " will read this next")
+                                              joining?       (str crew " will read this after the current step")
+                                              :else          (str "Waiting for " crew " to finish"))]
                         [:span.queued-text text]]
-                       (when (and running? current (zero? index))
-                         [:button.send-now {:type "button" :title "Send now" :on {:click [[:turn/stop current]]}}
+                       (when (= index offer)
+                         [:button.send-now {:type "button" :title "Send now (Ctrl-Enter)" :on {:click [[:queue/join current]]}}
                           (icon :send) [:span.sr-only "Send now"]])]) queued)])))
 
 (defn composer [{:keys [draft] :as state}]

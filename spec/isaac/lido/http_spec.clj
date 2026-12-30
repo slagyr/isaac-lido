@@ -143,7 +143,26 @@
         (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
         (should= "beacon" (:session-key (deref request 1000 nil)))
         (should= "Ahoy" (:input @request))
-        (should= {:kind :lido} (:origin @request))))))
+        (should= {:kind :lido} (:origin @request))
+        (should= :queue (:mid-turn-input @request)))))
+  (it "joins what waits, then this message, to the running turn when asked to"
+    (let [calls (atom [])
+          done  (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    isaac.agent.turn.queue/join-waiting! (fn [id] (swap! calls conj [:join id]) 2)
+                    agent/dispatch! (fn [{:keys [input mid-turn-input]}] (swap! calls conj [input mid-turn-input]) (deliver done true))
+                    isaac.lido.sessions/remember-opened! (fn [_] nil)]
+        (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\",\"join\":true}"})))
+        (deref done 1000 nil)
+        (should= [[:join "beacon"] ["Ahoy" :join]] @calls)
+        (should= 400 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\",\"join\":\"yes\"}"}))))))
+  (it "joins what waits without a new message"
+    (with-redefs [store/registered-store (fn [] :sessions)
+                  store/get-session (fn [_ id] (when (= id "beacon") {:id id}))
+                  isaac.agent.turn.queue/join-waiting! (fn [_] 2)]
+      (should= {:joined 2} (json/parse-string (:body (sut/join-handler {:route-params {:id "beacon"}})) true))
+      (should= 404 (:status (sut/join-handler {:route-params {:id "absent"}}))))))
 
 (describe "Lido session HTTP"
   (it "passes the query to the session search and records sent sessions"

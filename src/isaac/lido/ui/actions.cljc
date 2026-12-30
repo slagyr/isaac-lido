@@ -58,6 +58,14 @@
   (let [[before [_ & after]] (split-with (complement pred) (:queued state))]
     (cond-> state (some pred (:queued state)) (assoc :queued (vec (concat before after))))))
 
+(defn- join-queued
+  "Everything waiting goes to the running turn, in order."
+  [state]
+  (cond-> state (seq (:queued state)) (update :queued (partial mapv #(assoc % :joining? true)))))
+
+(defn- unjoin-queued [state]
+  (cond-> state (seq (:queued state)) (update :queued (partial mapv #(dissoc % :joining?)))))
+
 (defn- user-text-counts [messages]
   (frequencies (map :text (filter #(= :user (keyword (:role %))) messages))))
 
@@ -70,6 +78,13 @@
               (nth (iterate (fn [state] (unqueue state #(= text (:text %)))) state)
                    (max 0 (- n (get shown text 0)))))
             state (user-text-counts loaded))))
+
+(defn- waiting-loaded
+  "A page that just opened the session learns from the server what waits there; one that sent the messages knows."
+  [state waiting]
+  (cond-> state
+    (and (empty? (:queued state)) (seq waiting))
+    (assoc :queued (mapv #(cond-> (select-keys % [:text :attachments]) (:joining %) (assoc :joining? true)) waiting))))
 
 (defn- join-message
   "A message the running turn took in: it starts no turn of its own, so this is what brings it into the conversation."
@@ -343,7 +358,10 @@
                     (some #(nil? (:id %)) (:attachments state)) state
                     (and (or (seq (:draft state)) (seq (:attachments state))) (:busy? state) (:current state))
                     (-> (assoc state :draft "" :attachments [] :command-menu-closed? true)
-                        (update :queued (fnil conj []) (cond-> {:text (:draft state)} (seq (:attachments state)) (assoc :attachments (:attachments state)))))
+                        (update :queued (fnil conj []) (cond-> {:text (:draft state)} (seq (:attachments state)) (assoc :attachments (:attachments state))))
+                        ;; Enter waits for the turn to end; Ctrl-Enter sends this and all that waits into it.
+                        (cond-> (= :join (first _args)) join-queued))
+                    (and (= :join (first _args)) (:busy? state) (:current state)) (join-queued state)
                     (and (or (seq (:draft state)) (seq (:attachments state))) (not (:busy? state)) (or (:current state) (:new-crew state)))
                     (-> (assoc state :draft "" :attachments [] :command-turn? false :command-menu-closed? true :last-sent (:draft state) :busy? true :started? true :ack nil :awaiting-start? true
                                :transcript/pinned? true :transcript/new-messages? false :subagents (still-running (:subagents state)) :turn-started-at (:now state))
@@ -416,7 +434,7 @@
                                 (assoc :session/before (:before value) :session/history-loading? false))
     :session/history-failed (assoc state :session/history-loading? false)
     :session/loaded (settle-unfinished
-                     (assoc (unqueue-arrived state (:messages value)) :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
+                     (assoc (waiting-loaded (unqueue-arrived state (:messages value)) (:waiting value)) :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
                            :session/history-loading? false :session/loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
                            :open-crew (:crew value)
@@ -467,6 +485,8 @@
       :turn/stop (in-session state (or (first args) (:current state))
                              #(if (and (:current %) (working? %)) (assoc % :stopping :sent) %))
       :stop/failed (in-session state (first args) #(dissoc % :stopping))
+      :queue/join (in-session state (or (first args) (:current state)) join-queued)
+      :queue/join-failed (in-session state (first args) unjoin-queued)
       :stop/withdraw (cond-> (withdraw-stop state)
                        panes (update :panes (partial mapv withdraw-stop)))
       :route/changed (restore-grid state (or (first args) (:value event) "/lido"))

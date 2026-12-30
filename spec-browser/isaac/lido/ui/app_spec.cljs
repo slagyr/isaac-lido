@@ -1217,8 +1217,8 @@
             (should= [["POST" "/lido/api/sessions/lido-beacon/cancel"]] @requests)
             (finally (.remove el)))))))
 
-  (it "stops with one press of Send now, and keeps the message waiting for its turn"
-    (with-requests (answered {:cancelled true})
+  (it "gives what waits to the running turn with one press of Send now"
+    (with-requests (answered {:joined 1})
       (fn [requests]
         (let [el (js/document.createElement "div")]
           (.appendChild (.-body js/document) el)
@@ -1226,10 +1226,37 @@
             (swap! sut/store assoc :queued [{:text "Check the lens"}])
             (sut/mount-transcript! el)
             (.click (.querySelector el ".send-now"))
-            (should= "Stopping…" (text-of el ".status-crew"))
-            (should= "Cordelia will read this next" (text-of el ".queued-label"))
-            (should= [["POST" "/lido/api/sessions/lido-beacon/cancel"]] @requests)
+            (should= "Cordelia is working" (text-of el ".status-crew"))
+            (should= "Cordelia will read this after the current step" (text-of el ".queued-label"))
+            (should= [["POST" "/lido/api/sessions/lido-beacon/join"]] @requests)
             (finally (.remove el)))))))
+
+  (it "waits on Enter, joins on Ctrl-Enter, and sends what waits when nothing is typed"
+    (doseq [modifier ["ctrlKey" "metaKey"]]
+      (with-requests (answered {})
+        (fn [requests]
+          (let [el     (js/document.createElement "div")
+                enter! (fn [modified?]
+                         (let [options #js {:key "Enter" :bubbles true :cancelable true}]
+                           (when modified? (aset options modifier true))
+                           (.dispatchEvent (.querySelector el ".composer textarea")
+                                           (js/KeyboardEvent. "keydown" options))))]
+            (.appendChild (.-body js/document) el)
+            (swap! sut/store assoc :queued [])
+            (try
+              (sut/mount-transcript! el)
+              (type! el "Check the lens")
+              (enter! false)
+              (should= "Waiting for Cordelia to finish" (text-of el ".queued-label"))
+              (enter! true)
+              (should= [{:text "Check the lens" :joining? true}] (:queued @sut/store))
+              (type! el "And the wick")
+              (enter! true)
+              (should= [true true] (mapv :joining? (:queued @sut/store)))
+              (should= ["/lido/api/sessions/lido-beacon/messages"
+                        "/lido/api/sessions/lido-beacon/join"
+                        "/lido/api/sessions/lido-beacon/messages"] (mapv second @requests))
+              (finally (.remove el))))))))
 
   (it "goes back to working when nothing was stopped"
     (with-requests (answered {:cancelled false})

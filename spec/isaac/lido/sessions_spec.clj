@@ -72,6 +72,19 @@
     (store/clear-in-flight! @store* "nightwatch")
     (should= false (:busy (sut/open-session @store* "nightwatch"))))
 
+  (it "opens a session with what was sent from Lido and still waits there, in order"
+    (nexus/-with-nested-nexus {:root "/tmp/lido-spec"}
+      (store/open-session! @store* "nightwatch" {:crew "atticus" :origin {:kind :lido}})
+      (doseq [[id input extra] [["w1" "Check the lens" {:mid-turn-input :join}]
+                                ["w2" "And the wick" {:mid-turn-input :queue}]
+                                ["w3" "Three moorings" {:origin {:kind :subagent}}]
+                                ["w4" "Already read" {:state :absorbed}]
+                                ["w5" "Elsewhere" {:session "daywatch"}]]]
+        (queue/enqueue! (merge {:id id :input input :session "nightwatch" :state :waiting-session
+                                :origin {:kind :lido} :created-at (str "2026-12-29T10:00:0" (subs id 1) "Z")} extra)))
+      (should= [{:text "Check the lens" :joining true} {:text "And the wick" :joining false}]
+               (:waiting (sut/open-session @store* "nightwatch")))))
+
   (it "agrees with a fresh CLI-style store on a running session"
     (let [owner (sidecar/create-store "/tmp/lido-spec" @filesystem)
           reader (sidecar/create-store "/tmp/lido-spec" @filesystem)]
