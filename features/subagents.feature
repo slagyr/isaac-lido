@@ -3,8 +3,8 @@ Feature: Sub-agents under the composer
   composer as a little bot labeled with its task: spinning while it works,
   dimmed with a check (or a cross) once it has finished. Finished ones stay
   until the next turn starts; one still at work stays until it finishes.
-  The sidebar lists every running sub-agent, whichever session spawned it. Clicking one opens its session in a pane beside the
-  conversation that spawned it. Sub-agent sessions stay out of the crew
+  Clicking one opens its session in a pane beside the conversation that
+  spawned it. Sub-agent sessions stay out of the crew
   lists and search; this row is how the reader reaches them. A sub-agent's
   label is its session's title, else the first line of its task. Page
   scenarios render Lido's views directly (the same .cljc the browser runs).
@@ -38,15 +38,6 @@ Feature: Sub-agents under the composer
     Then the page shows:
       | element             | text |
       | span.subagent-badge | ✓    |
-
-  Scenario: the sidebar shows a sub-agent at work for a session that isn't open
-    Given the page has session "lido-beacon" open with "cordelia"
-    When the page receives the stream event:
-      | type     | session     | subagent | label                 | status  | parent-label |
-      | subagent | lido-harbor | scout-7  | Fetch the tide tables | running | Harbor watch |
-    Then the page shows:
-      | element            | text                  |
-      | span.session-title | Fetch the tide tables |
 
   Scenario: clicking a sub-agent opens its session beside the conversation
     Given the page lists the sessions:

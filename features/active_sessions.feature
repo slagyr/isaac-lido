@@ -2,10 +2,11 @@ Feature: The sidebar shows which sessions are busy and which wait for you
   A session is working while a turn runs in it. It is in the background when
   no turn runs but a command or sub-agent it started still does. It is your
   turn when it finished or failed, nothing it started is still running, and
-  you have not looked since. Otherwise it is quiet. The sidebar's Active list
-  holds every session that is not quiet, your turn first. Only sessions
+  you have not looked since. Otherwise it is quiet. A small icon on a
+  session's row, and on its crew's, says which. The open session shows what
+  runs in the background as chips beneath the message box. Only sessions
   started or opened in Lido can be your turn, so cron jobs and bean workers
-  do not fill the list. Looking at a session clears it.
+  do not ask for the reader. Looking at a session clears it.
 
   Background:
     Given an Isaac root at "target/test-state"
@@ -113,12 +114,28 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | active.0.id    | "lido-harbor" |
       | active.0.state | "your-turn"   |
 
-  Scenario: the Active list says what each session is doing
-    Given the page applies the action [:time/tick] with:
-      """
-      1798743720000
-      """
+  @wip
+  Scenario: a crew shows an icon for each thing its sessions are doing
     When the page applies the action [:crews/loaded] with:
+      """
+      {:crews ["cordelia" "atticus"] :default "cordelia"
+       :active [{:id "lido-harbor" :label "Harbor watch" :crew "cordelia" :state "your-turn"}
+                {:id "lido-galley" :label "Galley stores" :crew "atticus" :state "your-turn" :failed true}
+                {:id "lido-beacon" :label "Beacon watch" :crew "atticus" :state "working" :started "2026-12-31T19:00:00Z"}
+                {:id "lido-anchor" :label "Anchor watch" :crew "atticus" :state "working" :started "2026-12-31T19:00:30Z"}
+                {:id "lido-bilge" :label "Bilge check" :crew "cordelia" :state "background"
+                 :commands [{:id "exec-1" :command "bb ci" :started "2026-12-31T19:01:20Z"}]}]}
+      """
+    Then the page shows:
+      | element                   | text                        |
+      | span.row-state.your-turn  | 1 your turn                 |
+      | span.row-state.background | 1 running in the background |
+      | span.row-state.failed     | 1 failed, your turn         |
+      | span.row-state.working    | 2 working                   |
+
+  @wip
+  Scenario: each session under its crew shows its own state, even one too old to be listed
+    Given the page applies the action [:crews/loaded] with:
       """
       {:crews ["cordelia"] :default "cordelia"
        :active [{:id "lido-harbor" :label "Harbor watch" :crew "cordelia" :state "your-turn"}
@@ -128,30 +145,37 @@ Feature: The sidebar shows which sessions are busy and which wait for you
                  :commands [{:id "exec-1" :command "bb ci" :started "2026-12-31T19:01:20Z"}]
                  :subagents [{:id "scout-7" :label "Fetch the tide tables" :started "2026-12-31T19:01:00Z"}]}]}
       """
-    Then the page shows:
-      | element            | text                              |
-      | span.session-title | Harbor watch                      |
-      | small.active-state | Your turn                         |
-      | small.active-state | Your turn · failed                |
-      | small.active-state | Working · 2m                      |
-      | small.active-state | 1 command, 1 sub-agent · 1m       |
-
-  Scenario: a session under its crew shows the same state
-    Given the page applies the action [:crews/loaded] with:
-      """
-      {:crews ["cordelia"] :default "cordelia"
-       :active [{:id "lido-harbor" :label "Harbor watch" :crew "cordelia" :state "your-turn"}]}
-      """
     When the page applies the action [:crew/open "cordelia"]
     And the page applies the action [:crew-sessions/loaded] with:
       """
-      {:crew "cordelia" :sessions [{:id "lido-harbor" :label "Harbor watch" :crew "cordelia"}]}
+      {:crew "cordelia" :more true
+       :sessions [{:id "lido-harbor" :label "Harbor watch" :crew "cordelia"}
+                  {:id "lido-galley" :label "Galley stores" :crew "cordelia"}
+                  {:id "lido-beacon" :label "Beacon watch" :crew "cordelia"}]}
       """
     Then the page shows:
-      | element                  | text      |
-      | span.row-state.your-turn | Your turn |
+      | element                   | text                   |
+      | span.row-state.your-turn  | Your turn              |
+      | span.row-state.failed     | Your turn · failed     |
+      | span.row-state.working    | Working                |
+      | span.session-title        | Bilge check            |
+      | span.row-state.background | 1 command, 1 sub-agent |
 
-  Scenario: the open session shows its background commands above the message box
+  @wip
+  Scenario: the button that opens a hidden sidebar shows the most pressing state
+    Given the page applies the action [:crews/loaded] with:
+      """
+      {:crews ["cordelia"] :default "cordelia"
+       :active [{:id "lido-harbor" :label "Harbor watch" :crew "cordelia" :state "your-turn"}
+                {:id "lido-beacon" :label "Beacon watch" :crew "cordelia" :state "working" :started "2026-12-31T19:00:00Z"}]}
+      """
+    When the page applies the action [:sidebar/toggle]
+    Then the page shows:
+      | element          | text        |
+      | span.hidden-mark | 1 your turn |
+
+  @wip
+  Scenario: the open session shows its background commands beneath the message box
     Given the page has session "lido-bilge" open with "cordelia"
     And the page applies the action [:time/tick] with:
       """
@@ -167,3 +191,31 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | element              | text   |
       | span.command-label   | bb ci  |
       | span.command-elapsed | 40s    |
+
+  @wip
+  Scenario: more than three things in the background fold into one line that opens
+    Given the page has session "lido-bilge" open with "cordelia"
+    When the page applies the action [:session/loaded] with:
+      """
+      {:crew "cordelia" :messages []
+       :subagents [{:id "scout-1" :label "Fetch the tide tables" :status "running"}
+                   {:id "scout-2" :label "Read the fuel log" :status "failed"}
+                   {:id "scout-3" :label "Count the gulls" :status "done"}]}
+      """
+    And the page applies the action [:stream/event] with:
+      """
+      {:type "active"
+       :active [{:id "lido-bilge" :label "Bilge check" :crew "cordelia" :state "background"
+                 :commands [{:id "exec-1" :command "bb ci" :started "2026-12-31T19:01:20Z"}]
+                 :subagents [{:id "scout-1" :label "Fetch the tide tables" :started "2026-12-31T19:01:00Z"}]}]}
+      """
+    Then the page shows:
+      | element           | text                                               |
+      | span.helpers-text | 1 command, 1 sub-agent running · 1 failed · 1 done |
+    When the page applies the action [:tool-run/toggle "helpers"]
+    Then the page shows:
+      | element             | text                  |
+      | span.command-label  | bb ci                 |
+      | span.subagent-label | Fetch the tide tables |
+      | span.subagent-label | Read the fuel log     |
+      | span.subagent-label | Count the gulls       |
