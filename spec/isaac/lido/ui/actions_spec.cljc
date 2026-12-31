@@ -615,19 +615,6 @@
                        :subagents [{:id "scout" :label "Scout" :status "running"} {:id "pilot" :label "Pilot" :status "done"}])]
       (should= ["scout"] (mapv :id (:subagents (sut/apply-action state [:stream/event] {:value {:type "turn-start" :session "beacon"}}))))
       (should= ["scout"] (mapv :id (:subagents (sut/apply-action state [:message/send] {}))))))
-  (it "tracks running children of every session, on screen or not"
-    (let [event (fn [s e] (sut/apply-action s [:stream/event] {:value (merge {:type "subagent" :session "harbor" :subagent "scout" :label "Fetch tides"
-                                                                             :crew "cordelia" :parent-label "Harbor" :at "2026-12-03T10:00:00Z"} e)}))
-          harbor {:id "harbor" :label "Harbor" :crew "cordelia" :state "background"
-                  :subagents [{:id "scout" :label "Fetch tides" :started "2026-12-03T10:00:00Z"}]}
-          alone (assoc sut/initial-state :current "beacon")
-          split (sut/apply-action alone [:layout/set "2"] {})]
-      (doseq [state [alone split]]
-        (let [running (event state {:status "running"})]
-          (should= [harbor] (:active running))
-          (should= [harbor] (:active (event running {:status "running"})))
-          (should= [harbor] (:active (event (assoc state :active [{:id "harbor" :label "Harbor" :crew "cordelia" :state "your-turn"}])
-                                            {:status "running"})))))))
   (it "takes the whole active list from the stream without touching the open conversation"
     (let [waiting [{:id "harbor" :label "Harbor" :state "your-turn"}]
           alone (assoc sut/initial-state :current "beacon" :messages [{:role :user :text "Lit?"}])]

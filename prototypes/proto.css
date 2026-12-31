@@ -1,7 +1,9 @@
 /* The prototypes page's own chrome (proto-*). Specimens use lido.css and the
    skin untouched; these rules only frame them. */
 
-html, body { height: auto; }
+/* The product page never scrolls as a whole (split.css); this one does. */
+html, body { height: auto; overflow: visible; }
+html { overflow: hidden auto; }
 body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Nunito', system-ui, sans-serif; }
 .proto { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
 .proto-nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 1.25rem 1rem;
@@ -39,7 +41,7 @@ body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-fami
 .proto-frame { position: relative; overflow: hidden; }
 .proto-frame > .lido { height: 100%; }
 .proto-screen { border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); }
-.proto-screen.desktop { width: 1180px; height: 720px; }
+.proto-screen.desktop { width: min(100%, 1180px); height: 720px; }
 .proto-screen.phone { width: 390px; height: 720px; }
 .proto-screen.split { width: 100%; max-width: 1440px; aspect-ratio: 16 / 10; }
 .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; margin: .5rem 0 2rem; }
@@ -52,3 +54,9 @@ body.proto-body { margin: 0; background: var(--bg); color: var(--ink); font-fami
 .glyph-sample { line-height: 1; color: var(--accent); }
 .icon-card figcaption { display: flex; flex-direction: column; gap: .15rem; margin-top: .6rem; font-size: .85rem; color: var(--muted); }
 .icon-card figcaption strong { color: var(--ink); font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+.proto-new { display: inline-block; margin-left: .5rem; padding: .05rem .45rem; border-radius: 999px; background: var(--accent); color: var(--bg);
+  font: 700 .68rem 'Nunito', system-ui, sans-serif; vertical-align: middle; }
+.proto-trail { margin: 0 0 2.5rem; padding-left: 1.4rem; line-height: 1.8; }
+.proto-trail a { color: var(--accent); }
+.proto-section { scroll-margin-top: 1rem; }
+.proto-section:target .proto-section-title { color: var(--accent); }

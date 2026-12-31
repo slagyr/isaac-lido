@@ -22,6 +22,23 @@
                    "bramble" {:sessions [] :more false}}
    :host-crew "cordelia" :new-crew "cordelia"})
 
+(def harbor {:id "discord-417" :label "Is the north pier lantern out?" :crew "cordelia" :state "your-turn"})
+(def seeds {:id "lido-seeds" :label "Seed catalog for spring" :crew "atticus" :state "your-turn" :failed true})
+(def beacon {:id "lido-beacon" :label "Check the beacon logs" :crew "cordelia" :state "background"
+             :commands [{:id "exec-1" :command "bb spec && bb features" :started (ago 0.7)}]
+             :subagents [{:id "sub-tides" :label "Fetch the tide tables" :started (ago 1.1)}]})
+(def many-commands
+  (vec (map-indexed (fn [i c] {:id (str "exec-m" i) :command c :started (ago (+ 0.7 (* 1.3 i)))})
+                    ["bb spec" "bb features" "tail -f logs/beacon.log" "ping -c 90 north-pier.example"])))
+(def many-subagents
+  (vec (map-indexed (fn [i [label status]] {:id (str "sub-m" i) :label label :status status :started (ago (+ 1.1 (* 0.8 i)))})
+                    [["Fetch the tide tables" "running"] ["Read the fuel log" "running"] ["Count the gulls" "done"]
+                     ["Check the fog horn" "running"] ["Survey the south pier" "failed"] ["Order lantern wicks" "running"]
+                     ["Draft the winter rota" "done"] ["Compare ferry times" "running"]])))
+(def crowded (assoc beacon :commands many-commands :subagents (filterv #(= "running" (:status %)) many-subagents)))
+(def rota {:id "lido-rota" :label "Lighthouse rota" :crew "bramble" :state "working" :started (ago 2.2)})
+(def active "A session in every state." [harbor seeds beacon rota])
+
 (defn state
   "A page state: the page's initial state, the base mocks, then `overrides`."
   [overrides]

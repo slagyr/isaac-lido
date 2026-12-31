@@ -114,7 +114,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | active.0.id    | "lido-harbor" |
       | active.0.state | "your-turn"   |
 
-  @wip
   Scenario: a crew shows an icon for each thing its sessions are doing
     When the page applies the action [:crews/loaded] with:
       """
@@ -133,7 +132,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | span.row-state.failed     | 1 failed, your turn         |
       | span.row-state.working    | 2 working                   |
 
-  @wip
   Scenario: each session under its crew shows its own state, even one too old to be listed
     Given the page applies the action [:crews/loaded] with:
       """
@@ -161,7 +159,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | span.session-title        | Bilge check            |
       | span.row-state.background | 1 command, 1 sub-agent |
 
-  @wip
   Scenario: the button that opens a hidden sidebar shows the most pressing state
     Given the page applies the action [:crews/loaded] with:
       """
@@ -174,7 +171,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | element          | text        |
       | span.hidden-mark | 1 your turn |
 
-  @wip
   Scenario: the open session shows its background commands beneath the message box
     Given the page has session "lido-bilge" open with "cordelia"
     And the page applies the action [:time/tick] with:
@@ -192,7 +188,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | span.command-label   | bb ci  |
       | span.command-elapsed | 40s    |
 
-  @wip
   Scenario: more than three things in the background fold into one line that opens
     Given the page has session "lido-bilge" open with "cordelia"
     When the page applies the action [:session/loaded] with:

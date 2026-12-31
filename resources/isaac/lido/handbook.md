@@ -114,24 +114,27 @@ a valid choice. New chat returns to the empty deck without a form. Lido-created 
 special tag. The conversation reads the full chronicle, including messages
 from before compaction. Sending is available in any open session.
 
-**Busy, or waiting for you.** The Active list at the top of the sidebar holds
-every session that is not quiet, whichever comm it came from. Sessions that wait
-for you come first:
+**Busy, or waiting for you.** A small icon on each crew and session in the
+sidebar says what is going on, whichever comm the session came from:
 
-- **Your turn**: its last turn finished or failed, nothing it started is still
-  running, and you have not looked since. Only sessions started or opened in Lido
-  can wait for you, so cron jobs and workers do not fill the list. A turn you
-  stopped does not count. Having the session on a visible screen counts as
-  looking; a hidden tab does not. This is kept on the host (`lido/unseen.edn`),
-  so it is the same on every device and survives a restart.
-- **Working**: a turn is running.
-- **1 command, 1 sub-agent**: no turn is running, but work it started still is.
-  You can write to it meanwhile. What a sub-agent does counts for the session
-  that sent it. Background commands do not survive a restart.
+- **Dot, your turn**: its last turn finished, nothing it started is still
+  running, and you have not looked since. A red mark means that turn failed.
+  Only sessions started or opened in Lido can wait for you, so cron jobs and
+  workers do not ask for you. A turn you stopped does not count. Having the
+  session on a visible screen counts as looking; a hidden tab does not. This is
+  kept on the host (`lido/unseen.edn`), so it is the same on every device and
+  survives a restart.
+- **Spinner, working**: a turn is running.
+- **Clock, in the background**: no turn is running, but a command or sub-agent it
+  started still is. You can write to it meanwhile. What a sub-agent does counts
+  for the session that sent it. Background commands do not survive a restart.
 
-The same marks show on a session's row under its crew. The open session also lists
-its background commands beside its sub-agents, by the message box. A turn that starts by itself, such
-as a command's result, a sub-agent's report or a timer, shows live like any other.
+A crew shows one icon for each thing its sessions are doing, and always lists the
+busy and waiting ones. With the sidebar hidden, the button that opens it shows the
+most pressing one. The open session shows its background commands and sub-agents as
+chips beneath the message box; more than three fold into one line that opens. A turn
+that starts by itself, such as a command's result, a sub-agent's report or a timer,
+shows live like any other.
 
 All session API routes require a `:lido` token (never public). A Lido token
 can read **every session's conversation** on the host; mint one only for

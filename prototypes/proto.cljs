@@ -13,7 +13,7 @@
 
 (defonce app (atom {:route nil :widths :both :states {}}))
 
-(defn- route [] (let [hash (subs (or (.-hash js/location) "") 1)] (if (seq hash) hash (:id (first pages/pages)))))
+(defn- route [] (let [hash (subs (or (.-hash js/location) "") 1)] (if (seq hash) hash "new")))
 
 (def private-view
   ;; Views the page keeps private; the prototypes still show them.
@@ -33,7 +33,9 @@
     :sign-in [:div.lido (views/sign-in state)]
     :page [:div.proto-frame {:style {:height (str (or height 640) "px")}} (views/page state [])]))
 
-(defn- specimen [page index {:keys [title meta state height space]} widths states]
+(def new-badge [:span.proto-new "new"])
+
+(defn- specimen [page index {:keys [title meta state height space new?]} widths states]
   (let [id (str (:id page) "/" index)
         state (get states id state)
         sample (fn [width]
@@ -41,7 +43,7 @@
                                      :style (when space {:padding-top (str space "px")})}
                   (render-view (:view page) state height)])]
     [:section.proto-section {:replicant/key id}
-     [:h2.proto-section-title title]
+     [:h2.proto-section-title title (when new? new-badge)]
      (when meta [:p.proto-section-meta meta])
      [:div.proto-samples
       (when (#{:both :desktop} widths) (sample :desktop))
@@ -49,30 +51,50 @@
       ;; sections show phone width on the Screens page (real iframes).
       (when (and (#{:both :phone} widths) (not= :page (:view page))) (sample :phone))]]))
 
+(defn- screen-section [{:keys [key title only new?]} widths]
+  [:section.proto-section {:replicant/key key}
+   [:h2.proto-section-title title (when new? new-badge) " " [:a {:href (str "/prototypes/screen.html?s=" key) :target "_blank"} "open"]]
+   [:div.proto-samples
+    (for [width [:desktop :phone]
+          :when (and (#{:both width} widths) (contains? #{nil width} only))]
+      [:iframe.proto-screen {:replicant/key (name width) :class (name width) :src (str "/prototypes/screen.html?s=" key)
+                             :title (str title ", " (name width))}])]])
+
+(defn- new-page
+  "Everything marked :new?, in one walk: the parts first, then the whole page in each layout."
+  [widths states]
+  (let [parts (for [page pages/pages [index section] (map-indexed vector (:sections page)) :when (:new? section)]
+                [page index section])
+        ;; The sidebar tells the story; the rest follows from it.
+        parts (sort-by (fn [[page]] (if (= "sidebar" (:id page)) 0 1)) parts)
+        screens (filter :new? screens/all)]
+    [:div
+     [:header.proto-page-header [:h1 "What's new"]
+      [:p.proto-lede "Which sessions are busy, and which wait for you. Scroll down: first each new part, then the whole page in each layout. Everything can be clicked, and nothing is sent anywhere."]]
+     [:ol.proto-trail
+      (for [[page _ section] parts] [:li {:replicant/key (:title section)} (:title section) " (" [:a {:href (str "#" (:id page))} (:label page)] ")"])
+      (for [{:keys [key title]} screens] [:li {:replicant/key key} title " (" [:a {:href "#screens"} "Screens"] ")"])]
+     (for [[page index section] parts] (specimen page index section widths states))
+     (for [screen screens] (screen-section screen widths))]))
+
 (defn- screens-page [widths]
   [:div
    [:header.proto-page-header [:h1 "Screens"]
     [:p.proto-lede "The whole page in a few states. Each frame is the real page; click around."]]
-   (for [{:keys [key title]} screens/all]
-     [:section.proto-section {:replicant/key key}
-      [:h2.proto-section-title title " " [:a {:href (str "/prototypes/screen.html?s=" key) :target "_blank"} "open"]]
-      [:div.proto-samples
-       (when (#{:both :desktop} widths)
-         [:iframe.proto-screen.desktop {:src (str "/prototypes/screen.html?s=" key) :title (str title ", desktop")}])
-       (when (#{:both :phone} widths)
-         [:iframe.proto-screen.phone {:src (str "/prototypes/screen.html?s=" key) :title (str title ", phone")}])]])])
+   (for [screen screens/all] (screen-section screen widths))])
 
 (defn- nav [current]
   [:nav.proto-nav
    [:h1.proto-brand "Lido prototypes"]
+   [:div.proto-group [:ul [:li [:a {:href "#new" :class (when (= "new" current) "current")} "What's new"]]]]
    (for [group (distinct (map :group pages/pages))
          :let [items (filter #(= group (:group %)) pages/pages)]]
      [:div.proto-group {:replicant/key group}
       [:h2 (:group (first items))]
-      [:ul (for [{:keys [id label]} items]
-             [:li {:replicant/key id} [:a {:href (str "#" id) :class (when (= id current) "current")} label]])]])
+      [:ul (for [{:keys [id label sections]} items]
+             [:li {:replicant/key id} [:a {:href (str "#" id) :class (when (= id current) "current")} label (when (some :new? sections) new-badge)]])]])
    [:div.proto-group [:h2 "Whole page"]
-    [:ul [:li [:a {:href "#screens" :class (when (= "screens" current) "current")} "Screens"]]]]
+    [:ul [:li [:a {:href "#screens" :class (when (= "screens" current) "current")} "Screens" (when (some :new? screens/all) new-badge)]]]]
    [:div.proto-group [:h2 "Library"]
     [:ul [:li [:a {:href "#icons" :class (when (= "icons" current) "current")} "Icons"]]]]])
 
@@ -91,7 +113,7 @@
         [:div
          [:header.proto-page-header [:h1 (:label page)] [:p.proto-lede (:lede page)]]
          (map-indexed (fn [i section] (specimen page i section widths states)) (:sections page))]
-        (if (= "icons" route) (icons/page) (screens-page widths)))]]))
+        (case route "new" (new-page widths states) "icons" (icons/page) (screens-page widths)))]]))
 
 (defn- render! [] (r/render (js/document.getElementById "app") (view @app)))
 

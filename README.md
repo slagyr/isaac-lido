@@ -94,6 +94,8 @@ desktop and phone width, plus whole-page screens.
   together. Clicks apply the real actions to that specimen alone.
 - **Keep the record.** When a component gains a state, add a section in
   `prototypes/pages.cljs`; keep the old ones.
+- **What's new** (the first page) collects every section and screen marked
+  `:new? true`, in every layout, for review. Drop the mark once it is reviewed.
 - **Candidates** for a look sit side by side as sections, scoped in
   `prototypes/looks.css`. The chosen one moves into `lido.css`; the others go.
 - **Proposals** sketch what isn't built yet (`prototypes/proposals.cljs`),

@@ -20,8 +20,27 @@
                   (actions/apply-action [:layout/set n] {}))]
     (merge state options)))
 
+(def tides [{:id "sub-tides" :label "Fetch the tide tables" :status "running" :started (f/ago 1.1)}])
+
+(def active-conversation
+  (f/open [f/question {:role :assistant :text "Both are under way. I'll report when they finish."}]
+          {:session-label "Check the beacon logs" :active f/active :subagents tides}))
+
+(defn active-split [n]
+  (assoc-in (split-state n {:active f/active}) [:panes 0 :subagents] tides))
+
+(def new-screens
+  [{:new? true :key "active" :title "Whole page, one session" :state active-conversation}
+   {:new? true :key "active-many" :title "Whole page, a dozen things in the background"
+    :state (assoc active-conversation :active [f/harbor f/seeds f/crowded f/rota] :subagents f/many-subagents)}
+   {:new? true :key "active-menu" :title "Whole page, with the phone's sidebar open" :only :phone :state (assoc active-conversation :menu? true)}
+   {:new? true :key "active-rail" :title "Whole page, sidebar folded away" :only :desktop :state (assoc active-conversation :sidebar-collapsed? true)}
+   {:new? true :key "active-2" :title "Two sessions side by side" :only :desktop :state (active-split "2")}
+   {:new? true :key "active-2x2" :title "Four sessions, 2×2" :only :desktop :state (active-split "2x2")}
+   {:new? true :key "active-6" :title "Six sessions" :only :desktop :state (active-split "6")}])
+
 (def all
-  (into [{:key "split-menu" :title "Split view: layout menu"
+  (into (into new-screens [{:key "split-menu" :title "Split view: layout menu"
           :state (split-state 8 {:layout-menu? true})}
          {:key "split-empty" :title "Split view: empty slot"
           :state (-> (split-state 6) (actions/apply-action [:pane/close 5] {}))}
@@ -42,7 +61,7 @@
          {:key "account-open" :title "Account menu open (sidebar)"
           :state (split-state 1 {:user-menu-open? true})}
          {:key "account-open-rail" :title "Account menu open (rail)"
-          :state (split-state 1 {:user-menu-open? true :sidebar-collapsed? true})}]
+          :state (split-state 1 {:user-menu-open? true :sidebar-collapsed? true})}])
         (concat (for [n ["1" "2" "3" "4" "2x2" "6" "8"]]
                   {:key (str "split-" n) :title (str "Split view: " (clojure.string/replace n "x" "×"))
                    :state (split-state n)})

@@ -140,24 +140,6 @@
 (defn- still-running [subagents]
   (filterv #(= "running" (:status %)) subagents))
 
-(defn- track-active
-  "Keeps the page's list of busy and waiting sessions, on screen or not. The server sends the
-   whole list a moment after anything changes; a sub-agent that starts shows without the wait."
-  [state {:keys [type active session subagent label status crew parent-label at]}]
-  (cond
-    (= "active" type) (assoc state :active (vec active))
-    (and (= "subagent" type) subagent (= "running" status))
-    (let [child (cond-> {:id subagent :label label} at (assoc :started at))
-          active (vec (:active state))
-          index (first (keep-indexed (fn [i item] (when (= session (:id item)) i)) active))]
-      (assoc state :active
-             (if index
-               (update active index #(-> (assoc % :subagents (conj (vec (remove (comp #{subagent} :id) (:subagents %))) child))
-                                         (update :state (fn [state] (if (= "your-turn" state) "background" state)))))
-               (conj active (cond-> {:id session :label (or parent-label "Session") :state "background" :subagents [child]}
-                              crew (assoc :crew crew))))))
-    :else state))
-
 (defn activity
   "The session's entry in the Active list, or nil when it is quiet."
   [state id]
@@ -606,14 +588,14 @@
                              (let [updated (apply-focused-action (show-pane state index) [:session/loaded] event)]
                                (show-pane (assoc-in state [:panes index] (pane updated)) focused))
                              (if (= (:current state) (first args)) (apply-focused-action state [:session/loaded] event) state))
-      :stream/event (let [state (track-active state (:value event))]
-                      (cond
-                        (= "active" (get-in event [:value :type])) state
+      :stream/event (cond
+                        ;; The whole list of busy and waiting sessions; it belongs to no conversation.
+                        (= "active" (get-in event [:value :type])) (assoc state :active (vec (get-in event [:value :active])))
                         panes
                         (if-let [index (first (keep-indexed
                                                (fn [i p] (when (= (:current p) (get-in event [:value :session])) i)) panes))]
                           (let [updated (apply-focused-action (show-pane state index) command event)]
                             (show-pane (assoc-in state [:panes index] (pane updated)) focused))
                           state)
-                        :else (apply-focused-action state command event)))
+                        :else (apply-focused-action state command event))
       (save-pane (apply-focused-action state command event)))))
