@@ -62,15 +62,19 @@
     (should= true (store/running-turn? @store* "beacon"))
     (should= false (:busy (sessions/open-session @store* "beacon"))))
 
-  (it "waits for the reader only in sessions they started or opened, never in a sub-agent's"
+  (it "waits for the reader only in sessions they started or wrote to, never in a sub-agent's"
     (sut/turn-over! "nightly" {})
     (should= {} (sut/unseen))
     (sut/remember-opened! "nightly")
     (sut/turn-started! "nightly")
+    (sut/turn-over! "nightly" {:error :llm-error})
+    (should= {} (sut/unseen))
+    (sut/remember-written! "nightly")
+    (sut/turn-started! "nightly")
     (sut/turn-over! "nightly" {})
     (should= ["nightly"] (keys (sut/unseen)))
     (store/open-session! @store* "scout" {:crew "cordelia" :origin {:kind :subagent} :parent "beacon"})
-    (sut/remember-opened! "scout")
+    (sut/remember-written! "scout")
     (sut/turn-over! "scout" {})
     (should= ["nightly"] (keys (sut/unseen))))
 

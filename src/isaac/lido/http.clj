@@ -338,6 +338,7 @@
                 (json-response 400 {:error "a message needs text"})
                 :else
                 (do (sessions/remember-opened! id)
+                    (activity/remember-written! id)
                     (activity/seen! id)
                     (log-send! :lido/message-sent id body)
                     (.execute turn-executor

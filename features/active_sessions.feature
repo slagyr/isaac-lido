@@ -114,7 +114,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | active.0.id    | "lido-harbor" |
       | active.0.state | "your-turn"   |
 
-  @wip
   Scenario: a session you only looked at does not wait for you
     Given the following sessions exist:
       | name    | crew     | origin.kind | title         |

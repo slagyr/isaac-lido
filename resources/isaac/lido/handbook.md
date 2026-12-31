@@ -119,7 +119,7 @@ sidebar says what is going on, whichever comm the session came from:
 
 - **Dot, your turn**: its last turn finished, nothing it started is still
   running, and you have not looked since. A red mark means that turn failed.
-  Only sessions started or opened in Lido can wait for you, so cron jobs and
+  Only sessions you started in Lido or wrote to from it can wait for you, so cron jobs and
   workers do not ask for you. A turn you stopped does not count. Having the
   session on a visible screen counts as looking; a hidden tab does not. This is
   kept on the host (`lido/unseen.edn`), so it is the same on every device and

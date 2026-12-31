@@ -27,14 +27,17 @@
 
 (def ^:private file-lock (Object.))
 
-;; region ----- Sessions opened in Lido -----
+;; region ----- Sessions opened in Lido, and written to from it -----
+
+(defn- remember! [name id]
+  (locking file-lock
+    (let [ids (read-file name #{})]
+      (when-not (contains? ids id) (write-file! name (conj ids id))))))
 
 (defn opened-ids [] (read-file "opened.edn" #{}))
+(defn remember-opened! [id] (remember! "opened.edn" id))
 
-(defn remember-opened! [id]
-  (locking file-lock
-    (let [ids (opened-ids)]
-      (when-not (contains? ids id) (write-file! "opened.edn" (conj ids id))))))
+(defn- written-ids [] (read-file "written.edn" #{}))
 
 ;; endregion
 
@@ -55,6 +58,11 @@
 
 (defn changed! [] (doseq [f @listeners] (safely f)))
 
+(defn remember-written!
+  "The reader sent the session a message, so from now on its turns can wait for them."
+  [id]
+  (safely #(remember! "written.edn" id)))
+
 (defn unseen
   "{session id {:finished-at, :failed}}: over, and not looked at since."
   []
@@ -67,11 +75,13 @@
              (changed!))))
 
 (defn- readers?
-  "Whether the reader started or opened this session in Lido. A sub-agent answers to its parent."
+  "Whether the reader started this session in Lido or wrote to it from there. Only opening one
+   doesn't count, or every automatic session they ever looked into would ask for them.
+   A sub-agent answers to its parent."
   [{:keys [id origin]}]
   (let [kind (some-> (:kind origin) name)]
     (and (not= "subagent" kind)
-         (or (= "lido" kind) (contains? (opened-ids) id)))))
+         (or (= "lido" kind) (contains? (written-ids) id)))))
 
 ;; endregion
 
