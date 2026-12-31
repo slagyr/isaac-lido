@@ -6,6 +6,7 @@
             [isaac.foundation.fs :as fs]
             [isaac.foundation.nexus :as nexus]
             [isaac.lido.activity :as sut]
+            [isaac.lido.sessions :as sessions]
             [isaac.lido.comm :as comm]
             [isaac.lido.component :as lido-component]
             [isaac.agent.comm.protocol :as channel]
@@ -54,6 +55,12 @@
     (should= [] (sut/running-turns @store*))
     (sut/turn-started! "beacon")
     (should= 1 (count (sut/running-turns @store*))))
+
+  (it "opens a session as not busy once its turn is over, though the claim is still held"
+    (should= true (:busy (sessions/open-session @store* "beacon")))
+    (sut/turn-over! "beacon" {})
+    (should= true (store/running-turn? @store* "beacon"))
+    (should= false (:busy (sessions/open-session @store* "beacon"))))
 
   (it "waits for the reader only in sessions they started or opened, never in a sub-agent's"
     (sut/turn-over! "nightly" {})

@@ -71,6 +71,17 @@
                   :result "beacon.feature:14 Expected \"lit\" but was \"dark\""})
 (def running-call {:role :tool :id "t6" :tool "web__fetch" :summary "fetch tide tables for Marigold Bay"})
 
+(def ping-output
+  (str "PING 127.0.0.1 (127.0.0.1): 56 data bytes\n"
+       (apply str (map #(str "64 bytes from 127.0.0.1: icmp_seq=" % " ttl=64 time=0.08 ms\n") (range 60)))
+       "\n60 packets transmitted, 60 packets received, 0.0% packet loss"))
+(def ping-report {:role :report :id "r1" :command "ping -c 60 127.0.0.1" :status "ok" :result ping-output})
+(def ping-conversation
+  [{:role :user :text "Run a ping in the background and tell me when it's done."}
+   {:role :tool :id "p1" :tool "exec__run" :summary "ping -c 60 127.0.0.1" :status "ok" :result "started"}
+   {:role :assistant :text "Running in the background. I'll report when it finishes."}
+   ping-report
+   {:role :assistant :text "The ping is done: 60 sent, 60 received, no loss."}])
 (def tools [read-call grep-call edit-call spec-call])
 
 (def question {:role :user :text "Check the beacon logs. Was it lit all night?"})

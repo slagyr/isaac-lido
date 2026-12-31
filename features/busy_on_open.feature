@@ -32,7 +32,6 @@ Feature: A page that opens mid-turn knows the crew is working
       | path | expected |
       | busy | true     |
 
-  @wip
   Scenario: a session whose turn has just ended opens not busy
     Given the following sessions exist:
       | name        | crew     |

@@ -136,6 +136,9 @@ chips beneath the message box; more than three fold into one line that opens. A 
 that starts by itself, such as a command's result, a sub-agent's report or a timer,
 shows live like any other.
 
+What a background command sends back shows as one folded line that says how it ended.
+Open it to read the output.
+
 All session API routes require a `:lido` token (never public). A Lido token
 can read **every session's conversation** on the host; mint one only for
 people authorized to read all of them:

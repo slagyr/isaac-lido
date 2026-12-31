@@ -316,6 +316,21 @@
                 [:span.tool-running [:span.spinner {:aria-label "Running"}]])]
        (when open? [:ul.tool-calls (map work-row work)])]))
 
+(defn- report-node
+  "What a background command sent back, folded like the tool calls until the reader opens it."
+  [{:keys [id command status result]} {:keys [open-runs]}]
+  (let [open? (contains? open-runs id)]
+    [:div.tool-run-group.report
+     [:button.tool-run {:type "button" :on {:click [[:tool-run/toggle id]]} :aria-expanded (boolean open?)}
+      [:span.report-label (str (if open? "▾ " "▸ ")
+                               (case status "ok" "Finished" "error" "Failed" "Update")
+                               ": " (or command "background command"))]
+      (case status
+        "ok" [:span.tool-ok {:aria-label "Succeeded"} "✓"]
+        "error" [:span.tool-error {:aria-label "Failed"} "✗"]
+        nil)]
+     (when open? [:div.tool-result.code-block [:pre (if (str/blank? result) "No output." result)]])]))
+
 (defn- reply-meta [{:keys [at model tokens]} zone now asked-at]
   (when model
     [:div.reply-meta
@@ -394,8 +409,12 @@
                role (keyword (:role message))]
            (recur (next units)
                   (if (= :user role) (:at message) asked-at)
-                  (conj out (if (actions/work? message)
+                  (conj out (cond
+                              (actions/work? message)
                               (reuse message [unit (:open-runs state)] #(tool-run unit state))
+                              (= :report role)
+                              (reuse message [(:open-runs state)] #(report-node message state))
+                              :else
                               (reuse message [session-crew zone today asked-at (:current state) me-id]
                                      #(message-node message session-crew zone now asked-at (:current state) me-id))))))
          out)))))

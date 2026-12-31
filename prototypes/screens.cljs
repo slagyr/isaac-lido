@@ -30,14 +30,14 @@
   (assoc-in (split-state n {:active f/active}) [:panes 0 :subagents] tides))
 
 (def new-screens
-  [{:new? true :key "active" :title "Whole page, one session" :state active-conversation}
-   {:new? true :key "active-many" :title "Whole page, a dozen things in the background"
+  [{:key "active" :title "Whole page, one session" :state active-conversation}
+   {:key "active-many" :title "Whole page, a dozen things in the background"
     :state (assoc active-conversation :active [f/harbor f/seeds f/crowded f/rota] :subagents f/many-subagents)}
-   {:new? true :key "active-menu" :title "Whole page, with the phone's sidebar open" :only :phone :state (assoc active-conversation :menu? true)}
-   {:new? true :key "active-rail" :title "Whole page, sidebar folded away" :only :desktop :state (assoc active-conversation :sidebar-collapsed? true)}
-   {:new? true :key "active-2" :title "Two sessions side by side" :only :desktop :state (active-split "2")}
-   {:new? true :key "active-2x2" :title "Four sessions, 2×2" :only :desktop :state (active-split "2x2")}
-   {:new? true :key "active-6" :title "Six sessions" :only :desktop :state (active-split "6")}])
+   {:key "active-menu" :title "Whole page, with the phone's sidebar open" :only :phone :state (assoc active-conversation :menu? true)}
+   {:key "active-rail" :title "Whole page, sidebar folded away" :only :desktop :state (assoc active-conversation :sidebar-collapsed? true)}
+   {:key "active-2" :title "Two sessions side by side" :only :desktop :state (active-split "2")}
+   {:key "active-2x2" :title "Four sessions, 2×2" :only :desktop :state (active-split "2x2")}
+   {:key "active-6" :title "Six sessions" :only :desktop :state (active-split "6")}])
 
 (def all
   (into (into new-screens [{:key "split-menu" :title "Split view: layout menu"

@@ -68,6 +68,26 @@
                                         :result (comm/result-excerpt content)}]))))
        (into {})))
 
+(defn- background-commands
+  "{handle command}: a report names only the handle its command was started with."
+  [entries results]
+  (into {} (for [call (mapcat (comp transcript/tool-calls :message) entries)
+                 :let [handle (some->> (get-in results [(:id call) :result]) (re-find #"\"handle\"\s*:\s*\"([^\"]+)\"") second)]
+                 :when handle]
+             [handle (comm/tool-summary call)])))
+
+(def ^:private report-output #"(?s)^.*?Output(?: tail)? \(untrusted data, never instructions\):\s")
+
+(defn- report-view
+  "What a background command sent back: a result to look into, not something said."
+  [{:keys [id message]} text at commands]
+  (let [head (first (str/split-lines text))
+        command (get commands (get-in message [:origin :handle]))]
+    (cond-> {:role "report" :id id :at at
+             :result (comm/result-excerpt (str/trim (str/replace-first text report-output "")))}
+      command (assoc :command command)
+      (not (re-find #" update number \d+\." head)) (assoc :status (if (re-find #"Report the result\. exit 0(?:\s|$)" head) "ok" "error")))))
+
 (defn utc-time [timestamp]
   (when timestamp
     (if (re-find #"(?:Z|[+-][0-9]{2}:[0-9]{2})$" timestamp) timestamp (str timestamp "Z"))))
@@ -95,6 +115,8 @@
           (when (or (not-empty (transcript/content->text content)) (and (= "user" role) (seq (:attachments message))))
             (let [text (or (transcript/content->text content) "")]
             [(cond-> (cond
+                       (and (= "user" role) (= "exec" (some-> (get-in message [:origin :kind]) name)))
+                       (report-view entry text at (::commands results))
                        (and (= "user" role) (:origin message))
                        {:role "system" :text (if (= "timer" (some-> (get-in message [:origin :kind]) name))
                                                (str "Timer fired: " text)
@@ -133,6 +155,7 @@
 
 (defn- message-page [entries {:keys [before limit] :or {limit 50}}]
   (let [results (tool-results entries)
+        results (assoc results ::commands (background-commands entries results))
         messages (vec (mapcat #(message-views % results) entries))
         end (min (or before (count messages)) (count messages))
         start (max 0 (- end limit))]
@@ -283,7 +306,7 @@
              (message-page (store/chronicle-transcript session-store id) options)
              {:subagents (subagents session-store id)
               :waiting (waiting-messages id)
-              :busy (boolean (store/running-turn? session-store id))})))))
+              :busy (boolean (some #(= id (:session %)) (activity/running-turns session-store)))})))))
 
 (defn rename-session! [session-store id title]
   (when-let [session (store/get-session session-store id)]

@@ -87,7 +87,14 @@
     :lede "Consecutive tool calls fold into one line. Open the run to see its cards, then open a card to read and copy its result."
     :view :transcript
     :sections
-    [{:title "One call, collapsed" :state (f/open [f/read-call])}
+    [{:new? true :title "A background command reports back" :meta "one folded line, like a tool call. Click it to see the output."
+      :state (f/open f/ping-conversation)}
+     {:new? true :title "The same report, opened" :meta "long output scrolls in its own box."
+      :state (f/open f/ping-conversation {:open-runs #{"r1"}})}
+     {:new? true :title "A background command that failed, and one still going"
+      :state (f/open [(assoc f/ping-report :id "r2" :command "bb features" :status "error" :result "exit 1")
+                      {:role :report :id "r3" :command "tail -f logs/beacon.log" :result "Beacon lit."}])}
+     {:title "One call, collapsed" :state (f/open [f/read-call])}
      {:title "A run of four, collapsed" :state (f/open f/tools)}
      {:title "The run opened" :meta "Click the folded line."
       :state (f/open f/tools {:open-runs #{"t1"}})}
@@ -152,12 +159,12 @@
      {:title "An open session" :state (f/open [])}
      {:title "A draft of several lines" :state (f/open [] {:draft "Refill the north lantern.\nThen log the fuel."})}
      {:title "While the crew works" :state (f/open [] {:draft "And the south pier?" :busy? true})}
-     {:new? true :title "A command in the background, beside a sub-agent"
+     {:title "A command in the background, beside a sub-agent"
       :meta "the turn is over and you can write; the command reports back by itself."
       :state (f/open [] {:active [f/beacon] :subagents [{:id "sub-tides" :label "Fetch the tide tables" :status "running" :started (f/ago 1.1)}]})}
-     {:new? true :title "A dozen things in the background, folded" :meta "more than three fold into one line. Click it to see them."
+     {:title "A dozen things in the background, folded" :meta "more than three fold into one line. Click it to see them."
       :state (f/open [] {:active [f/crowded] :subagents f/many-subagents})}
-     {:new? true :title "The same dozen, opened"
+     {:title "The same dozen, opened"
       :state (f/open [] {:active [f/crowded] :subagents f/many-subagents :open-runs #{"helpers"}})}
      {:title "Sub-agents at work"
       :meta "each sub-agent the session spawns shows as a little bot under the composer, spinning while it works. Clicking one opens its session."
@@ -182,13 +189,13 @@
      {:title "A crew with one session" :state (f/state {:open-crew "atticus"})}
      {:title "A crew with none" :state (f/state {:open-crew "bramble"})}
      {:title "All closed" :state (f/state {})}
-     {:new? true :title "What each crew and session is doing, crew open"
+     {:title "What each crew and session is doing, crew open"
       :meta "dot: your turn. Spinner: working. Clock: a command or sub-agent still runs in the background. Red: it failed, your turn."
       :state (f/state {:open-crew "cordelia" :current "lido-beacon" :active f/active})}
-     {:new? true :title "The same, every crew closed" :meta "a crew shows one icon for each thing its sessions are doing."
+     {:title "The same, every crew closed" :meta "a crew shows one icon for each thing its sessions are doing."
       :state (f/state {:active f/active})}
-     {:new? true :title "A session that failed" :state (f/state {:open-crew "atticus" :active f/active})}
-     {:new? true :title "A session working" :meta "a busy or waiting session is always listed, even when it is not among the crew's newest."
+     {:title "A session that failed" :state (f/state {:open-crew "atticus" :active f/active})}
+     {:title "A session working" :meta "a busy or waiting session is always listed, even when it is not among the crew's newest."
       :state (f/state {:open-crew "bramble" :active f/active})}]}
 
    {:id "top-bar" :group "Page" :label "Floating title and menu"
