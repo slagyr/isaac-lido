@@ -1153,6 +1153,28 @@
 
 (defn- answered [value] #js {:ok true :status 200 :json (fn [] (clj->js value))})
 
+(describe "sessions that wait for the reader"
+
+  (before (.replaceState js/history nil "" "/lido")
+          (widgets/clear!)
+          (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "lido-beacon" :session-crew "cordelia")))
+
+  (it "stop waiting when they are on a visible screen, and go on waiting on a hidden one"
+    (let [waiting {:type "active" :active [{:id "lido-beacon" :label "Beacon" :state "your-turn"}
+                                           {:id "lido-harbor" :label "Harbor" :state "your-turn"}]}
+          ids #(mapv :id (:active @sut/store))]
+      (with-requests (answered {:seen true})
+        (fn [requests]
+          (with-redefs [sut/visible? (constantly false)]
+            (sut/stream-event! waiting)
+            (should= ["lido-beacon" "lido-harbor"] (ids))
+            (should= [] @requests))
+          (with-redefs [sut/visible? (constantly true)]
+            (sut/mark-looked-at!)
+            (should= ["lido-harbor"] (ids))
+            (sut/mark-looked-at!)
+            (should= [["POST" "/lido/api/sessions/lido-beacon/seen"]] @requests)))))))
+
 (describe "stopping the running turn"
 
   (before (.replaceState js/history nil "" "/lido")

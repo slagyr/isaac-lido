@@ -31,6 +31,9 @@
 
  :isaac.agent/comm {:lido {:namespace isaac.lido.comm}}
 
+ ;; Hears every turn and background command, whether or not a page is open.
+ :isaac/component {:lido-activity {:namespace isaac.lido.component}}
+
  ;; Doors on the HTTP host (data only; inert when no HTTP host is loaded).
  :isaac.http/route
  [{:method :get :path "/lido" :handler isaac.lido.http/page-handler :scope :lido :public true}
@@ -48,6 +51,7 @@
   {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/api-message-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/join" :handler isaac.lido.http/api-join-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/cancel" :handler isaac.lido.http/api-cancel-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions/:id/seen" :handler isaac.lido.http/api-seen-handler :scope :lido}
   {:method :get :path "/lido/api/commands" :handler isaac.lido.http/api-commands-handler :scope :lido}
   {:method :get :path "/lido/api/sessions/:id/commands" :handler isaac.lido.http/api-session-commands-handler :scope :lido}
   {:method :get :path "/lido/api/sessions" :handler isaac.lido.http/api-list-sessions-handler :scope :lido}

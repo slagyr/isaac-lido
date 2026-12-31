@@ -49,10 +49,15 @@
     (timestamps/duration-text (- now (timestamps/millis started)))))
 
 (defn subagents
-  "Sub-agents this session spawned, under the composer."
-  [{:keys [subagents current now]}]
-  (when (seq subagents)
-    [:div.subagents {:role "list" :aria-label "Sub-agents"}
+  "The sub-agents this session spawned and the commands it runs in the background, under the composer."
+  [{:keys [subagents current now] :as state}]
+  (when-let [helpers (seq (concat subagents (:commands (actions/activity state current))))]
+    [:div.subagents {:role "list" :aria-label "Running in the background"}
+     (for [{:keys [id command started]} helpers :when command]
+       [:span.background-command {:replicant/key id :role "listitem" :title command}
+        [:span.pulse {:aria-hidden "true"}]
+        [:span.command-label command]
+        (when-let [time (elapsed started now)] [:span.command-elapsed time])])
      (for [{:keys [id label status started]} subagents]
        [:button.subagent {:replicant/key id :type "button" :role "listitem" :class status
                           :on {:click [[:subagent/open id current]]}}
@@ -65,21 +70,47 @@
         (when (= "running" status)
           (when-let [time (elapsed started now)] [:span.subagent-time time]))])]))
 
-(defn- running-subagents
-  "Every sub-agent at work, at the top of the sidebar: its task, the session that spawned it, and how long it has run."
-  [{:keys [running-subagents now]}]
-  (when-let [n (some-> (seq running-subagents) count)]
-    [:section.running-subagents {:aria-label "Running sub-agents"}
-     [:h2 (str n (if (= 1 n) " sub-agent" " sub-agents") " running")]
+(defn- counted [n thing] (when (pos? n) (str n " " thing (when (< 1 n) "s"))))
+
+(defn- activity-text
+  "What a busy or waiting session is doing, in a few words."
+  [{:keys [state failed commands subagents]}]
+  (case state
+    "working" "Working"
+    "background" (str/join ", " (keep identity [(counted (count commands) "command") (counted (count subagents) "sub-agent")]))
+    "your-turn" (if failed "Your turn · failed" "Your turn")
+    nil))
+
+(defn- busy-since [{:keys [started commands subagents]}]
+  (or started (first (sort (keep :started (concat commands subagents))))))
+
+(defn- activity-mark [state]
+  (case state
+    "working" [:span.row-spinner {:aria-hidden "true"}]
+    "background" [:span.pulse {:aria-hidden "true"}]
+    [:span.your-turn-dot {:aria-hidden "true"}]))
+
+(defn- active-list
+  "Every session that waits for the reader or is busy, at the top of the sidebar, with its sub-agents under it."
+  [{:keys [active now]}]
+  (when (seq active)
+    [:section.active-sessions {:aria-label "Active sessions"}
+     [:h2 "Active"]
      [:ul
-      (for [{:keys [id label parent parent-label started]} running-subagents]
-        [:li {:replicant/key id}
-         [:span.row-spinner {:aria-label "Working"}]
+      (for [{:keys [id label crew state subagents] :as item} active]
+        [:li {:replicant/key id :class state}
+         (activity-mark state)
          [:span.session-meta
-          [:a {:href (session-url id) :title label :on {:click [[:session/open id]]}} [:span.session-title label]]
-          [:small.running-from
-           [:a {:href (session-url parent) :title "The session that started it" :on {:click [[:session/open parent]]}} (or parent-label "Session")]
-           (when-let [time (elapsed started now)] [:span.subagent-time time])]]])]]))
+          [:a {:href (session-url id) :title (str label (when crew (str " · " crew))) :on {:click [[:session/open id]]}}
+           [:span.session-title label]
+           [:small.active-state (str/join " · " (keep identity [(activity-text item) (elapsed (busy-since item) now)]))]]
+          (when (seq subagents)
+            [:ul.active-subagents
+             (for [{:keys [id label started]} subagents]
+               [:li {:replicant/key id}
+                [:a {:href (session-url id) :title label :on {:click [[:session/open id]]}}
+                 (icon :bot) [:span.session-title label]
+                 (when-let [time (elapsed started now)] [:span.subagent-time time])]])])]])]]))
 
 (defn- layout-menu [state]
   [:div.layout-menu
@@ -116,7 +147,13 @@
    [:span.session-meta
     [:a {:href (session-url id) :on {:click [[:session/open id]]}} [:span.session-title (or label "New session")]]
     [:small.session-origin (str (or comm crew) " · " (relative-time updated (or now #?(:clj (System/currentTimeMillis) :cljs (.now js/Date)))))]]
-   (when (and busy? (= id current)) [:span.row-spinner {:aria-label "Working"}])])
+   ;; The open session knows it is busy the moment a message is sent, before the server says so.
+   (let [item (if (and busy? (= id current)) {:state "working"} (actions/activity state id))]
+     (case (:state item)
+       "your-turn" [:span.row-state.your-turn "Your turn"]
+       ("working" "background") [:span.row-state {:class (:state item) :role "img" :aria-label (activity-text item) :title (activity-text item)}
+                                 (activity-mark (:state item))]
+       nil))])
 
 (defn session-list [{:keys [sessions crews open-crew crew-sessions crew-updated search menu? now text] :as state}]
   [:nav.sessions {:class (when menu? "visible")}
@@ -127,7 +164,7 @@
     [:button.search-button {:type "button" :aria-label "Search" :title "Search sessions" :on {:click [[:search/open]]}} (icon :search)]
     (layout-menu state)
     [:button.collapse-sidebar {:type "button" :aria-label "Hide sessions" :title "Hide sessions" :on {:click [[:sidebar/toggle]]}} (icon :sidebar)]]
-   (running-subagents state)
+   (active-list state)
    [:ul.crew-list
     (for [crew crews
           :let [open? (= crew open-crew)

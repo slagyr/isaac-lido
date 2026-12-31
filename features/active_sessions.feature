@@ -21,7 +21,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | lido-beacon | cordelia | lido        | Beacon watch |
       | lido-harbor | cordelia | lido        | Harbor watch |
 
-  @wip
   Scenario: a session with a turn running is working
     Given the following model responses are queued:
       | type | content         | model |
@@ -44,7 +43,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | active.0.crew  | "cordelia"     |
       | active.0.state | "working"      |
 
-  @wip
   Scenario: a background command keeps its session busy after the turn ends
     Given the following model responses are queued:
       | type     | tool_call | arguments                                               | content               | model |
@@ -77,7 +75,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | active.0.id    | "lido-beacon" |
       | active.0.state | "your-turn"   |
 
-  @wip
   Scenario: looking at a session clears it, and leaves the others waiting
     Given the following model responses are queued:
       | type | content          | model |
@@ -116,7 +113,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | active.0.id    | "lido-harbor" |
       | active.0.state | "your-turn"   |
 
-  @wip
   Scenario: the Active list says what each session is doing
     Given the page applies the action [:time/tick] with:
       """
@@ -140,7 +136,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | small.active-state | Working · 2m                      |
       | small.active-state | 1 command, 1 sub-agent · 1m       |
 
-  @wip
   Scenario: a session under its crew shows the same state
     Given the page applies the action [:crews/loaded] with:
       """
@@ -156,7 +151,6 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | element                  | text      |
       | span.row-state.your-turn | Your turn |
 
-  @wip
   Scenario: the open session shows its background commands above the message box
     Given the page has session "lido-bilge" open with "cordelia"
     And the page applies the action [:time/tick] with:

@@ -1,28 +1,17 @@
 (ns isaac.lido.sessions
   "Session metadata and transcripts are owned by the agent."
-  (:require [clojure.edn :as edn]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [isaac.agent.session.store.spi :as store]
+            [isaac.lido.activity :as activity]
             [isaac.lido.comm :as comm]
             [isaac.agent.session.transcript :as transcript]
+            [isaac.agent.tool.exec :as exec]
             [isaac.agent.turn.queue :as queue]
             [isaac.foundation.config.loader :as config]
-            [isaac.foundation.fs :as fs]
             [isaac.foundation.nexus :as nexus]))
 
-(defn- opened-path []
-  (str (or (nexus/get :root) (config/root)) "/lido/opened.edn"))
-
-(defn opened-ids []
-  (let [fs* (fs/instance) path (opened-path)]
-    (if (fs/exists? fs* path) (edn/read-string (fs/slurp fs* path)) #{})))
-
-(defn remember-opened! [id]
-  (let [ids (opened-ids)]
-    (when-not (contains? ids id)
-      (let [fs* (fs/instance) path (opened-path)]
-        (fs/mkdirs fs* (fs/parent path))
-        (fs/spit fs* path (pr-str (conj ids id)))))))
+(def opened-ids activity/opened-ids)
+(def remember-opened! activity/remember-opened!)
 
 (def COMM-NAMES {:imessage "iMessage" :discord "Discord" :gchat "Google Chat"
                  :lido "Lido" :cron "Cron" :hail "Hail" :cli "CLI" :acp "ACP"})
@@ -157,6 +146,13 @@
   (when-let [{:keys [id] :as session} (some->> identifier (store/get-session session-store))]
     (or (first (filter #(= id (:id %)) (:sessions (store/query-sessions session-store {})))) session)))
 
+(defn- with-task
+  "A child that has just started has no transcript to preview yet; its turn holds the task."
+  [session turn-id]
+  (cond-> session
+    (and turn-id (not-any? not-empty [(:title session) (:preview session)]))
+    (assoc :preview (:input (queue/read-held turn-id)))))
+
 (defn child-label
   "How a sub-agent's session shows, or nil for any other session. `identifier` is whatever its turn carries:
    the agent addresses a child by display name (\"Glad Thrush\"), not by session id (\"glad-thrush\")."
@@ -164,23 +160,81 @@
   (when-let [session (listed session-store identifier)]
     (when (= "subagent" (some-> (get-in session [:origin :kind]) name))
       (let [parent (listed session-store (:parent session))
-            ;; A child that has just started has no transcript to preview yet; its turn holds the task.
-            session (cond-> session
-                      (and turn-id (not-any? not-empty [(:title session) (:preview session)]))
-                      (assoc :preview (:input (queue/read-held turn-id))))]
+            session (with-task session turn-id)]
         (cond-> {:id (:id session) :parent (:parent session) :label (label session-store session)}
           (:crew session) (assoc :crew (:crew session))
           parent (assoc :parent-label (label session-store parent)))))))
 
-(defn running-subagents
-  "Every sub-agent at work, whichever session spawned it, longest-running first."
+(defn- waiting
+  "Everything queued for the session's next turn, in order."
+  [id]
+  (mapcat identity (binding [queue/*root* (str (or (nexus/get :root) (config/root)))] (queue/waiting-groups id))))
+
+(defn- subagent? [session] (= "subagent" (some-> (get-in session [:origin :kind]) name)))
+
+(defn- owner
+  "The session a sub-agent works for, however deep it is; any other session itself."
+  [find-session session]
+  (loop [session session seen #{}]
+    (let [parent (when (and (subagent? session) (not (seen (:id session)))) (find-session (:parent session)))]
+      (if parent (recur parent (conj seen (:id session))) session))))
+
+(defn- active-view [session-store session {:keys [turn subagents commands unseen]}]
+  (cond-> {:id (:id session) :crew (some-> (:crew session) name)
+           :label (label session-store (with-task session (:turn-id turn)))
+           :state (cond turn "working" (or subagents commands) "background" :else "your-turn")}
+    (:started-at turn) (assoc :started (:started-at turn))
+    subagents (assoc :subagents subagents)
+    commands (assoc :commands commands)
+    (not (or turn subagents commands)) (merge (select-keys unseen [:finished-at :failed]))))
+
+(defn- busy-since [{:keys [started commands subagents]}]
+  (str (or started (first (sort (keep :started (concat commands subagents)))))))
+
+(defn active
+  "Every session that is busy or waits for the reader: theirs to answer first, newest first,
+   then the busy ones, longest-running first. What sub-agents do counts for the session
+   that sent them."
   [session-store]
-  (->> (running-turns session-store)
-       (keep (fn [{:keys [session started-at turn-id]}]
-               (some-> (child-label session-store session turn-id)
-                       (cond-> started-at (assoc :started started-at)))))
-       (sort-by (juxt (comp str :started) :id))
-       vec))
+  (let [turns (activity/running-turns session-store)
+        commands (exec/running-commands (or (nexus/get :root) (config/root)))
+        unseen (activity/unseen)]
+    (if (every? empty? [turns commands unseen])
+      []
+      (let [sessions (:sessions (store/query-sessions session-store {}))
+            by-id (into {} (map (juxt :id identity)) sessions)
+            ;; The agent addresses a child by its display name.
+            by-name (into {} (keep #(when (:name %) [(:name %) %])) sessions)
+            find-session #(or (by-id %) (by-name %))
+            running (into #{} (map :session) turns)
+            work (concat
+                   (for [{:keys [session started-at turn-id] :as turn} turns
+                         :let [session (find-session session) owner (some->> session (owner find-session))]
+                         :when session]
+                     (if (= (:id owner) (:id session))
+                       [(:id owner) :turn turn]
+                       [(:id owner) :subagents (cond-> {:id (:id session) :label (label session-store (with-task session turn-id))}
+                                                 started-at (assoc :started started-at))]))
+                   (for [{:keys [session handle command started-at]} commands
+                         :let [session (find-session session)]
+                         :when session]
+                     [(:id (owner find-session session)) :commands
+                      {:id handle :started started-at
+                       :command (comm/tool-summary {:name "exec__run" :arguments {:command command}})}])
+                   (for [[id finished] unseen :when (by-id id)] [id :unseen finished])
+                   ;; What has arrived for it, such as a command's result, starts a turn any moment.
+                   (for [id (keys unseen) :when (and (by-id id) (not (running id)) (seq (waiting id)))]
+                     [id :turn {}]))
+            work (reduce (fn [work [id kind item]]
+                           (if (#{:subagents :commands} kind)
+                             (update-in work [id kind] (fnil conj []) item)
+                             (assoc-in work [id kind] item)))
+                         {} work)
+            {your-turn true busy false} (->> work
+                                           (map (fn [[id work]] (active-view session-store (by-id id) work)))
+                                           (group-by #(= "your-turn" (:state %))))]
+        (into (vec (sort-by (juxt :finished-at :id) #(compare %2 %1) your-turn))
+              (sort-by (juxt busy-since :id) busy))))))
 
 (defn subagent-status [turn]
   (cond (nil? turn) "done"
@@ -213,8 +267,7 @@
 (defn waiting-messages
   "What people sent from Lido that still waits behind the session's running turn, in order."
   [id]
-  (->> (binding [queue/*root* (str (or (nexus/get :root) (config/root)))] (queue/waiting-groups id))
-       (mapcat identity)
+  (->> (waiting id)
        (filter #(= "lido" (some-> (get-in % [:origin :kind]) name)))
        (mapv (fn [{:keys [input attachments mid-turn-input]}]
                (cond-> {:text input :joining (= :join mid-turn-input)}
@@ -241,7 +294,7 @@
 (defn crews
   ([config] (crews config nil))
   ([config session-store]
-   (let [running (when session-store (running-subagents session-store))
+   (let [active (when session-store (active session-store))
          updated (reduce (fn [result session]
                            (let [crew (some-> (:crew session) name)
                                  timestamp (:updated-at session)]
@@ -255,7 +308,7 @@
                                          (mapv - (map int timestamp))) crew])) vec)
       :updated (update-vals updated utc-time)
       :default (some-> (get-in config [:defaults :frequencies :crew]) name)}
-       (seq running) (assoc :running running)))))
+       (seq active) (assoc :active active)))))
 
 (defn create-session! [session-store config title crew]
   (let [crew (or crew (get-in config [:defaults :frequencies :crew]))]

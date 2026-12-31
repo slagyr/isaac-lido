@@ -618,19 +618,40 @@
   (it "tracks running children of every session, on screen or not"
     (let [event (fn [s e] (sut/apply-action s [:stream/event] {:value (merge {:type "subagent" :session "harbor" :subagent "scout" :label "Fetch tides"
                                                                              :crew "cordelia" :parent-label "Harbor" :at "2026-12-03T10:00:00Z"} e)}))
-          scout {:id "scout" :label "Fetch tides" :crew "cordelia" :parent "harbor" :parent-label "Harbor" :started "2026-12-03T10:00:00Z"}
+          harbor {:id "harbor" :label "Harbor" :crew "cordelia" :state "background"
+                  :subagents [{:id "scout" :label "Fetch tides" :started "2026-12-03T10:00:00Z"}]}
           alone (assoc sut/initial-state :current "beacon")
           split (sut/apply-action alone [:layout/set "2"] {})]
       (doseq [state [alone split]]
         (let [running (event state {:status "running"})]
-          (should= [scout] (:running-subagents running))
-          (should= [scout] (:running-subagents (event running {:status "running"})))
-          (should= [] (:running-subagents (event running {:status "done"})))
-          (should= [] (:running-subagents (event running {:status "failed"})))))))
+          (should= [harbor] (:active running))
+          (should= [harbor] (:active (event running {:status "running"})))
+          (should= [harbor] (:active (event (assoc state :active [{:id "harbor" :label "Harbor" :crew "cordelia" :state "your-turn"}])
+                                            {:status "running"})))))))
+  (it "takes the whole active list from the stream without touching the open conversation"
+    (let [waiting [{:id "harbor" :label "Harbor" :state "your-turn"}]
+          alone (assoc sut/initial-state :current "beacon" :messages [{:role :user :text "Lit?"}])]
+      (doseq [state [alone (sut/apply-action alone [:layout/set "2"] {})]]
+        (should= (assoc state :active waiting)
+                 (sut/apply-action state [:stream/event] {:value {:type "active" :active waiting}})))))
+  (it "knows which sessions on screen still wait, and stops them waiting once looked at"
+    (let [state (assoc sut/initial-state :current "beacon"
+                       :active [{:id "harbor" :state "your-turn"} {:id "beacon" :state "your-turn"} {:id "bilge" :state "working"}])
+          split (assoc state :panes [{:current "beacon"} {:current "harbor"} {:current "bilge"} {:current nil}])]
+      (should= ["beacon"] (sut/looked-at state))
+      (should= ["beacon" "harbor"] (sut/looked-at split))
+      (should= ["harbor" "bilge"] (map :id (:active (sut/apply-action state [:session/seen "beacon"] {}))))
+      (should= 3 (count (:active (sut/apply-action state [:session/seen "bilge"] {}))))))
+  (it "leaves what the reader has queued alone when a turn starts that nobody prompted"
+    (let [state (assoc sut/initial-state :current "beacon" :queued [{:text "And the harbor?"}])
+          start #(sut/apply-action state [:stream/event] {:value (merge {:type "turn-start" :session "beacon"} %)})]
+      (should= [{:text "And the harbor?"}] (:queued (start {:unprompted true})))
+      (should= true (:busy? (start {:unprompted true})))
+      (should= [] (:queued (start {})))))
   (it "takes the server's word for what is running when the crews load"
-    (let [loaded (sut/apply-action sut/initial-state [:crews/loaded] {:value {:crews ["cordelia"] :running [{:id "scout"}]}})]
-      (should= [{:id "scout"}] (:running-subagents loaded))
-      (should= [] (:running-subagents (sut/apply-action loaded [:crews/loaded] {:value {:crews ["cordelia"]}})))))
+    (let [loaded (sut/apply-action sut/initial-state [:crews/loaded] {:value {:crews ["cordelia"] :active [{:id "scout"}]}})]
+      (should= [{:id "scout"}] (:active loaded))
+      (should= [] (:active (sut/apply-action loaded [:crews/loaded] {:value {:crews ["cordelia"]}})))))
   (it "opens a child beside its parent, using an empty pane before expanding"
     (let [parent (assoc sut/initial-state :current "beacon" :session-label "Beacon"
                         :subagents [{:id "scout" :label "Fetch tides" :status "running"}])

@@ -6,6 +6,7 @@
             [isaac.agent.comm.render :as render]
             [isaac.agent.drive.observer :as observer]
             [isaac.agent.session.store.spi :as store]
+            [isaac.lido.activity :as activity]
             [isaac.foundation.logger :as log]))
 
 (defn- argument [args key]
@@ -58,6 +59,8 @@
   (let [watcher (observer/attach! (subagent-observer listener child-label))]
     #(do (swap! listeners disj listener) (observer/detach! watcher))))
 
+(defn listening? "Whether any page is open." [] (boolean (seq @listeners)))
+
 (defn publish! [event]
   (doseq [listener @listeners]
     (try (listener event)
@@ -87,11 +90,41 @@
       (catch Exception e
         (log/warn :lido/joined-messages-failed :session session :error (.getMessage e))))))
 
+(defn- emit-turn-end! [publish session result]
+  (when-let [error (:error result)]
+    (emit! publish {:type "error" :session session :text (str (or (:message result) error))}))
+  (emit! publish
+         (cond-> {:type "turn-end" :session session}
+           (:model result) (assoc :model (:model result))
+           (turn-tokens result) (assoc :tokens (turn-tokens result))
+           (get-in result [:dispatch :model])
+           (assoc :dispatch "routed" :reason (get-in result [:dispatch :reason]))
+           (get-in result [:dispatch :fallback])
+           (assoc :dispatch (name (get-in result [:dispatch :fallback]))))))
+
+;; Turns whose events reach the page through Lido's own channel. The others answer a
+;; command, a sub-agent or a timer, or came in by another channel; the page hears of
+;; those from the agent's word that a turn started or ended.
+(defonce ^:private own-turns (atom #{}))
+
+(defn announce-start! [session-key session]
+  (when-not (contains? @own-turns session-key)
+    (emit! publish! {:type "turn-start" :session session :unprompted true})))
+
+(defn announce-end! [session-key session content result]
+  (let [[own _] (swap-vals! own-turns disj session-key)]
+    (when-not (contains? own session-key)
+      (when-let [text (not-empty (render/chunk-text content))]
+        (emit! publish! {:type "reply" :session session :text text}))
+      (emit-turn-end! publish! session result))))
+
 (deftype LidoComm [publish])
 
 (extend LidoComm comm/Comm
   (merge comm/defaults
-         {:on-turn-start (fn [this session _] (emit! (.-publish this) {:type "turn-start" :session session}))
+         {:on-turn-start (fn [this session _]
+                           (swap! own-turns conj session)
+                           (emit! (.-publish this) {:type "turn-start" :session session}))
           :on-cycle-start (fn [this session cycle] (publish-joined! (.-publish this) session cycle))
           :on-chatter (fn [this session _ chunk]
                         (emit! (.-publish this) {:type "chatter" :session session :text (render/chunk-text chunk)}))
@@ -116,16 +149,8 @@
           :on-reply (fn [this session text]
                       (emit! (.-publish this) {:type "reply" :session session :text (render/chunk-text text)}))
           :on-turn-end (fn [this session result]
-                         (when-let [error (:error result)]
-                           (emit! (.-publish this) {:type "error" :session session :text (str (or (:message result) error))}))
-                         (emit! (.-publish this)
-                          (cond-> {:type "turn-end" :session session}
-                            (:model result) (assoc :model (:model result))
-                            (turn-tokens result) (assoc :tokens (turn-tokens result))
-                            (get-in result [:dispatch :model])
-                            (assoc :dispatch "routed" :reason (get-in result [:dispatch :reason]))
-                            (get-in result [:dispatch :fallback])
-                            (assoc :dispatch (name (get-in result [:dispatch :fallback]))))))
+                         (activity/turn-over! session result)
+                         (emit-turn-end! (.-publish this) session result))
           :send! (fn [this record]
                    (emit! (.-publish this) {:type "reply" :session (:session record)
                                       :text (or (:text record) (:content record) (:message record))})
@@ -140,9 +165,11 @@
 
 (extend CommandComm comm/Comm
   (merge comm/defaults
-         {:on-chatter (fn [this _ _ chunk]
+         {:on-turn-start (fn [_ session _] (swap! own-turns conj session))
+          :on-chatter (fn [this _ _ chunk]
                         (swap! (.-answer this) str (render/chunk-text chunk)))
           :on-turn-end (fn [this session result]
+                         (activity/turn-over! session result)
                          (when-let [error (:error result)]
                            (when (empty? @(.-answer this)) (swap! (.-answer this) str error)))
                          (emit! (.-publish this) {:type "command" :session session

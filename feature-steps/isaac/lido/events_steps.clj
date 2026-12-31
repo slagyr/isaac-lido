@@ -6,6 +6,9 @@
             [isaac.http.routes :as routes]
             [isaac.lido.http :as lido-http]
             [isaac.agent.llm.api.grover :as grover]
+            [isaac.foundation.component.factory :as component-factory]
+            [isaac.foundation.component.protocol :as component]
+            [isaac.lido.component]
             [isaac.foundation.config.api :as config]
             [isaac.foundation.config.loader :as loader]
             [org.httpkit.server :as server]))
@@ -27,6 +30,7 @@
   (fn []
     (await-turns-over!)
     (when-let [socket (g/get :lido-socket)] (.close socket))
+    (when-let [activity (g/get :lido-activity)] (component/stop activity))
     (when-let [instance (g/get :lido-fallback-server)] (server/server-stop! instance))))
 
 (defn open-stream []
@@ -44,6 +48,8 @@
                  (let [instance (server/run-server (server-http/create-handler)
                                                    {:ip "127.0.0.1" :port 0 :legacy-return-value? false})]
                    (g/assoc! :lido-fallback-server instance)
+                   ;; This bare server starts no components, as the real one does from the manifest.
+                   (g/assoc! :lido-activity (component/start (component-factory/create :lido-activity {})))
                    (server/server-port instance)))
         socket (java.net.Socket. "127.0.0.1" port)]
     (g/assoc! :lido-socket socket)

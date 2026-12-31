@@ -210,13 +210,14 @@
       (should-contain "Quiet Thyme reported" (texts tree))
       (should-not (find-first :span.message-sender tree))))
 
-  (it "lists running sub-agents in the sidebar with their session and elapsed time"
+  (it "lists active sessions in the sidebar with their sub-agents and elapsed time"
     (let [base (assoc actions/initial-state :token "t" :crews ["cordelia"] :now 1796292190000)
-          tree (sut/session-list (assoc base :running-subagents [{:id "scout" :label "Fetch tides" :crew "cordelia" :parent "beacon"
-                                                                  :parent-label "Beacon watch" :started "2026-12-03T10:00:00Z"}]))]
-      (should= nil (find-first :section.running-subagents (sut/session-list base)))
-      (should (find-first :section.running-subagents tree))
-      (doseq [text ["1 sub-agent running" "Fetch tides" "Beacon watch" "3m 10s"]]
+          tree (sut/session-list (assoc base :active [{:id "beacon" :label "Beacon watch" :crew "cordelia" :state "background"
+                                                       :commands [{:id "e1" :command "a" :started "2026-12-03T10:01:00Z"} {:id "e2" :command "b" :started "2026-12-03T10:01:00Z"}]
+                                                       :subagents [{:id "scout" :label "Fetch tides" :started "2026-12-03T10:00:00Z"}]}]))]
+      (should= nil (find-first :section.active-sessions (sut/session-list base)))
+      (should (find-first :section.active-sessions tree))
+      (doseq [text ["2 commands, 1 sub-agent · 3m 10s" "Fetch tides" "Beacon watch" "3m 10s"]]
         (should-contain text (texts tree)))))
   (it "shows how long a running sub-agent under the composer has worked"
     (let [tree (sut/subagents {:current "beacon" :now 1796292190000

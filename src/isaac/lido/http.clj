@@ -14,6 +14,7 @@
             [isaac.foundation.config.loader :as config]
             [isaac.foundation.fs :as fs]
             [isaac.foundation.logger :as log]
+            [isaac.lido.activity :as activity]
             [isaac.lido.comm :as comm]
             [isaac.lido.sessions :as sessions]
             [isaac.lido.widgets :as widgets]
@@ -337,6 +338,7 @@
                 (json-response 400 {:error "a message needs text"})
                 :else
                 (do (sessions/remember-opened! id)
+                    (activity/seen! id)
                     (log-send! :lido/message-sent id body)
                     (.execute turn-executor
                               ^Runnable (fn []
@@ -384,6 +386,15 @@
           (cancellation/cancel! id))
         (json-response 200 {:cancelled running?})))))
 
+(defn seen-handler
+  "The reader has looked at the session, so it no longer waits for them."
+  [request]
+  (let [id (get-in request [:route-params :id])]
+    (if-not (= id (:id (store/get-session (store/registered-store) id)))
+      (json-response 404 {:error "session not found"})
+      (do (activity/seen! id)
+          (json-response 200 {:seen id})))))
+
 (defonce ^:private heartbeat-executor (Executors/newSingleThreadScheduledExecutor
                                        (reify java.util.concurrent.ThreadFactory
                                          (newThread [_ task] (doto (Thread. task "lido-heartbeat") (.setDaemon true))))))
@@ -416,6 +427,7 @@
 (defn api-message-handler [request] (api-handler message-handler request))
 (defn api-join-handler [request] (api-handler join-handler request))
 (defn api-cancel-handler [request] (api-handler cancel-handler request))
+(defn api-seen-handler [request] (api-handler seen-handler request))
 (defn api-commands-handler [request] (api-handler commands-handler request))
 (defn api-session-commands-handler [request] (api-handler session-commands-handler request))
 (defn api-list-sessions-handler [request] (api-handler list-sessions-handler request))

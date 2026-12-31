@@ -241,6 +241,19 @@
              (swap! store actions/apply-action [:crew-sessions/loaded]
                     {:value (assoc % :crew crew :limit limit)})))))
 
+(defn visible? [] (= "visible" (.-visibilityState js/document)))
+
+(defn mark-looked-at!
+  "A session on a visible screen has been looked at: it stops waiting, here at once and on the server."
+  []
+  (when (and (:token @store) (visible?))
+    (doseq [id (actions/looked-at @store)]
+      (swap! store actions/apply-action [:session/seen id] {})
+      ;; If this doesn't arrive, the server still lists it and the next refresh tries again.
+      (api! (:token @store) (str "/lido/api/sessions/" (js/encodeURIComponent id) "/seen")
+            {:method "POST" :headers {"Content-Type" "application/json"} :body "{}" :on-error (fn [_] nil)}
+            (fn [_] nil)))))
+
 (defonce crews-request (atom nil))   ;; nil, :running, or :again (another refresh was asked for meanwhile)
 
 (defn refresh-crews!
@@ -253,6 +266,7 @@
         (api! token "/lido/api/crews"
               {:on-error (fn [_] (reset! crews-request nil))}
               #(do (swap! store actions/apply-action [:crews/loaded] {:value %})
+                   (mark-looked-at!)
                    (when-let [crew (:open-crew @store)]
                      (load-crew-sessions! token crew (or (get-in @store [:crew-sessions crew :limit]) 5)))
                    (let [again? (= :again @crews-request)]
@@ -272,6 +286,7 @@
 (defn- open-session! [token id]
   (swap! session-generation inc)
   (reset! history-request false)
+  (mark-looked-at!)
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id)) {}
         #(when (some #{id} (map :current (or (:panes @store) [@store])))
            (if (:not-found %)
@@ -430,6 +445,7 @@
 (defn stream-event! [event]
   (let [before @store]
     (swap! store actions/apply-action [:stream/event] {:value event})
+    (when (= "active" (:type event)) (mark-looked-at!))
     (when (and (= "turn-end" (:type event)) (some #{(:session event)} (map :current (or (:panes before) [before])))
                (not (:started? before)) (not (:command-turn? before)))
       (reload-current!))
@@ -943,7 +959,7 @@
   (.addEventListener js/document "touchend" (fn [_] (js/setTimeout copy-selection! 0)))
   (js/setInterval (fn [] (swap! store actions/apply-action [:time/tick] {:value (.getTime (js/Date.))})) 1000)
   (.addEventListener js/document "visibilitychange"
-                     (fn [] (when (= "visible" (.-visibilityState js/document)) (watch-stream!) (reload-on-return!))))
+                     (fn [] (when (visible?) (mark-looked-at!) (watch-stream!) (reload-on-return!))))
   (.addEventListener js/window "focus" (fn [] (watch-stream!) (reload-on-return!)))
   (js/setInterval watch-stream! 10000)
   (load-sign-in-methods!)

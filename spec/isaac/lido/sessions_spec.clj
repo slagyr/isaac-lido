@@ -2,7 +2,9 @@
   (:require [cheshire.core :as json]
             [isaac.agent.session.store.spi :as store]
             [isaac.agent.session.store.sidecar :as sidecar]
+            [isaac.agent.tool.exec :as exec]
             [isaac.agent.turn.queue :as queue]
+            [isaac.lido.activity :as activity]
             [isaac.foundation.fs :as fs]
             [isaac.foundation.nexus :as nexus]
             [isaac.lido.sessions :as sut]
@@ -325,15 +327,36 @@
                   sut/running-turns (fn [_] [{:session "glad-lantern" :started-at "2026-12-03T10:00:00Z"}])]
       (should= [{:id "glad-lantern" :label "Glad Lantern" :status "running" :started "2026-12-03T10:00:00Z"}]
                (sut/subagents @store* "beacon"))))
-  (it "lists every running sub-agent with the session that spawned it"
-    (store/open-session! @store* "beacon" {:crew "atticus" :title "Beacon watch"})
-    (store/open-session! @store* "Glad Lantern" {:crew "cordelia" :parent "beacon" :title "Trim wicks" :origin {:kind :subagent}})
-    (with-redefs [sut/running-turns (fn [_] [{:session "beacon" :started-at "2026-12-03T09:59:00Z"}
-                                                      {:session "glad-lantern" :started-at "2026-12-03T10:00:00Z"}])]
-      (let [expected [{:id "glad-lantern" :label "Trim wicks" :crew "cordelia" :parent "beacon"
-                       :parent-label "Beacon watch" :started "2026-12-03T10:00:00Z"}]]
-        (should= expected (sut/running-subagents @store*))
-        (should= expected (:running (sut/crews {:crew {"cordelia" {}}} @store*)))))))
+  (it "lists busy and waiting sessions, counting what sub-agents do for the session that sent them"
+    (doseq [[id title] [["beacon" "Beacon watch"] ["harbor" "Harbor watch"] ["bilge" "Bilge check"] ["galley" "Galley stores"] ["quiet" "Quiet"]]]
+      (store/open-session! @store* id {:crew "atticus" :title title}))
+    (store/open-session! @store* "Glad Lantern" {:crew "cordelia" :parent "bilge" :title "Trim wicks" :origin {:kind :subagent}})
+    (store/open-session! @store* "Deep Lantern" {:crew "cordelia" :parent "glad-lantern" :title "Buy wicks" :origin {:kind :subagent}})
+    (with-redefs [activity/running-turns (fn [_] [{:session "beacon" :started-at "2026-12-03T10:05:00Z" :turn-id "t1"}
+                                                  {:session "glad-lantern" :started-at "2026-12-03T10:00:00Z" :turn-id "t2"}
+                                                  {:session "deep-lantern" :started-at "2026-12-03T10:01:00Z" :turn-id "t3"}])
+                  exec/running-commands (fn [_] [{:session "Glad Lantern" :handle "exec-1" :command "bb ci\nbb spec" :started-at "2026-12-03T10:02:00Z"}
+                                                 {:session "gone" :handle "exec-2" :command "true" :started-at "2026-12-03T10:02:00Z"}])
+                  activity/unseen (fn [] {"harbor" {:finished-at "2026-12-03T09:00:00Z"}
+                                          "galley" {:finished-at "2026-12-03T09:30:00Z" :failed true}
+                                          "beacon" {:finished-at "2026-12-03T09:40:00Z"}
+                                          "gone" {:finished-at "2026-12-03T09:50:00Z"}})
+                  queue/waiting-groups (fn [_] [])]
+      (let [expected [{:id "galley" :crew "atticus" :label "Galley stores" :state "your-turn" :finished-at "2026-12-03T09:30:00Z" :failed true}
+                      {:id "harbor" :crew "atticus" :label "Harbor watch" :state "your-turn" :finished-at "2026-12-03T09:00:00Z"}
+                      {:id "bilge" :crew "atticus" :label "Bilge check" :state "background"
+                       :subagents [{:id "glad-lantern" :label "Trim wicks" :started "2026-12-03T10:00:00Z"}
+                                   {:id "deep-lantern" :label "Buy wicks" :started "2026-12-03T10:01:00Z"}]
+                       :commands [{:id "exec-1" :command "bb ci" :started "2026-12-03T10:02:00Z"}]}
+                      {:id "beacon" :crew "atticus" :label "Beacon watch" :state "working" :started "2026-12-03T10:05:00Z"}]]
+        (should= expected (sut/active @store*))
+        (should= expected (:active (sut/crews {:crew {"atticus" {}}} @store*))))))
+  (it "counts a session as working while a result waits to start its turn"
+    (store/open-session! @store* "bilge" {:crew "atticus" :title "Bilge check"})
+    (with-redefs [activity/running-turns (fn [_] []) exec/running-commands (fn [_] [])
+                  activity/unseen (fn [] {"bilge" {:finished-at "2026-12-03T09:00:00Z"}})
+                  queue/waiting-groups (fn [id] (when (= "bilge" id) [[{:id "exec-1"}]]))]
+      (should= [{:id "bilge" :crew "atticus" :label "Bilge check" :state "working"}] (sut/active @store*)))))
 
 (describe "child label"
   (with filesystem (fs/mem-fs))
