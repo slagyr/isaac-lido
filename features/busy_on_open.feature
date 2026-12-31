@@ -32,6 +32,28 @@ Feature: A page that opens mid-turn knows the crew is working
       | path | expected |
       | busy | true     |
 
+  @wip
+  Scenario: a session whose turn has just ended opens not busy
+    Given the following sessions exist:
+      | name        | crew     |
+      | lido-beacon | cordelia |
+    And the following model responses are queued:
+      | type | content         | model |
+      | text | Lit and steady. | echo  |
+    And the Isaac server is started
+    And the client opens the Lido event stream
+    When the client sends POST "/lido/api/sessions/lido-beacon/messages" with body:
+      """
+      {"text": "Is the beacon lit?"}
+      """
+    Then the Lido event stream delivers:
+      | type     | session     |
+      | turn-end | lido-beacon |
+    When the client sends GET "/lido/api/sessions/lido-beacon"
+    Then the response JSON contains:
+      | path | expected |
+      | busy | false    |
+
   Scenario: an idle session opens not busy
     Given the following sessions exist:
       | name        | crew     |
