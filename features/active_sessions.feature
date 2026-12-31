@@ -5,8 +5,8 @@ Feature: The sidebar shows which sessions are busy and which wait for you
   you have not looked since. Otherwise it is quiet. A small icon on a
   session's row, and on its crew's, says which. The open session shows what
   runs in the background as chips beneath the message box. Only sessions
-  started or opened in Lido can be your turn, so cron jobs and bean workers
-  do not ask for the reader. Looking at a session clears it.
+  started in Lido, or written to from it, can be your turn, so cron jobs and
+  bean workers do not ask for the reader. Looking at a session clears it.
 
   Background:
     Given an Isaac root at "target/test-state"
@@ -113,6 +113,47 @@ Feature: The sidebar shows which sessions are busy and which wait for you
       | path           | expected      |
       | active.0.id    | "lido-harbor" |
       | active.0.state | "your-turn"   |
+
+  @wip
+  Scenario: a session you only looked at does not wait for you
+    Given the following sessions exist:
+      | name    | crew     | origin.kind | title         |
+      | nightly | cordelia | cron        | Nightly watch |
+    And the isaac EDN file "config/models/echo.edn" exists with:
+      | path           | value  |
+      | model          | echo   |
+      | provider       | grover |
+      | context-window | 32768  |
+    And the following model responses are queued:
+      | type | content         | model |
+      | text | All quiet.      | echo  |
+      | text | Quiet since six | echo  |
+    And the Isaac server is started
+    And the client opens the Lido event stream
+    When the client sends GET "/lido/api/sessions/nightly"
+    Then the response status is 200
+    When the user sends "Look around" on session "nightly"
+    Then the Lido event stream delivers:
+      | type     | session | text       |
+      | reply    | nightly | All quiet. |
+      | turn-end | nightly |            |
+    When the client sends GET "/lido/api/crews"
+    Then the response JSON contains:
+      | path        | expected |
+      | active.0.id | null     |
+    When the client sends POST "/lido/api/sessions/nightly/messages" with body:
+      """
+      {"text": "Since when?"}
+      """
+    Then the Lido event stream delivers:
+      | type     | session | text            |
+      | reply    | nightly | Quiet since six |
+      | turn-end | nightly |                 |
+    When the client sends GET "/lido/api/crews"
+    Then the response JSON contains:
+      | path           | expected    |
+      | active.0.id    | "nightly"   |
+      | active.0.state | "your-turn" |
 
   Scenario: a crew shows an icon for each thing its sessions are doing
     When the page applies the action [:crews/loaded] with:
