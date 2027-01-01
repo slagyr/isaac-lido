@@ -1175,6 +1175,42 @@
             (sut/mark-looked-at!)
             (should= [["POST" "/lido/api/sessions/lido-beacon/seen"]] @requests)))))))
 
+(describe "an update to Lido"
+
+  (before (.replaceState js/history nil "" "/lido")
+          (.removeItem js/sessionStorage "isaac.lido.drafts"))
+
+  (it "waits for a click, then refreshes and gives back what was written in every pane"
+    (.replaceState js/history nil "" "/lido/sessions/beacon?layout=2&panes=beacon,harbor")
+    (let [el (js/document.createElement "div") reloads (atom 0)]
+      (.appendChild (.-body js/document) el)
+      (try
+        (.setItem js/localStorage sut/TOKEN-KEY "phone-secret")
+        (with-redefs [sut/reload-page! #(swap! reloads inc)]
+          (sut/mount! el)
+          (swap! sut/store actions/apply-action [:draft/set] {:value "And the south pier"})
+          (sut/dispatch! {} [[:pane/focus 1]])
+          (swap! sut/store actions/apply-action [:draft/set] {:value "Is the tide in"})
+          (sut/stream-event! {:type "version" :version "spring"})
+          (should= nil (.querySelector el ".update-notice"))
+          (sut/stream-event! {:type "version" :version "summer"})
+          (should= 0 @reloads)
+          (.click (.querySelector el ".update-refresh"))
+          (should= 1 @reloads)
+          (sut/mount! el)
+          (should= ["beacon" "harbor"] (mapv :current (:panes @sut/store)))
+          (should= ["And the south pier" "Is the tide in"] (mapv :draft (:panes @sut/store)))
+          (should= nil (.getItem js/sessionStorage "isaac.lido.drafts")))
+        (finally (.removeItem js/localStorage sut/TOKEN-KEY) (.remove el)))))
+
+  (it "goes away on Not now"
+    (let [el (js/document.createElement "div")]
+      (reset! sut/store (assoc actions/initial-state :token "phone-secret" :current "beacon" :page-version "spring"))
+      (sut/mount-transcript! el)
+      (sut/stream-event! {:type "version" :version "summer"})
+      (.click (.querySelector el ".update-later"))
+      (should= nil (.querySelector el ".update-notice")))))
+
 (describe "stopping the running turn"
 
   (before (.replaceState js/history nil "" "/lido")

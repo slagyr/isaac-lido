@@ -14,6 +14,7 @@
 (def CREW-KEY "isaac.lido/crew")
 (def SIDEBAR-KEY "isaac.lido/sidebar-collapsed")
 (def SIDEBAR-WIDTH-KEY "isaac.lido/sidebar-width")
+(def DRAFTS-KEY "isaac.lido.drafts")
 
 (def SETTINGS-COOKIE "lido_settings")
 
@@ -81,6 +82,22 @@
                          (catch :default _ nil))))
     (.addEventListener js/window "pointermove" on-move)
     (.addEventListener js/window "pointerup" @on-up)))
+
+(defn reload-page! [] (.reload js/location))
+
+(defn- refresh-page!
+  "Loads Lido's current code, keeping what is written and not sent: in this tab only, until the page is back."
+  []
+  (try (.setItem js/sessionStorage DRAFTS-KEY (js/JSON.stringify (clj->js (actions/drafts @store))))
+       (catch :default _ nil))
+  (reload-page!))
+
+(defn- restore-drafts! []
+  (try (when-let [saved (.getItem js/sessionStorage DRAFTS-KEY)]
+         (.removeItem js/sessionStorage DRAFTS-KEY)
+         (swap! store actions/apply-action [:drafts/restore]
+                {:value (js->clj (js/JSON.parse saved) :keywordize-keys true)}))
+       (catch :default _ nil)))
 
 (defn- stored-token []
   (try (.getItem js/localStorage TOKEN-KEY)
@@ -868,6 +885,7 @@
           (load-commands! (:token after) nil (:new-crew after)))
         (when (and (= :crews/loaded (first action)) (nil? (:current after)))
           (load-commands! (:token after) nil (:new-crew after)))
+        (when (= :update/refresh (first action)) (refresh-page!))
         (when (#{:settings/crew :settings/theme} (first action))
           (persist-settings! after))
         (when (= :title/edit (first action))
@@ -953,6 +971,7 @@
   (swap! store actions/apply-action [:time/tick] {:value (.now js/Date)})
   (mount-transcript! el)
   (dispatch! {} [[:route/changed (str (.-pathname js/location) (.-search js/location))]])
+  (restore-drafts!)
   (focus-composer!)
   (.addEventListener js/window "popstate"
                      (fn [_] (dispatch! {} [[:route/changed (str (.-pathname js/location) (.-search js/location))]])))

@@ -148,7 +148,7 @@
     :lede "Writing to the crew selected in the sidebar. While the crew works, a sent prompt waits above the composer until the turn ends. Ctrl-Enter, or the arrow on the first one waiting, sends everything waiting into the running turn."
     :view :composer
     :sections
-    [{:new? true :title "A blocked session" :meta "the conversation got too long and couldn't be shortened."
+    [{:title "A blocked session" :meta "the conversation got too long and couldn't be shortened."
       :state (f/open [] {:blocked "compaction-failed"})}
      {:title "A new session" :state (f/state {})}
      {:title "Messages waiting while the crew works"

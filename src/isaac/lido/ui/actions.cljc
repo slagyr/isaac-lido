@@ -227,6 +227,16 @@
                                                (and (= "routed" dispatch) reason) (assoc :reason reason))))))
       state))))
 
+(defn- learn-version
+  "The first version heard is the one this page was loaded with; hearing another later means Lido was updated.
+   A version the reader put off isn't offered again each time the page reconnects."
+  [{:keys [page-version declined-version] :as state} version]
+  (let [state (assoc state :server-version version)]
+    (cond
+      (nil? page-version)                         (assoc state :page-version version)
+      (#{page-version declined-version} version)  (dissoc state :update-ready?)
+      :else                                       (assoc state :update-ready? true))))
+
 (defn- preferred-first [crews preferred]
   (if (some #{preferred} crews)
     (into [preferred] (remove #{preferred} crews))
@@ -267,6 +277,28 @@
   (if (:panes state)
     (assoc-in state [:panes (:focused state)] (pane state))
     state))
+
+(defn drafts
+  "What the reader has written in each pane and not sent, to outlive a refresh. A file still uploading is left out."
+  [state]
+  (mapv (fn [{:keys [current new-crew draft attachments]}]
+          {:current current :new-crew new-crew :draft (or draft "")
+           :attachments (mapv #(select-keys % [:local-id :id :name :media-type]) (filter :id attachments))})
+        (or (:panes (save-pane state)) [(pane state)])))
+
+(defn- restore-drafts
+  "Puts `saved` drafts back, each in the pane it was written in, if that pane still shows the same session."
+  [state saved]
+  (let [restore (fn [pane {:keys [current new-crew draft attachments]}]
+                  (if (= current (:current pane))
+                    (cond-> (assoc pane :draft (or draft "") :attachments (vec attachments))
+                      (and (nil? current) new-crew) (assoc :new-crew new-crew))
+                    pane))]
+    (if (:panes state)
+      (-> state
+          (update :panes #(into (mapv restore % saved) (drop (count saved) %)))
+          (show-pane (or (:focused state) 0)))
+      (restore state (first saved)))))
 
 (defn- empty-pane [state]
   (pane (apply-focused-action state [:session/close] {})))
@@ -547,6 +579,8 @@
       :route/changed (restore-grid state (or (first args) (:value event) "/lido"))
       :layout-menu/toggle (update state :layout-menu? not)
       :layout-menu/close (assoc state :layout-menu? false)
+      :update/later (-> state (assoc :declined-version (:server-version state)) (dissoc :update-ready?))
+      :drafts/restore (restore-drafts state (:value event))
       ;; A brief note for the whole page ("Copied to clipboard"); it clears itself unless a newer one replaced it.
       :flash/show (assoc state :flash (:value event))
       :flash/clear (if (= (first args) (get-in state [:flash :id])) (dissoc state :flash) state)
@@ -615,6 +649,7 @@
       :stream/event (cond
                         ;; The whole list of busy and waiting sessions; it belongs to no conversation.
                         (= "active" (get-in event [:value :type])) (assoc state :active (vec (get-in event [:value :active])))
+                        (= "version" (get-in event [:value :type])) (learn-version state (get-in event [:value :version]))
                         panes
                         (if-let [index (first (keep-indexed
                                                (fn [i p] (when (= (:current p) (get-in event [:value :session])) i)) panes))]

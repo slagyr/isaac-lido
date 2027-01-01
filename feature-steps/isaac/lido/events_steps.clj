@@ -127,7 +127,7 @@
     (g/should= [{:type "tool-call" :tool "fs__read" :id "lamp" :summary "read lamp.txt"}
                 {:type "tool-result" :tool "fs__read" :id "lamp" :status "ok" :result "lit"}
                 {:type "reply" :text "Ready."}]
-               (mapv #(dissoc % :session :at) (remove #(= "heartbeat" (:type %)) @events)))))
+               (mapv #(dissoc % :session :at) (remove #(#{"heartbeat" "version"} (:type %)) @events)))))
 
 (defn with-private-history [session]
   (doseq [message [{:role "user" :content "Status?"}

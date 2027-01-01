@@ -67,6 +67,22 @@
 (defn page-handler [_request]
   (resource-response (str public-root "index.html")))
 
+(defn- digest-page []
+  (let [html   (slurp (io/resource (str public-root "index.html")))
+        files  (keep (fn [[_ kind path]]
+                       (io/resource (str (if (= "ui" kind) ui-root public-root) path)))
+                     (re-seq #"(?:src|href)=\"/lido/(ui|public)/([^\"]+)\"" html))
+        digest (java.security.MessageDigest/getInstance "SHA-256")]
+    (.update digest (.getBytes ^String html "UTF-8"))
+    (doseq [file files]
+      (.update digest ^bytes (with-open [in (io/input-stream file)] (.readAllBytes in))))
+    (subs (.formatHex (java.util.HexFormat/of) (.digest digest)) 0 12)))
+
+(def page-version
+  "Names the page's code: a digest of the page and every file of Lido's own it loads. A page loaded from other
+   files than these is out of date."
+  (delay (digest-page)))
+
 (defn public-handler [request]
   (let [path (rest-path request)]
     (if (safe-relative? path)
@@ -443,7 +459,7 @@
                                           :headers {"Content-Type" "application/x-ndjson"
                                                     "Cache-Control" "no-cache"}
                                           :body "{\"type\":\"heartbeat\"}\n"} false)
-                  (send! {:type "heartbeat"})
+                  (send! {:type "version" :version @page-version})
                   (httpkit/on-close channel (fn [_] (reset! closed? true)
                                               (unsubscribe) (.cancel heartbeat false)))))}))
 

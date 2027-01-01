@@ -890,3 +890,21 @@
                         [{:type "thinking" :text "Hm."} {:type "tool-call" :id "1" :tool "exec__run"}
                          {:type "tool-result" :id "1" :status "error" :result "no"}])]
       (should-contain (:id (first (:messages state))) (:open-runs state)))))
+
+(describe "an update to Lido"
+  (it "is offered until put off, and offered again only for a newer one"
+    (let [hear  (fn [state version] (sut/apply-action state [:stream/event] {:value {:type "version" :version version}}))
+          ready (-> sut/initial-state (hear "spring") (hear "summer"))
+          later (sut/apply-action ready [:update/later] {})]
+      (should= true (:update-ready? ready))
+      (should= nil (:update-ready? later))
+      (should= nil (:update-ready? (hear later "summer")))
+      (should= true (:update-ready? (hear later "autumn")))
+      (should= nil (:update-ready? (hear ready "spring")))))
+  (it "gives back drafts and uploaded files only to the session they were written in"
+    (let [lantern {:local-id "a" :id "abc123abc123" :name "lantern.png" :media-type "image/png"}
+          saved   (sut/drafts (assoc sut/initial-state :current "beacon" :draft "And the tide?"
+                                     :attachments [(assoc lantern :preview "blob:1") {:local-id "b" :name "watch.pdf" :progress 65}]))
+          restore (fn [session] (sut/apply-action (assoc sut/initial-state :current session) [:drafts/restore] {:value saved}))]
+      (should= ["And the tide?" [lantern]] ((juxt :draft :attachments) (restore "beacon")))
+      (should= ["" []] ((juxt :draft :attachments) (restore "harbor"))))))

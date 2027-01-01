@@ -610,6 +610,14 @@
      (for [crew (:crews state)]
        [:option {:replicant/key crew :value crew :selected (= crew (:preferred-crew state))} crew])]]])
 
+(defn- update-notice
+  "This page runs older code than the server now has. It waits for a click: a refresh is the reader's to time."
+  []
+  [:div.update-notice {:role "status"}
+   [:span.update-text "Lido was updated."]
+   [:button.update-refresh {:type "button" :on {:click [[:update/refresh]]}} "Refresh"]
+   [:button.update-later {:type "button" :aria-label "Not now" :title "Not now" :on {:click [[:update/later]]}} "×"]])
+
 (declare page)
 
 (defn- pane-view [state index pane widgets]
@@ -681,6 +689,7 @@
       (when (actions/working? state) (thinking state))
       (when-not (:session/not-found state) (composer state))])
      (widget-panel widgets)
+     (when (:update-ready? state) (update-notice))
      (when-let [flash (:flash state)]
        [:div.flash (cond-> {:replicant/key (:id flash) :role "status"}
                     (:ms flash) (assoc :style {:animation-duration (str (:ms flash) "ms")})) (:text flash)])]))

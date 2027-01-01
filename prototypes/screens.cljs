@@ -30,7 +30,14 @@
   (assoc-in (split-state n {:active f/active}) [:panes 0 :subagents] tides))
 
 (def new-screens
-  [{:new? true :key "blocked" :title "Whole page, a blocked session"
+  [{:key "updated" :title "Lido was updated, one session"
+    :state (assoc active-conversation :update-ready? true :draft "And how is the south pier")}
+   {:key "updated-2x2" :title "Lido was updated, four sessions" :only :desktop
+    :state (assoc (active-split "2x2") :update-ready? true)}
+   {:key "updated-working" :title "Lido was updated while the crew works"
+    :state (f/open [f/question f/ack f/read-call f/running-call]
+                   {:busy? true :ack (:text f/ack) :turn-started-at (- f/now 74000) :update-ready? true})}
+   {:key "blocked" :title "Whole page, a blocked session"
     :state (f/open [f/question] {:blocked "compaction-failed"})}
    {:key "active" :title "Whole page, one session" :state active-conversation}
    {:key "active-many" :title "Whole page, a dozen things in the background"

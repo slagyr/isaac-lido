@@ -1,4 +1,3 @@
-@wip
 Feature: An open page says when Lido was updated
   A page keeps the code it loaded until it is refreshed, even after the
   server is updated. The server names the version of its page each time a

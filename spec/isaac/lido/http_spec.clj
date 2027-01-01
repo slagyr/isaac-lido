@@ -26,6 +26,15 @@
 
 (describe "Lido HTTP handlers"
 
+  (it "names the page's version by every file of its own the page loads"
+    (let [resource io/resource
+          version  (fn [changed]
+                     (with-redefs [io/resource (fn [path] (when-not (= changed path) (resource path)))]
+                       (@#'sut/digest-page)))]
+      (should= (version nil) @sut/page-version)
+      (doseq [path ["isaac/lido/ui/app.cljs" "isaac/lido/ui/views.cljc" "isaac/lido/public/lido.css"]]
+        (should-not= (version nil) (version path)))))
+
   (it "serves a public image byte for byte (2026-12-08: the favicon went out as text and broke)"
     (let [response (sut/public-handler {:route-params {:* "icons/isaac-64.png"}})
           expected (with-open [in (io/input-stream (io/resource "isaac/lido/public/icons/isaac-64.png"))
