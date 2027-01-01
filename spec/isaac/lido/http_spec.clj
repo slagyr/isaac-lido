@@ -158,6 +158,48 @@
         (deref done 1000 nil)
         (should= [[:join "beacon"] ["Ahoy" :join]] @calls)
         (should= 400 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\",\"join\":\"yes\"}"}))))))
+  (it "tells every open page about a message before its turn, naming the page and the sender, with no file path"
+    (let [told (atom [])
+          send (fn [running body principal]
+                 (let [done (promise)]
+                   (with-redefs [store/registered-store (fn [] :sessions)
+                                 store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                                 sessions/busy? (fn [_ _] running)
+                                 isaac.lido.http/attachment-file (fn [_ _] (io/file "target/lido-sent/0123456789ab-lamp.png"))
+                                 isaac.agent.turn.queue/join-waiting! (fn [_] 0)
+                                 isaac.lido.comm/publish! (fn [event] (swap! told conj event))
+                                 agent/dispatch! (fn [_] (swap! told conj :dispatched) (deliver done true))
+                                 sessions/remember-opened! (fn [_] nil)]
+                     (sut/message-handler {:route-params {:id "beacon"} :body (json/generate-string body) :isaac/principal principal})
+                     (deref done 1000 nil))))]
+      (io/make-parents "target/lido-sent/x")
+      (spit "target/lido-sent/0123456789ab.edn" (pr-str {:name "lamp.png" :media-type "image/png" :bytes 6}))
+      (send false {:text "Ahoy" :page "deck" :attachments ["0123456789ab"]} {:name "ada" :display-name "Ada Lovelace" :via :session})
+      (send true {:text "Again" :page "deck"} {:name "phone" :via :token})
+      (send true {:text "Now" :join true :page {:not "a name"}} nil)
+      (should= [:dispatched :dispatched :dispatched] (filterv keyword? (take-nth 2 (rest @told))))
+      (let [[a b c] (map #(dissoc % :at) (take-nth 2 @told))]
+        (should= {:type "sent" :session "beacon" :text "Ahoy" :page "deck" :sender "Ada Lovelace" :sender-id "ada"
+                  :attachments [{:id "0123456789ab" :name "lamp.png" :media-type "image/png" :bytes 6}]} a)
+        (should= {:type "sent" :session "beacon" :text "Again" :page "deck" :sender "phone" :sender-id "phone" :waits-for "turn"} b)
+        (should= {:type "sent" :session "beacon" :text "Now" :waits-for "step"} c))))
+  (it "tells no page about a message it refused"
+    (let [told (atom [])]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    isaac.lido.comm/publish! (fn [event] (swap! told conj event))]
+        (should= 400 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"  \"}"})))
+        (should= [] @told))))
+  (it "still sends when the other pages can't be told"
+    (let [done (promise)]
+      (with-redefs [store/registered-store (fn [] :sessions)
+                    store/get-session (fn [_ id] {:id id :crew "cordelia"})
+                    sessions/busy? (fn [_ _] (throw (ex-info "no claims" {})))
+                    agent/dispatch! (fn [{:keys [input]}] (deliver done input))
+                    sessions/remember-opened! (fn [_] nil)]
+        (log/capture-logs
+          (should= 202 (:status (sut/message-handler {:route-params {:id "beacon"} :body "{\"text\":\"Ahoy\"}"})))
+          (should= "Ahoy" (deref done 1000 nil))))))
   (it "joins what waits without a new message"
     (with-redefs [store/registered-store (fn [] :sessions)
                   store/get-session (fn [_ id] (when (= id "beacon") {:id id}))

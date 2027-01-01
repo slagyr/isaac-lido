@@ -57,6 +57,34 @@
                                    {:value {:type "joined" :session "beacon" :id "m2" :text "From the phone"}})]
       (should= [{:text "Second"}] (:queued joined))
       (should= ["First" "From the phone"] (mapv :text (:messages joined)))))
+  (it "shows a message sent from another page and waits for its turn, which starts once"
+    (let [open    (assoc sut/initial-state :current "beacon" :session-crew "cordelia" :now 1000)
+          event   (fn [state value] (sut/apply-action state [:stream/event] {:value (assoc value :session "beacon")}))
+          sent    (event open {:type "sent" :text "Ahoy" :sender "Ada" :sender-id "ada" :at "2026-10-01T10:00:00Z" :attachments [{:id "a1" :name "lamp.png"}]})
+          started (event sent {:type "turn-start"})]
+      (should= [{:role :user :text "Ahoy" :sender "Ada" :sender-id "ada" :at "2026-10-01T10:00:00Z" :attachments [{:id "a1" :name "lamp.png"}]}]
+               (:messages sent))
+      (should= true (:busy? sent))
+      (should= 1000 (:turn-started-at sent))
+      (should= (:messages sent) (:messages started))))
+  (it "queues another page's message behind a running turn, and brings it in when its own turn starts"
+    (let [event  (fn [state value] (sut/apply-action state [:stream/event] {:value (assoc value :session "beacon")}))
+          waits  (event (queued) {:type "sent" :text "Third" :waits-for "turn" :attachments [{:id "a1"}]})
+          ;; The turn has only just been asked for, so the server doesn't know of it yet; this page does.
+          hasty  (event (queued) {:type "sent" :text "Third"})
+          joins  (event (queued) {:type "sent" :text "Third" :waits-for "step"})
+          second (-> waits (event {:type "turn-end"}) (event {:type "turn-start"}))]
+      (should= [{:text "Second"} {:text "Third" :attachments [{:id "a1"}]}] (:queued waits))
+      (should= [{:text "Second"} {:text "Third"}] (:queued hasty))
+      (should= [{:text "Second" :joining? true} {:text "Third" :joining? true}] (:queued joins))
+      (should= ["First" "Second"] (mapv :text (:messages second)))
+      (should= [{:text "Third" :attachments [{:id "a1"}]}] (:queued second))))
+  (it "leaves the draft and the reader's place alone when another page sends"
+    (let [state (assoc sut/initial-state :current "beacon" :draft "Half a thou" :transcript/pinned? false)
+          sent  (sut/apply-action state [:stream/event] {:value {:type "sent" :session "beacon" :text "Ahoy"}})]
+      (should= "Half a thou" (:draft sent))
+      (should= false (:transcript/pinned? sent))
+      (should= true (:transcript/new-messages? sent))))
   (it "takes a queued slash command off the queue when its answer arrives"
     (let [state (sut/apply-action (assoc (turn (working) "turn-start") :draft "/model echo") [:message/send] {})
           answered (sut/apply-action state [:stream/event] {:value {:type "command" :session "beacon" :command "model" :text "echo"}})]

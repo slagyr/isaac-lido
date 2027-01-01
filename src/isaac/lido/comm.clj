@@ -77,6 +77,11 @@
 (defn- emit! [publish event]
   (publish (assoc event :at (str (java.time.Instant/now)))))
 
+(defn announce!
+  "Tells every open page what a person did in a session. Best effort: what they did goes on regardless."
+  [event]
+  (emit! publish! event))
+
 (defn turn-tokens
   "The tokens a turn used, prompt plus output, when its result reports usage."
   [result]

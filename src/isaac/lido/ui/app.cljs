@@ -384,10 +384,13 @@
           (when (some #{id} (map :current (or (:panes @store) [@store])))
             (swap! store actions/apply-action [:title/saved] {:value session})))))
 
+;; A message goes out to every open page, this one too. By this name the page knows its own.
+(defonce page-name (str (random-uuid)))
+
 (defn- send-message! [token id text attachments join? sent-by]
   (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/messages")
         {:method "POST" :headers {"Content-Type" "application/json"}
-         :body (js/JSON.stringify (clj->js (cond-> {:text text :attachments (attachment-ids attachments) :sent-by sent-by}
+         :body (js/JSON.stringify (clj->js (cond-> {:text text :attachments (attachment-ids attachments) :sent-by sent-by :page page-name}
                                                  join? (assoc :join true))))
          :on-error (fn [_]
                      (swap! store actions/apply-action [:message/failed id] {:value text})
@@ -450,7 +453,7 @@
               :when (< 15000 (- now (get @session-loaded-at id 0)))]
         (open-session! (:token @store) id)))))
 
-(defn stream-event! [event]
+(defn- apply-stream-event! [event]
   (let [before @store]
     (swap! store actions/apply-action [:stream/event] {:value event})
     (when (= "active" (:type event)) (mark-looked-at!))
@@ -460,6 +463,11 @@
     (when (and (= "turn-end" (:type event)) (some #{(:session event)} (map :current (or (:panes before) [before]))))
       (swap! store assoc :started? false :command-turn? false)
       (refresh-crews! (:token @store)))))
+
+(defn stream-event! [event]
+  ;; This page showed its own message when it sent it.
+  (when-not (and (= "sent" (:type event)) (= page-name (:page event)))
+    (apply-stream-event! event)))
 
 ;; The stream can deliver text faster than the page can be drawn. Drawing each event on its own
 ;; would hold up the keyboard until the page caught up, so streamed events share one drawing per frame.

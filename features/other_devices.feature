@@ -6,7 +6,6 @@ Feature: A message shows on every device that has the session open
   when it sends, so the one that sent a message doesn't show it twice
   (isaac-7a3w).
 
-  @wip
   Scenario: a sent message goes out to every open page before the turn starts
     Given an Isaac root at "target/test-state"
     And config:
@@ -33,7 +32,6 @@ Feature: A message shows on every device that has the session open
       | turn-start | lido-beacon |                    |             |
       | reply      | lido-beacon | Lit and steady.    |             |
 
-  @wip
   Scenario: a message sent mid-turn goes out as waiting, and Send now goes out too
     Given an Isaac root at "target/test-state"
     And config:
@@ -74,7 +72,6 @@ Feature: A message shows on every device that has the session open
       | joining | lido-beacon |                   |           |
       | joined  | lido-beacon | When is the tide? |           |
 
-  @wip
   Scenario: a message sent from another device shows, with the crew at work
     Given the page has session "lido-beacon" open with "cordelia"
     When the page receives the stream event:
@@ -85,7 +82,6 @@ Feature: A message shows on every device that has the session open
       | div.message.user | Is the beacon lit?  |
       | span.status-crew | Cordelia is working |
 
-  @wip
   Scenario: a message waiting on another device waits here too
     Given the page has session "lido-beacon" open with "cordelia"
     And the page has received the stream event:
@@ -100,7 +96,6 @@ Feature: A message shows on every device that has the session open
       | span.queued-text  | When is the tide?              |
       | button.send-now   | Send now                       |
 
-  @wip
   Scenario: Send now on another device shows here
     Given the page has session "lido-beacon" open with "cordelia"
     And the page has received the stream event:

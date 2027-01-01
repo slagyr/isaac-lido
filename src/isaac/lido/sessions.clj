@@ -95,7 +95,9 @@
 
 (def ^:private agent-kinds #{"subagent" "crew"})
 
-(defn- attachment-views [attachments]
+(defn attachment-views
+  "Attachments as a page sees them: never the path of a file."
+  [attachments]
   (mapv (fn [{:keys [path name media-type bytes] :as ref}]
           (if-let [file-name (some-> path java.io.File. .getName)]
             (if (and name (.endsWith file-name (str "-" name))
@@ -300,6 +302,9 @@
                (cond-> {:text input :joining (= :join mid-turn-input)}
                  (seq attachments) (assoc :attachments (attachment-views attachments)))))))
 
+(defn busy? "Whether a turn is at work in the session." [session-store id]
+  (boolean (some #(= id (:session %)) (activity/running-turns session-store))))
+
 (defn open-session
   ([session-store id] (open-session session-store id {}))
   ([session-store id options]
@@ -311,7 +316,7 @@
              {:subagents (subagents session-store id)
               :waiting (waiting-messages id)
               :blocked (some-> (get-in session [:block :reason]) name)
-              :busy (boolean (some #(= id (:session %)) (activity/running-turns session-store)))})))))
+              :busy (busy? session-store id)})))))
 
 (defn rename-session! [session-store id title]
   (when-let [session (store/get-session session-store id)]

@@ -309,6 +309,26 @@
   [event id body]
   (log/info event :session id :sent-by (ways-to-send (get body "sent-by")) :join (boolean (get body "join"))))
 
+(defn- sender-of [{:keys [name display-name email via]}]
+  (if (= :token via)
+    {:kind :http :id name}
+    (cond-> {:kind :handle :comm :lido :id name :name (or display-name name) :authenticated true}
+      email (assoc :email email))))
+
+(defn- announce-sent!
+  "Shows a message on every page that has its session open. `page` is the sending page's own name for
+   itself, by which it knows the message. Best effort: the message is sent whether or not pages hear of it."
+  [id {:strs [text join page]} from attachments]
+  (try
+    (let [sender (:id from)]
+      (comm/announce! (cond-> {:type "sent" :session id :text (or text "")}
+                        (string? page) (assoc :page page)
+                        sender (assoc :sender (or (:name from) sender) :sender-id sender)
+                        (seq attachments) (assoc :attachments (sessions/attachment-views attachments))
+                        (sessions/busy? (store/registered-store) id) (assoc :waits-for (if join "step" "turn")))))
+    (catch Exception e
+      (log/warn :lido/announce-failed :session id :error (.getMessage e)))))
+
 (defn message-handler [request]
   (let [id (get-in request [:route-params :id])
         session (store/get-session (store/registered-store) id)]
@@ -321,6 +341,7 @@
                   ids (get body "attachments")
                   files (when (and (vector? ids) (every? string? ids))
                           (mapv #(attachment-file id %) ids))
+                  from (sender-of (:isaac/principal request))
                   attachments (when (and (seq files) (every? some? files))
                                 (mapv (fn [^java.io.File file]
                                         (let [metadata (edn/read-string (slurp (io/file (.getParentFile file)
@@ -341,6 +362,7 @@
                     (activity/remember-written! id)
                     (activity/seen! id)
                     (log-send! :lido/message-sent id body)
+                    (announce-sent! id body from attachments)
                     (.execute turn-executor
                               ^Runnable (fn []
                                           ;; What already waits goes in first, in the order it was sent.
@@ -348,12 +370,7 @@
                                           (agent/dispatch! (cond-> {:session-key id :input (or text "") :crew (:crew session)
                                                                  :origin {:kind :lido}
                                                                  :mid-turn-input (if (get body "join") :join :queue)
-                                                                 :from (let [{:keys [name display-name email via]} (:isaac/principal request)]
-                                                                         (if (= :token via)
-                                                                           {:kind :http :id name}
-                                                                           (cond-> {:kind :handle :comm :lido :id name
-                                                                                    :name (or display-name name) :authenticated true}
-                                                                             email (assoc :email email))))
+                                                                 :from from
                                                                  :comm (if (str/starts-with? (or text "") "/")
                                                                                            (comm/live-command (or (second (re-find #"^/([^\s]+)" text)) ""))
                                                                                            comm/live)
@@ -370,7 +387,9 @@
       (let [body (try (json/parse-string (if (string? (:body request)) (:body request) (some-> (:body request) slurp)))
                       (catch Exception _ nil))]
         (log-send! :lido/join-asked id (assoc (if (map? body) body {}) "join" true))
-        (json-response 200 {:joined (queue/join-waiting! id)})))))
+        (let [joined (queue/join-waiting! id)]
+          (when (pos? (or joined 0)) (comm/announce! {:type "joining" :session id}))
+          (json-response 200 {:joined joined}))))))
 
 (defn cancel-handler
   "Stops the session's running turn, as `isaac sessions cancel` does: the marker is the durable

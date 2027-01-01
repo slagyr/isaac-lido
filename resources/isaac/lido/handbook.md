@@ -197,7 +197,7 @@ Shift+Return inserts a new line, and Up in an empty composer recalls your last
 message. On a phone, use the round send button. Three starter prompts on the
 empty deck send directly to the chosen crew. The page has a neutral Graphite & Sage skin following the device's color scheme; all motion
 stops under reduced-motion preferences. Crew avatars and activity indicators
-use stable colors derived from crew names. While a session opens its transcript shows the working dots and "Loading the conversation…"; every pane of a split view then opens at its newest message. Selecting text on the page copies it to the clipboard (not inside the composer or other fields) and a short "Copied to clipboard" note flashes at the bottom. While the crew works you can keep sending: each message waits above the composer, marked "Waiting for <Crew> to finish", and gets its own turn, in order, when the running one ends. To send it into the running turn instead, press Ctrl+Return (or Command+Return): everything waiting goes, in order, with whatever you have typed, and is marked "<Crew> will read this after the current step". The arrow beside the first one waiting, Send now, does the same, and is the way on a phone. Messages still waiting are there when you leave the session and come back. Lido immediately displays your message and marks the session busy; if the server never takes it (it is restarting, or the network dropped) the message leaves the conversation, the working line stops, the text goes back in the composer and the flash says it was not sent. The
+use stable colors derived from crew names. While a session opens its transcript shows the working dots and "Loading the conversation…"; every pane of a split view then opens at its newest message. Selecting text on the page copies it to the clipboard (not inside the composer or other fields) and a short "Copied to clipboard" note flashes at the bottom. While the crew works you can keep sending: each message waits above the composer, marked "Waiting for <Crew> to finish", and gets its own turn, in order, when the running one ends. To send it into the running turn instead, press Ctrl+Return (or Command+Return): everything waiting goes, in order, with whatever you have typed, and is marked "<Crew> will read this after the current step". The arrow beside the first one waiting, Send now, does the same, and is the way on a phone. Messages still waiting are there when you leave the session and come back. With the session open on several devices, what you send or send now on one shows on the others right away. Lido immediately displays your message and marks the session busy; if the server never takes it (it is restarting, or the network dropped) the message leaves the conversation, the working line stops, the text goes back in the composer and the flash says it was not sent. The
 server answers `202` as soon as it starts the turn; it does not wait for the
 model. The page reads a single authenticated `GET /lido/api/events` stream
 (`application/x-ndjson`) shared by all its open pages. Each line is a JSON
@@ -253,6 +253,13 @@ On a busy session the message waits for the running turn to end. With
 too. `POST /lido/api/sessions/<id>/join` does that without a new message and
 answers `{"joined":<count>}`. `GET /lido/api/sessions/<id>` lists what waits
 under `waiting`.
+
+Every accepted message goes out on the event stream as `sent`, before its turn
+starts, with its text, attachments and sender, so every open page shows it. Behind
+a running turn it carries `waits-for`: `turn`, or `step` when it joins. `joining`
+says that what waits was given to the running turn. A page may send its own name
+for itself as `page`; `sent` repeats it, and that page skips the message it
+already shows.
 
 `POST /lido/api/sessions/<id>/cancel` stops the session's running turn and
 requires a `:lido` token. It answers `{"cancelled":true}`, or

@@ -1280,6 +1280,28 @@
                         "/lido/api/sessions/lido-beacon/messages"] (mapv second @requests))
               (finally (.remove el))))))))
 
+  (it "shows its own message once, and another page's as well"
+    (let [bodies (atom [])
+          el     (js/document.createElement "div")
+          shown  #(mapv :text (filter (fn [m] (= :user (keyword (:role m)))) (:messages @sut/store)))]
+      (with-redefs [sut/request-json (fn [_ options]
+                                       (swap! bodies conj (js->clj (js/JSON.parse (aget options "body")) :keywordize-keys true))
+                                       (immediate-response (answered {})))]
+        (.appendChild (.-body js/document) el)
+        (swap! sut/store assoc :queued [] :busy? false :messages [])
+        (try
+          (sut/mount-transcript! el)
+          (type! el "Check the lens")
+          (.click (.querySelector el ".phone-send"))
+          (let [page (:page (first @bodies))]
+            (should (and (string? page) (< 8 (count page))))
+            (sut/stream-event! {:type "sent" :session "lido-beacon" :text "Check the lens" :page page})
+            (should= ["Check the lens"] (shown))
+            (should= [] (:queued @sut/store))
+            (sut/stream-event! {:type "sent" :session "lido-beacon" :text "And the wick" :page "another" :waits-for "turn"})
+            (should= ["And the wick"] (mapv :text (:queued @sut/store))))
+          (finally (.remove el))))))
+
   (it "tells the server which key or button sent each message"
     (let [sent-by (atom [])
           el      (js/document.createElement "div")

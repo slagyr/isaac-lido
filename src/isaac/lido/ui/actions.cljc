@@ -128,6 +128,25 @@
                                  sender-id (assoc :sender-id sender-id)
                                  (seq attachments) (assoc :attachments attachments))))))
 
+(defn- still-running [subagents]
+  (filterv #(= "running" (:status %)) subagents))
+
+(defn- sent-elsewhere
+  "A message another page sent, shown as that page shows it: in the conversation with the crew at work,
+   or behind the running turn. This page may know of a turn just asked for that the server doesn't yet."
+  [state {:keys [text at sender sender-id attachments waits-for]}]
+  (let [message (cond-> {:text text} (seq attachments) (assoc :attachments attachments))]
+    (if (or waits-for (:busy? state))
+      (cond-> (-> (assoc state :busy? true) (update :queued (fnil conj []) message))
+        (not (:busy? state)) (assoc :turn-started-at (:now state))
+        (= "step" waits-for) join-queued)
+      (-> (assoc state :busy? true :ack nil :awaiting-start? true :command-turn? false
+                 :turn-started-at (:now state) :subagents (still-running (:subagents state)))
+          (update :messages conj (cond-> (assoc message :role :user)
+                                   at (assoc :at at)
+                                   sender (assoc :sender sender)
+                                   sender-id (assoc :sender-id sender-id)))))))
+
 (defn- unqueue-command
   "A queued slash command starts no turn either; its answer brings it into the conversation."
   [state command at]
@@ -136,9 +155,6 @@
       (-> (unqueue state asked?)
           (update :messages conj (cond-> {:role :user :text (:text prompt)} at (assoc :at at))))
       state)))
-
-(defn- still-running [subagents]
-  (filterv #(= "running" (:status %)) subagents))
 
 (defn activity
   "The session's entry in the Active list, or nil when it is quiet."
@@ -179,6 +195,8 @@
                    "compaction/start" (update state :messages conj (cond-> {:role :note :text "Tidying up my notes…"} at (assoc :at at)))
                    "compaction/failure" (if (seq text) (update state :messages conj (cond-> {:role :note :text text} at (assoc :at at))) state)
                    state)
+      "sent" (sent-elsewhere state event)
+      "joining" (join-queued state)
       "joined" (join-message state event)
       "command" (-> (unqueue-command state command at) (assoc :ack nil :busy? false :command-turn? true)
                     (update :messages conj (cond-> {:role :command :command command :text text} at (assoc :at at))))
