@@ -493,3 +493,12 @@ input.session-label { font: inherit; color: var(--ink); background: var(--panel)
   padding: .2rem 0 .2rem .8rem; margin: .4rem 0; }
 .subagent-report { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; margin-bottom: .25rem; }
 .subagent-report svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* A session that takes no turns until the reader unblocks it. */
+.blocked-notice { display: flex; align-items: center; gap: .7rem; margin-bottom: .6rem; padding: .6rem .8rem;
+  border: 1px solid var(--error); border-radius: .75rem; background: var(--panel); font-size: .88rem; }
+.blocked-notice svg { flex: none; width: 1.15rem; height: 1.15rem; color: var(--error); fill: none; stroke: currentColor; stroke-width: 2; }
+.blocked-text { flex: 1; margin: 0; }
+.unblock { flex: none; min-height: 2.2rem; padding: .3rem .9rem; border: 1px solid var(--accent); border-radius: 999px;
+  background: transparent; color: var(--accent); cursor: pointer; }
+.unblock:hover { background: var(--code-bg); }

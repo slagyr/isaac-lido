@@ -87,11 +87,11 @@
     :lede "Consecutive tool calls fold into one line. Open the run to see its cards, then open a card to read and copy its result."
     :view :transcript
     :sections
-    [{:new? true :title "A background command reports back" :meta "one folded line, like a tool call. Click it to see the output."
+    [{:title "A background command reports back" :meta "one folded line, like a tool call. Click it to see the output."
       :state (f/open f/ping-conversation)}
-     {:new? true :title "The same report, opened" :meta "long output scrolls in its own box."
+     {:title "The same report, opened" :meta "long output scrolls in its own box."
       :state (f/open f/ping-conversation {:open-runs #{"r1"}})}
-     {:new? true :title "A background command that failed, and one still going"
+     {:title "A background command that failed, and one still going"
       :state (f/open [(assoc f/ping-report :id "r2" :command "bb features" :status "error" :result "exit 1")
                       {:role :report :id "r3" :command "tail -f logs/beacon.log" :result "Beacon lit."}])}
      {:title "One call, collapsed" :state (f/open [f/read-call])}
@@ -148,7 +148,9 @@
     :lede "Writing to the crew selected in the sidebar. While the crew works, a sent prompt waits above the composer until the turn ends. Ctrl-Enter, or the arrow on the first one waiting, sends everything waiting into the running turn."
     :view :composer
     :sections
-    [{:title "A new session" :state (f/state {})}
+    [{:new? true :title "A blocked session" :meta "the conversation got too long and couldn't be shortened."
+      :state (f/open [] {:blocked "compaction-failed"})}
+     {:title "A new session" :state (f/state {})}
      {:title "Messages waiting while the crew works"
       :state (f/open [f/question] {:busy? true :queued [{:text "Also check whether the 04:00 sweep ran"}
                                                          {:text "And tell me when the beacon bean lands"}]})}

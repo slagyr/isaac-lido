@@ -70,7 +70,7 @@
         screens (filter :new? screens/all)]
     [:div
      [:header.proto-page-header [:h1 "What's new"]
-      [:p.proto-lede "What a background command sends back, folded into one line. Everything can be clicked, and nothing is sent anywhere."]]
+      [:p.proto-lede "A session that is stuck says so, and offers the way out. Everything can be clicked, and nothing is sent anywhere."]]
      [:ol.proto-trail
       (for [[page _ section] parts] [:li {:replicant/key (:title section)} (:title section) " (" [:a {:href (str "#" (:id page))} (:label page)] ")"])
       (for [{:keys [key title]} screens] [:li {:replicant/key key} title " (" [:a {:href "#screens"} "Screens"] ")"])]

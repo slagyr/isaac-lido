@@ -30,7 +30,9 @@
   (assoc-in (split-state n {:active f/active}) [:panes 0 :subagents] tides))
 
 (def new-screens
-  [{:key "active" :title "Whole page, one session" :state active-conversation}
+  [{:new? true :key "blocked" :title "Whole page, a blocked session"
+    :state (f/open [f/question] {:blocked "compaction-failed"})}
+   {:key "active" :title "Whole page, one session" :state active-conversation}
    {:key "active-many" :title "Whole page, a dozen things in the background"
     :state (assoc active-conversation :active [f/harbor f/seeds f/crowded f/rota] :subagents f/many-subagents)}
    {:key "active-menu" :title "Whole page, with the phone's sidebar open" :only :phone :state (assoc active-conversation :menu? true)}

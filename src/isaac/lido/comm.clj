@@ -95,6 +95,8 @@
     (emit! publish {:type "error" :session session :text (str (or (:message result) error))}))
   (emit! publish
          (cond-> {:type "turn-end" :session session}
+           ;; The session took no turn, or this one blocked it: the page offers the way out.
+           (= :blocked (:reason result)) (assoc :blocked "compaction-failed")
            (:model result) (assoc :model (:model result))
            (turn-tokens result) (assoc :tokens (turn-tokens result))
            (get-in result [:dispatch :model])

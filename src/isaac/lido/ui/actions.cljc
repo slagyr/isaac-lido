@@ -197,7 +197,9 @@
                   (-> state (assoc :ack nil) (update :messages (fn [messages] (conj (pop messages) (cond-> {:role :assistant :text text} at (assoc :at at))))))
                   (-> (settle-chatter state) (assoc :ack nil) (update :messages conj (cond-> {:role :assistant :text text} at (assoc :at at)))))
       "error" (update (settle-chatter state) :messages conj (cond-> {:role :error :text text} at (assoc :at at)))
-      "turn-end" (cond-> (settle-unfinished (assoc (settle-chatter state) :busy? false))
+      "turn-end" (cond-> (settle-unfinished (assoc (settle-chatter state) :busy? false
+                                                   ;; A slash command runs even in a blocked session, and says nothing about it.
+                                                   :blocked (if (:command-turn? state) (:blocked state) (:blocked event))))
                    model (assoc :last-model model)
                    (and model (= :assistant (:role (last (:messages state)))))
                    (update :messages (fn [messages]
@@ -233,7 +235,9 @@
    :session/history-loading? :session/loading? :transcript/pinned? :transcript/new-messages?
    :title-editing? :title-draft :open-runs :subagents :queued :awaiting-start? :new-session? :new-crew :picker? :command-menu-index
    ;; :asked after the first Escape, :sent once the turn has been told to stop.
-   :command-menu-closed? :stopping])
+   :command-menu-closed? :stopping
+   ;; Why the session takes no turns, until the reader unblocks it.
+   :blocked])
 
 (defn- pane [state] (select-keys state PANE-KEYS))
 (defn- show-pane [state index]
@@ -467,7 +471,7 @@
                      (assoc (waiting-loaded (unqueue-arrived state (:messages value)) (:waiting value)) :messages (:messages value) :busy? (boolean (:busy value)) :session/before (:before value)
                            :session/history-loading? false :session/loading? false :transcript/pinned? true :transcript/new-messages? false
                            :session-crew (:crew value) :session-title (:title value) :session-label (:label value) :subagents (:subagents value)
-                           :open-crew (:crew value)
+                           :open-crew (:crew value) :blocked (:blocked value)
                            ;; A turn still running here was started after the stop, or outlived it.
                            :stopping (when (= :asked (:stopping state)) :asked)))
     :session/created (-> state (assoc :open-crew (:crew value)) (update :sessions #(into [value] %))
@@ -516,6 +520,8 @@
       :turn/stop (in-session state (or (first args) (:current state))
                              #(if (and (:current %) (working? %)) (assoc % :stopping :sent) %))
       :stop/failed (in-session state (first args) #(dissoc % :stopping))
+      :session/unblock (in-session state (first args) #(dissoc % :blocked))
+      :session/unblock-failed (in-session state (first args) #(assoc % :blocked (second args)))
       :queue/join (in-session state (or (first args) (:current state)) join-queued)
       :queue/join-failed (in-session state (first args) unjoin-queued)
       :stop/withdraw (cond-> (withdraw-stop state)

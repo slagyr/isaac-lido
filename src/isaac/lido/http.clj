@@ -387,6 +387,15 @@
           (cancellation/cancel! id))
         (json-response 200 {:cancelled running?})))))
 
+(defn unblock-handler
+  "Lets a session whose conversation couldn't be shortened take turns again, as `isaac sessions unblock` does."
+  [request]
+  (let [id (get-in request [:route-params :id])
+        session-store (store/registered-store)]
+    (if-not (= id (:id (store/get-session session-store id)))
+      (json-response 404 {:error "session not found"})
+      (json-response 200 {:unblocked (boolean (store/unblock! session-store id))}))))
+
 (defn seen-handler
   "The reader has looked at the session, so it no longer waits for them."
   [request]
@@ -428,6 +437,7 @@
 (defn api-message-handler [request] (api-handler message-handler request))
 (defn api-join-handler [request] (api-handler join-handler request))
 (defn api-cancel-handler [request] (api-handler cancel-handler request))
+(defn api-unblock-handler [request] (api-handler unblock-handler request))
 (defn api-seen-handler [request] (api-handler seen-handler request))
 (defn api-commands-handler [request] (api-handler commands-handler request))
 (defn api-session-commands-handler [request] (api-handler session-commands-handler request))

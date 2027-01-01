@@ -615,6 +615,14 @@
                        :subagents [{:id "scout" :label "Scout" :status "running"} {:id "pilot" :label "Pilot" :status "done"}])]
       (should= ["scout"] (mapv :id (:subagents (sut/apply-action state [:stream/event] {:value {:type "turn-start" :session "beacon"}}))))
       (should= ["scout"] (mapv :id (:subagents (sut/apply-action state [:message/send] {}))))))
+  (it "keeps saying a session is blocked through a slash command, and until a turn gets through"
+    (let [end #(sut/apply-action %1 [:stream/event] {:value (merge {:type "turn-end" :session "beacon"} %2)})
+          blocked (end (assoc sut/initial-state :current "beacon" :busy? true) {:blocked "compaction-failed"})]
+      (should= "compaction-failed" (:blocked blocked))
+      (should= "compaction-failed" (:blocked (end (assoc blocked :command-turn? true) {})))
+      (should= nil (:blocked (end blocked {})))
+      (should= nil (:blocked (sut/apply-action blocked [:session/unblock "beacon"] {})))
+      (should= "compaction-failed" (:blocked (sut/apply-action (dissoc blocked :blocked) [:session/unblock-failed "beacon" "compaction-failed"] {})))))
   (it "takes the whole active list from the stream without touching the open conversation"
     (let [waiting [{:id "harbor" :label "Harbor" :state "your-turn"}]
           alone (assoc sut/initial-state :current "beacon" :messages [{:role :user :text "Lit?"}])]

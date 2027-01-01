@@ -256,6 +256,14 @@ requires a `:lido` token. It answers `{"cancelled":true}`, or
 `{"cancelled":false}` when nothing was running; a nonexistent session returns
 `404`.
 
+**A blocked session.** When a conversation got too long and couldn't be shortened
+three times in a row, its session takes no more turns. Lido says so above the
+message box, with a button that unblocks it. What was sent meanwhile is in the
+conversation but is not answered by itself, so send it again.
+`POST /lido/api/sessions/<id>/unblock` does the same as `isaac sessions unblock`
+and answers `{"unblocked":true}`, or `{"unblocked":false}` when the session was
+not blocked. `GET /lido/api/sessions/<id>` says why it is blocked under `blocked`.
+
 **Not live yet.** Turns started elsewhere do not stream on this page. The
 open conversation refreshes when a turn ends or the tab regains focus.
 If the stream disconnects, the page reconnects with backoff and reloads the

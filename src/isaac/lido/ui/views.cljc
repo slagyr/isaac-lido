@@ -465,8 +465,20 @@
                          [:button.send-now {:type "button" :title "Send now (Ctrl-Enter)" :on {:click [[:queue/join current]]}}
                           (icon :send) [:span.sr-only "Send now"]])]) queued)])))
 
+(defn- blocked-notice
+  "The session takes no turns: its conversation got too long and couldn't be shortened."
+  [{:keys [blocked current session-crew] :as state}]
+  (when (and blocked current (not (actions/working? state)))
+    [:div.blocked-notice {:role "alert"}
+     (icon :alert)
+     [:p.blocked-text [:strong "This session is blocked. "]
+      (str (str/capitalize (or session-crew "The crew"))
+           " couldn't shorten the conversation, so it can't answer. Unblock it, then send your message again.")]
+     [:button.unblock {:type "button" :on {:click [[:session/unblock current]]}} "Unblock"]]))
+
 (defn composer [{:keys [draft] :as state}]
   [:div.composer-wrap
+   (blocked-notice state)
    (queued-prompts state)
    (when-let [matches (seq (actions/command-matches state))]
      [:div.command-menu {:role "listbox" :aria-label "Slash commands"}

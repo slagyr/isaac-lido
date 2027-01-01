@@ -412,6 +412,14 @@
         ;; Nothing was running there. If the turn just ended, its turn-end says so.
         #(when-not (:cancelled %) (swap! store actions/apply-action [:stop/failed id] {}))))
 
+(defn- unblock! [token id blocked]
+  (api! token (str "/lido/api/sessions/" (js/encodeURIComponent id) "/unblock")
+        {:method "POST" :headers {"Content-Type" "application/json"} :body "{}"
+         :on-error (fn [_]
+                     (swap! store actions/apply-action [:session/unblock-failed id blocked] {})
+                     (flash! "Not unblocked: Isaac didn't answer. Try once more." 6000))}
+        #(flash! "Unblocked. Send your message again." 6000)))
+
 (defonce stream-generation (atom 0))
 (defonce stream-retry (atom nil))
 (defonce stream-reader (atom nil))
@@ -842,6 +850,11 @@
           (doseq [id (remove (actions/stops-sent before) (actions/stops-sent after))]
             (stop-turn! (:token after) id))
           ;; The button goes away with the press. A phone's keyboard stays down.
+          (when (.-matches (js/matchMedia "(pointer: fine)")) (focus-composer!)))
+        (when (= :session/unblock (first action))
+          (let [id (second action)]
+            (unblock! (:token after) id
+                      (some #(when (= id (:current %)) (:blocked %)) (or (:panes before) [before]))))
           (when (.-matches (js/matchMedia "(pointer: fine)")) (focus-composer!)))
         (when (#{:session/new :crew/pick :settings/crew} (first route-action))
           (load-commands! (:token after) nil (:new-crew after)))

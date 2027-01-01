@@ -1,5 +1,5 @@
 {:id       :isaac.lido
- :version "0.1.46"
+ :version "0.1.47"
  :builtin? true
  :factory  isaac.foundation.module.protocol/module
  :handbook "isaac/lido/handbook.md"
@@ -51,6 +51,7 @@
   {:method :post :path "/lido/api/sessions/:id/messages" :handler isaac.lido.http/api-message-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/join" :handler isaac.lido.http/api-join-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/cancel" :handler isaac.lido.http/api-cancel-handler :scope :lido}
+  {:method :post :path "/lido/api/sessions/:id/unblock" :handler isaac.lido.http/api-unblock-handler :scope :lido}
   {:method :post :path "/lido/api/sessions/:id/seen" :handler isaac.lido.http/api-seen-handler :scope :lido}
   {:method :get :path "/lido/api/commands" :handler isaac.lido.http/api-commands-handler :scope :lido}
   {:method :get :path "/lido/api/sessions/:id/commands" :handler isaac.lido.http/api-session-commands-handler :scope :lido}

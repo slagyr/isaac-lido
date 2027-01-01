@@ -18,7 +18,6 @@ Feature: A blocked session says so and can be unblocked
       | name        | crew     | origin.kind | block.reason       | compaction.consecutive-failures |
       | lido-beacon | cordelia | lido        | :compaction-failed | 3                               |
 
-  @wip
   Scenario: opening a blocked session says it is blocked
     Given the Isaac server is started
     When the client sends GET "/lido/api/sessions/lido-beacon"
@@ -26,7 +25,6 @@ Feature: A blocked session says so and can be unblocked
       | path    | expected            |
       | blocked | "compaction-failed" |
 
-  @wip
   Scenario: a message to a blocked session tells the open page
     Given the Isaac server is started
     And the client opens the Lido event stream
@@ -38,7 +36,6 @@ Feature: A blocked session says so and can be unblocked
       | type     | session     | blocked           |
       | turn-end | lido-beacon | compaction-failed |
 
-  @wip
   Scenario: the page shows why, with a button that unblocks the session
     Given the page has session "lido-beacon" open with "cordelia"
     When the page receives the stream event:
@@ -51,7 +48,6 @@ Feature: A blocked session says so and can be unblocked
     When the page applies the action [:session/unblock "lido-beacon"]
     Then the page shows no "div.blocked-notice" element
 
-  @wip
   Scenario: after unblocking, the next message is answered
     Given the following model responses are queued:
       | type | content         | model |

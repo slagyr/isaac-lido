@@ -306,6 +306,7 @@
              (message-page (store/chronicle-transcript session-store id) options)
              {:subagents (subagents session-store id)
               :waiting (waiting-messages id)
+              :blocked (some-> (get-in session [:block :reason]) name)
               :busy (boolean (some #(= id (:session %)) (activity/running-turns session-store)))})))))
 
 (defn rename-session! [session-store id title]
