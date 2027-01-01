@@ -12,7 +12,7 @@
 (defn- argument [args key]
   (or (get args key) (get args (name key))))
 
-(defn tool-summary [{:keys [name arguments]}]
+(defn- public-summary [{:keys [name arguments]}]
   (let [arg #(argument arguments %)
         path (or (arg :file_path) (arg :path) ".")
         line (some-> (arg :command) str str/split-lines first)
@@ -28,6 +28,14 @@
                   (str name " " (or (first (filter string? (vals arguments))) "")))
         summary (str/trim (or summary name))]
     (if (> (count summary) 100) (str (subs summary 0 99) "…") summary)))
+
+(defn visible-tool? [{:keys [name]}]
+  ;; The page stream and saved history have no per-contact audience.
+  ;; Check the wire name even when the originating module is no longer installed.
+  (and (string? name) (not (str/blank? name)) (not (str/starts-with? name "agenda__"))))
+
+(defn tool-summary [call]
+  (when (visible-tool? call) (public-summary call)))
 
 (defn said-text
   "What a comm__say call told the person: the crew's message, not a tool to list."
@@ -138,12 +146,14 @@
                       (when-let [text (not-empty (render/chunk-text text))]
                         (emit! (.-publish this) {:type "aside" :session session :text text})))
           :on-tool-call (fn [this session call]
-                          (emit! (.-publish this) {:type "tool-call" :session session :tool (:name call)
-                                             :id (:id call) :summary (tool-summary call)}))
+                          (when-let [summary (tool-summary call)]
+                            (emit! (.-publish this) {:type "tool-call" :session session :tool (:name call)
+                                                    :id (:id call) :summary summary})))
           :on-tool-result (fn [this session call result]
-                            (emit! (.-publish this) {:type "tool-result" :session session :tool (:name call)
-                                               :id (:id call) :status (tool-status result)
-                                               :result (result-excerpt result)}))
+                            (when (visible-tool? call)
+                              (emit! (.-publish this) {:type "tool-result" :session session :tool (:name call)
+                                                      :id (:id call) :status (tool-status result)
+                                                      :result (result-excerpt result)})))
           :on-bulletin (fn [this session bulletin]
                          (emit! (.-publish this) {:type "bulletin" :session session
                                             :kind (some-> (:kind bulletin) str (str/replace #"^:" ""))

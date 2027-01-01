@@ -60,6 +60,17 @@
                 {:type "bulletin" :session "beacon" :kind "compaction/start" :text nil}
                 {:type "bulletin" :session "beacon" :kind "compaction/failure" :text "Out of room"}] (without-at @events))))
 
+  (it "omits calls, failures, results and summaries for the Agenda namespace"
+    (let [events (atom [])
+          channel (sut/channel #(swap! events conj %))]
+      (doseq [tool ["agenda__record" "agenda__list"]]
+        (let [call {:id "private" :name tool :arguments {"what" "check orders"}}]
+          (protocol/on-tool-call channel "beacon" call)
+          (protocol/on-tool-result channel "beacon" call "receipt")
+          (protocol/on-tool-result channel "beacon" call "Error: unavailable")
+          (should-be-nil (sut/tool-summary call))))
+      (should= [] @events)))
+
   (it "summarizes familiar tools and keeps fallback summaries bounded"
     (should= "grep \"lettuce\" in src" (sut/tool-summary {:name "fs__grep" :arguments {:pattern "lettuce" :path "src"}}))
     (should= "grep \"lettuce\" in ." (sut/tool-summary {:name "fs__grep" :arguments {"pattern" "lettuce"}}))

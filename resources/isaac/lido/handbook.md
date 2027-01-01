@@ -213,7 +213,10 @@ but is not saved to the chronicle. Compaction start shows a quiet note;
 compaction failure shows its text. Other bulletins are ignored by the page.
 `chatter` grows a pending assistant
 message one `text` delta at a time; `tool-call` carries an id, a tool name, and a short human summary (not the raw
-arguments); `tool-result` pairs by id with status and a short output excerpt.
+arguments). The `tool-result` event pairs by id with status and a short output excerpt.
+Lido omits Agenda calls and results from both the live stream and session history,
+including their positions in paged history. Ordinary messages and other tools still
+appear to everyone with access to the session. Keep private details out of shared chat.
 Consecutive tool calls fold into one muted line; click it to list each call,
 then click a call to read its result. Errors open the run automatically and
 mark the failed call in coral. While a call is running, the line shows a spinner.

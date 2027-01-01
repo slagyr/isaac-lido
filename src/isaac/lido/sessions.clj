@@ -58,20 +58,21 @@
     {:sessions (mapv #(session-view session-store %) sessions)
      :more more}))
 
-(defn- tool-results [entries]
+(defn- tool-results [entries hidden-ids]
   (->> entries
        (filter #(= "toolResult" (get-in % [:message :role])))
        (keep (fn [entry]
                (let [{:keys [id toolCallId content isError]} (:message entry)]
-                 (when (or id toolCallId)
+                 (when (and (or id toolCallId) (not (hidden-ids id)) (not (hidden-ids toolCallId)))
                    [(or id toolCallId) {:status (if (or isError (= "error" (comm/tool-status content))) "error" "ok")
                                         :result (comm/result-excerpt content)}]))))
        (into {})))
 
 (defn- background-commands
   "{handle command}: a report names only the handle its command was started with."
-  [entries results]
-  (into {} (for [call (mapcat (comp transcript/tool-calls :message) entries)
+  [calls results]
+  (into {} (for [call calls
+                 :when (comm/visible-tool? call)
                  :let [handle (some->> (get-in results [(:id call) :result]) (re-find #"\"handle\"\s*:\s*\"([^\"]+)\"") second)]
                  :when handle]
              [handle (comm/tool-summary call)])))
@@ -135,7 +136,7 @@
                (assoc :tokens (get-in message [:usage :total-tokens]))
                (and (= "user" role) (seq (:attachments message)))
                (assoc :attachments (attachment-views (:attachments message))))])))
-        (for [call (transcript/tool-calls message)]
+        (for [call (transcript/tool-calls message) :when (comm/visible-tool? call)]
           (if-let [said (comm/said-text call)]
             {:role "assistant" :text said :at at}
             (merge {:role "tool" :id (:id call) :tool (:name call) :summary (comm/tool-summary call) :at at}
@@ -154,8 +155,11 @@
        (filterv #(= "user" (:role %)))))
 
 (defn- message-page [entries {:keys [before limit] :or {limit 50}}]
-  (let [results (tool-results entries)
-        results (assoc results ::commands (background-commands entries results))
+  (let [calls (mapcat (comp transcript/tool-calls :message) entries)
+        ;; A reused call ID must never attach a private result to a visible tool.
+        hidden-ids (into #{} (keep :id) (remove comm/visible-tool? calls))
+        results (tool-results entries hidden-ids)
+        results (assoc results ::commands (background-commands calls results))
         messages (vec (mapcat #(message-views % results) entries))
         end (min (or before (count messages)) (count messages))
         start (max 0 (- end limit))]

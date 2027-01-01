@@ -265,6 +265,20 @@
     (should= 6 (:before (sut/open-session @store* "beacon" {:before 206 :limit 200})))
     (should= 6 (:before (sut/open-session @store* "beacon" {:before 999 :limit 200}))))
 
+  (it "hides unfinished and mixed Agenda calls before pagination and suppresses ambiguous results"
+    (store/open-session! @store* "beacon" {:crew "cordelia"})
+    (doseq [message [{:role "assistant" :content [{:type "text" :text "Ready."}
+                                                  {:type "toolCall" :name "agenda__record" :id "private" :arguments {:what "orders"}}
+                                                  {:type "toolCall" :name "agenda__record" :id "same"}
+                                                  {:type "toolCall" :name "fs__read" :id "same" :arguments {:path "a"}}]}
+                     {:role "toolResult" :toolCallId "same" :content "private-receipt"}]]
+      (store/append-message! @store* "beacon" message))
+    (let [page (sut/open-session @store* "beacon" {:limit 2})]
+      (should-be-nil (:before page))
+      (should= [{:role "assistant" :text "Ready."}
+                {:role "tool" :id "same" :tool "fs__read" :summary "read a"}]
+               (without-at (:messages page)))))
+
   (it "counts tool calls, not tool results, as message positions"
     (store/open-session! @store* "beacon" {:crew "cordelia"})
     (store/append-message! @store* "beacon" {:role "user" :content "find it"})
